@@ -33,7 +33,7 @@ final gesundheitHeuteProvider = FutureProvider<HealthDay?>((ref) async {
     final schlaf = antwort['schlaf'] as Map<String, dynamic>?;
     if (tag != null) {
       final eintrag = HealthDaysCompanion.insert(
-        tagYmd: Value(heute),
+        tagYmd: heute,
         datenBis: Value(_t(tag['daten_bis'])),
         schritte: Value(_i(tag['schritte'])),
         distanzM: Value(_i(tag['distanz_m'])),
@@ -64,7 +64,7 @@ final gesundheitHeuteProvider = FutureProvider<HealthDay?>((ref) async {
         wachS: Value(_i(schlaf?['wach_s'])),
         spo2Nacht: Value(_d(schlaf?['spo2_nacht'])),
         atemNacht: Value(_d(schlaf?['atem_nacht'])),
-        aktualisiert: Value(DateTime.now()),
+        aktualisiert: DateTime.now(),
       );
       await db.gesundheitTagSpeichern(eintrag);
     }

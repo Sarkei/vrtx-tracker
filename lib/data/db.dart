@@ -19,14 +19,14 @@ class WorkoutPlans extends Table {
 
 class PlanDays extends Table {
   IntColumn get id => integer().autoIncrement()();
-  IntColumn get planId => integer().references(() => WorkoutPlans, #id)();
+  IntColumn get planId => integer().references(WorkoutPlans, #id)();
   IntColumn get weekday => integer()();
   TextColumn get label => text().nullable()();
 }
 
 class PlanExercises extends Table {
   IntColumn get id => integer().autoIncrement()();
-  IntColumn get dayId => integer().references(() => PlanDays, #id)();
+  IntColumn get dayId => integer().references(PlanDays, #id)();
   TextColumn get name => text()();
   IntColumn get sortIndex => integer()();
   IntColumn get sets => integer().withDefault(const Constant(3))();
@@ -49,7 +49,7 @@ class WorkoutSessions extends Table {
 
 class SessionSets extends Table {
   IntColumn get id => integer().autoIncrement()();
-  IntColumn get sessionId => integer().references(() => WorkoutSessions, #id)();
+  IntColumn get sessionId => integer().references(WorkoutSessions, #id)();
   TextColumn get exercise => text()();
   IntColumn get setNr => integer()();
   IntColumn get reps => integer().nullable()();

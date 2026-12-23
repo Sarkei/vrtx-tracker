@@ -161,7 +161,7 @@ class _SchlafKarte extends StatelessWidget {
               Wrap(
                 spacing: 12,
                 children: [
-                  for (final (_, sek, farbe) in phasen)
+                  for (final (name, sek, farbe) in phasen)
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
