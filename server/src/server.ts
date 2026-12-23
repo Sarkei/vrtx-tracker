@@ -740,6 +740,8 @@ export async function starteServer(): Promise<{ app: express.Express; port: numb
   return { app, port };
 }
 
-if (process.argv[1] && process.argv[1].endsWith('server.ts')) {
+/* Startet nur als Hauptprogramm: Quelldatei (tsx) oder esbuild-Bundle. */
+const haupt = process.argv[1] ?? '';
+if (haupt.endsWith('server.ts') || haupt.endsWith('server.js')) {
   void starteServer();
 }

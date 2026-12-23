@@ -8,7 +8,9 @@ services:
     ports:
       # Nur Loopback: extern erreicht die App der Cloudflare-Tunnel.
       - "127.0.0.1:22241:3000"
-    env_file: /volume1/docker/compose_files/vrtx_tracker/.env
+    # Relativer Pfad: compose liest die Datei clientseitig, absoluten
+    # Host-Pfade sieht der Container nicht.
+    env_file: .env
     environment:
       - PGHOST=vrtx_tracker_db
       - PGPORT=5432
