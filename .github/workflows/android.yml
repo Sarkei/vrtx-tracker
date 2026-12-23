@@ -1,0 +1,82 @@
+name: Android-APK
+
+# Baut bei jedem Tag v* eine installierbare APK und hängt sie ans Release.
+# Das Android-Gerüst wird je Lauf frisch erzeugt (flutter create) und danach
+# mit den eingecheckten Overlays (Manifest, Widgets, Farben) überlagert.
+# Signiert wird mit dem Debug-Schlüssel: für Selbsthosting ausreichend,
+# für den Play Store wäre ein eigener Keystore zu hinterlegen.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Android-Gerüst erzeugen und überlagern
+        run: |
+          set -euo pipefail
+          flutter create --platforms=android --org com.sarkei --project-name vrtx_tracker .
+          cp -r platform-overlays/android/. android/
+
+      - name: Version setzen
+        id: version
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="0.0.0"
+          fi
+          CODE=$(echo "$VERSION" | tr -d '.')
+          sed -i "s/^version: .*/version: ${VERSION}+${CODE}/" pubspec.yaml
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Baue VRTX Tracker $VERSION"
+
+      - name: Abhängigkeiten und Icons
+        run: |
+          set -euo pipefail
+          flutter pub get
+          dart run build_runner build --delete-conflicting-outputs
+          dart run flutter_launcher_icons
+
+      - name: APK bauen
+        run: flutter build apk --release
+
+      - name: Benennen
+        run: |
+          set -euo pipefail
+          V="${{ steps.version.outputs.version }}"
+          mv build/app/outputs/flutter-apk/app-release.apk "VRTX-Tracker-${V}.apk"
+          ls -la "VRTX-Tracker-${V}.apk"
+
+      - name: Ans Release hängen
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v1
+        with:
+          files: VRTX-Tracker-*.apk
+
+      - name: Artefakt (manuelle Läufe)
+        if: "!startsWith(github.ref, 'refs/tags/v')"
+        uses: actions/upload-artifact@v4
+        with:
+          name: vrtx-apk
+          path: VRTX-Tracker-*.apk

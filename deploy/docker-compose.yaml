@@ -1,0 +1,49 @@
+# Compose-Stack für den VRTX Tracker (Backend + Postgres).
+# Bind-Quellen immer als absolute Host-Pfade (Betriebsregel des NAS).
+services:
+  vrtx-api:
+    image: vrtx-tracker-api:latest
+    container_name: vrtx_tracker
+    restart: unless-stopped
+    env_file: /volume1/docker/compose_files/vrtx_tracker/.env
+    environment:
+      - PGHOST=vrtx_db
+      - PGPORT=5432
+      - APP_VERSION=${APP_VERSION:-dev}
+      - GIT_SHA=${GIT_SHA:-dev}
+    depends_on:
+      vrtx-db:
+        condition: service_healthy
+    networks:
+      - cloudflare-tunnel-net
+      - intern
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/ping').then(r=>{if(!r.ok)process.exit(1);process.exit(0)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  vrtx-db:
+    image: postgres:16-alpine
+    container_name: vrtx_tracker_db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${PGUSER:-vrtx}
+      - POSTGRES_PASSWORD=${PGPASSWORD}
+      - POSTGRES_DB=${PGDATABASE:-vrtx}
+    volumes:
+      - /volume1/docker/configs/vrtx_tracker/db:/var/lib/postgresql/data
+    networks:
+      - intern
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PGUSER:-vrtx} -d ${PGDATABASE:-vrtx}"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+networks:
+  cloudflare-tunnel-net:
+    external: true
+  intern:
+    driver: bridge

@@ -1,0 +1,54 @@
+name: CI
+
+# Prüft jeden Push und jeden Pull-Request: Flutter-Analyse und -Tests
+# (mit Drift-Codegenerierung), Backend mit strictem TypeScript und Selftests.
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Abhängigkeiten
+        run: flutter pub get
+
+      - name: Drift-Codegenerierung
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Analyse
+        run: flutter analyze
+
+      - name: Tests
+        run: flutter test
+
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Abhängigkeiten
+        run: npm ci
+
+      - name: TypeScript-Prüfung
+        run: npm run check
+
+      - name: Selftests
+        run: npm test

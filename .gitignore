@@ -1,0 +1,22 @@
+# Flutter
+.dart_tool/
+.packages
+.pub-cache/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Von CI erzeugte Plattform-Gerüste (Overlays liegen in platform-overlays/)
+android/
+windows/
+ios/
+linux/
+macos/
+web/
+
+# Lokale Dateien
+*.log
+.env
+*.sqlite
+server/dist/
+server/node_modules/
