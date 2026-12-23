@@ -91,7 +91,7 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
         ),
       );
     } else {
-      einstellungen = LocationSettings(
+      einstellungen = const LocationSettings(
         accuracy: LocationAccuracy.best,
         distanceFilter: 5,
       );
@@ -160,11 +160,11 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
     final distanz = _distanzM;
     final sekKm = paceSekProKm(dauerSek: dauer, distanzM: distanz);
     final startPunkt = _punkte.isEmpty
-        ? LatLng(50.11, 8.68)
+        ? const LatLng(50.11, 8.68)
         : LatLng(_punkte.last[0], _punkte.last[1]);
     return PopScope(
       canPop: false,
-      onPopInvoked: (warPop) async {
+      onPopInvokedWithResult: (warPop, ergebnis) async {
         if (warPop) return;
         final ok = await _beendenDialog();
         if (ok && context.mounted) {

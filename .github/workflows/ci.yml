@@ -26,7 +26,9 @@ jobs:
         run: dart run build_runner build --delete-conflicting-outputs
 
       - name: Analyse
-        run: flutter analyze
+        # Infos (u. a. material.dart-Deprekation ab Flutter 3.47) brechen den
+        # Lauf nicht ab; Fehler und Warnungen weiterhin fatal.
+        run: flutter analyze --no-fatal-infos
 
       - name: Tests
         run: flutter test

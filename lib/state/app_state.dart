@@ -19,7 +19,7 @@ final dbProvider = Provider<AppDb>((ref) {
 int? _i(Object? v) => v == null ? null : (v is int ? v : num.tryParse('$v')?.toInt());
 double? _d(Object? v) =>
     v == null ? null : (v is num ? v.toDouble() : num.tryParse('$v')?.toDouble());
-String? _t(Object? v) => v == null ? null : v.toString();
+String? _t(Object? v) => v?.toString();
 
 /// Heutiger Gesundheitswert: vom Server holen (der hält die Garmin-Verbindung),
 /// in die lokale Datenbank cachen und den Ortsbestand zurückgeben.

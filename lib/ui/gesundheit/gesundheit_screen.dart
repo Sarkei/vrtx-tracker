@@ -74,7 +74,7 @@ class GesundheitScreen extends ConsumerWidget {
               children: [
                 Expanded(child: _WertKarte('Atemfrequenz', '${tag.atem?.toStringAsFixed(1) ?? '-'} /min')),
                 const SizedBox(width: 12),
-                Expanded(child: _WertKarte('VO₂max', '${tag.vo2max?.toStringAsFixed(1) ?? '-'}')),
+                Expanded(child: _WertKarte('VO₂max', tag.vo2max?.toStringAsFixed(1) ?? '-')),
               ],
             ),
             const SizedBox(height: 12),

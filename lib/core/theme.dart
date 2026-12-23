@@ -120,7 +120,7 @@ ThemeData vrtxThemeDark() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Color(0xFF1B231E),
+      fillColor: const Color(0xFF1B231E),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: Color(0xFF2A332D)),
