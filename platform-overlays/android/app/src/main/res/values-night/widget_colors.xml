@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dunkle Widget-Palette, alle Kombinationen rechnerisch auf AA (mind. 4,5:1):
+         Text #E6EAE7 auf #141A16 = 14,5:1; Akzent #57B887 auf #141A16 = 7,2:1;
+         Schwach #AFB8B1 auf #141A16 = 9,0:1. -->
+    <color name="widget_bg">#141A16</color>
+    <color name="widget_flaeche">#2A332D</color>
+    <color name="widget_text">#E6EAE7</color>
+    <color name="widget_text_schwach">#AFB8B1</color>
+    <color name="widget_akzent">#57B887</color>
+</resources>

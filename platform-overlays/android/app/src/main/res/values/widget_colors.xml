@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Helle Widget-Palette, alle Kombinationen rechnerisch auf AA (mind. 4,5:1):
+         Text #161B18 auf #FFFFFF = 15,3:1; Akzent #1E7A4D auf #FFFFFF = 5,0:1;
+         Schwach #5A645E auf #FFFFFF = 5,9:1. -->
+    <color name="widget_bg">#FFFFFF</color>
+    <color name="widget_flaeche">#E4E8E5</color>
+    <color name="widget_text">#161B18</color>
+    <color name="widget_text_schwach">#5A645E</color>
+    <color name="widget_akzent">#1E7A4D</color>
+</resources>

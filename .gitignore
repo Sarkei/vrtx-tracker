@@ -7,12 +7,12 @@ build/
 .flutter-plugins-dependencies
 
 # Von CI erzeugte Plattform-Gerüste (Overlays liegen in platform-overlays/)
-android/
-windows/
-ios/
-linux/
-macos/
-web/
+/android/
+/windows/
+/ios/
+/linux/
+/macos/
+/web/
 
 # Lokale Dateien
 *.log
