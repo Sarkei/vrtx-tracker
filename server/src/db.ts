@@ -2,11 +2,17 @@
  * Postgres-Zugriff und Migration. Alle Aufrufer arbeiten gegen das schmale
  * DbClient-Interface, damit Tests einen Fake-Pool einschleusen können.
  */
-import { Pool, type QueryResult } from 'pg';
+import { Pool } from 'pg';
 import { liesKonfig } from './config.js';
 
+/**
+ * Schmaler Ergebnistyp statt pg.QueryResult, damit Test-Fakes ohne die
+ * pg-eigenen Pflichtfelder (command, oid, fields) zuweisbar bleiben.
+ */
+export type AbfrageErgebnis = { rows: any[]; rowCount: number };
+
 export type DbClient = {
-  query: (text: string, params?: unknown[]) => Promise<QueryResult>;
+  query: (text: string, params?: unknown[]) => Promise<AbfrageErgebnis>;
 };
 
 export function erstellePool(): Pool {

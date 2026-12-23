@@ -20,7 +20,7 @@ class Einstellungen {
   final bool erinnereTraining;
   final String trainingsZeit; // HH:MM
   final bool erinnereWasser;
-  final Einstellungen({
+  Einstellungen({
     this.serverUrl = '',
     this.token = '',
     this.email = '',

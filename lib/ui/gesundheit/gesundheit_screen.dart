@@ -147,7 +147,7 @@ class _SchlafKarte extends StatelessWidget {
                   height: 14,
                   child: Row(
                     children: [
-                      for (final (name, sek, farbe) in phasen)
+                      for (final (_, sek, farbe) in phasen)
                         if (sek > 0)
                           Expanded(
                             flex: sek,
@@ -161,7 +161,7 @@ class _SchlafKarte extends StatelessWidget {
               Wrap(
                 spacing: 12,
                 children: [
-                  for (final (name, sek, farbe) in phasen)
+                  for (final (_, sek, farbe) in phasen)
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -244,8 +244,8 @@ class _VerlaufKarte extends StatelessWidget {
                       .toDouble(),
                   barTouchData: BarTouchData(
                     touchTooltipData: BarTouchTooltipData(
-                      getTooltipItem: (gruppe, nr, stab, wert) =>
-                          BarTooltipItem('${wert.roundedValue} Schritte',
+                      getTooltipItem: (gruppe, nr, stab, stabIndex) =>
+                          BarTooltipItem('${stab.toY.round()} Schritte',
                               const TextStyle(color: Colors.white)),
                     ),
                   ),

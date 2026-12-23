@@ -67,8 +67,8 @@ class BenachrichtigungsDienst {
     await fln.cancelAll();
     if (_trainingsErinnerung) {
       final teile = _trainingsZeit.split(':');
-      final stunde = int.tryParse(teile[0] ?? '18') ?? 18;
-      final minute = int.tryParse(teile.length > 1 ? teile[1] ?? '0' : '0') ?? 0;
+      final stunde = int.tryParse(teile.isEmpty ? '' : teile[0]) ?? 18;
+      final minute = int.tryParse(teile.length > 1 ? teile[1] : '0') ?? 0;
       final jetzt = tz.TZDateTime.now(tz.local);
       var termin = tz.TZDateTime(tz.local, jetzt.year, jetzt.month, jetzt.day, stunde, minute);
       if (!termin.isAfter(jetzt)) {
@@ -111,7 +111,7 @@ class BenachrichtigungsDienst {
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
-        matchDateTimeComponents: DateTimeComponents.hourOfDay,
+        matchDateTimeComponents: DateTimeComponents.time,
       );
     }
   }
@@ -120,8 +120,8 @@ class BenachrichtigungsDienst {
     final jetzt = DateTime.now();
     if (_trainingsErinnerung) {
       final teile = _trainingsZeit.split(':');
-      final stunde = int.tryParse(teile[0] ?? '18') ?? 18;
-      final minute = int.tryParse(teile.length > 1 ? teile[1] ?? '0' : '0') ?? 0;
+      final stunde = int.tryParse(teile.isEmpty ? '' : teile[0]) ?? 18;
+      final minute = int.tryParse(teile.length > 1 ? teile[1] : '0') ?? 0;
       final heute = DateTime(jetzt.year, jetzt.month, jetzt.day, stunde, minute);
       final gleich = _letzteTrainingsErinnerung == null ||
           _letzteTrainingsErinnerung!.isBefore(DateTime(jetzt.year, jetzt.month, jetzt.day));

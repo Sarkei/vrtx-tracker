@@ -335,6 +335,7 @@ export function erstelleApp(konfig: Konfig, db: DbClient): express.Express {
     }
     const acts = await aktivitaeten(tokens, tage);
     for (const a of acts) {
+      const typObj = a.activityType as { typeKey?: unknown } | undefined;
       await db.query(
         `INSERT INTO garmin_aktivitaeten (
            user_id, garmin_id, name, typ, start_ts, dauer_s, distanz_m, kcal
@@ -347,7 +348,7 @@ export function erstelleApp(konfig: Konfig, db: DbClient): express.Express {
           req.userId,
           String(a.activityId ?? a.id ?? a.uuid ?? ''),
           typeof a.activityName === 'string' ? a.activityName : null,
-          typeof a.activityType?.typeKey === 'string' ? a.activityType.typeKey : null,
+          typeof typObj?.typeKey === 'string' ? typObj.typeKey : null,
           typeof a.startTimeLocal === 'string' ? a.startTimeLocal : null,
           typeof a.duration === 'number' ? Math.round(a.duration) : null,
           typeof a.distance === 'number' ? Math.round(a.distance) : null,
@@ -405,7 +406,7 @@ export function erstelleApp(konfig: Konfig, db: DbClient): express.Express {
 
   /* --------------------------------------------------------- Ernährung */
 
-  app.get('/api/ernaehrung/suche', auth, async (req, res) => {
+  app.get('/api/ernaehrung/suche', auth, async (req: AuthRequest, res) => {
     const q = String(req.query.q ?? '').trim();
     if (q.length < 2) {
       senden(res, 200, { ergebnisse: [] });
@@ -426,7 +427,7 @@ export function erstelleApp(konfig: Konfig, db: DbClient): express.Express {
     senden(res, 200, { eigene: eigene.rows, off });
   });
 
-  app.get('/api/ernaehrung/barcode/:code', auth, async (req, res) => {
+  app.get('/api/ernaehrung/barcode/:code', auth, async (req: AuthRequest, res) => {
     const code = String(req.params.code ?? '').trim();
     if (!/^\d{6,14}$/.test(code)) {
       fehler(res, 'Barcodenummer ungültig.');

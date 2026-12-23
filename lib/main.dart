@@ -49,8 +49,9 @@ class _VrtxAppState extends ConsumerState<VrtxApp> with WidgetsBindingObserver {
         );
     /* Ungesicherte Daten bei jedem Start zum Server schieben. */
     await pushUngesichert(ref);
+    ref.invalidate(gesundheitHeuteProvider);
     try {
-      await ref.refresh(gesundheitHeuteProvider.future);
+      await ref.read(gesundheitHeuteProvider.future);
     } catch (_) {
       /* Offline ist kein Fehler. */
     }

@@ -27,7 +27,7 @@ class StartScreen extends ConsumerWidget {
 
     final gegessen = tagebuch.maybeWhen(
       data: (liste) => liste.fold<double>(0, (s, e) => s + e.kcal),
-      orElse: () => 0,
+      orElse: () => 0.0,
     );
 
     /* Widgets mit den frischen Werten füttern. */
@@ -57,7 +57,7 @@ class StartScreen extends ConsumerWidget {
       data: (liste) => [
         for (final p in liste)
           for (final t in p.tage)
-            if (t.weekday == wochentag) (p, t),
+            if (t.weekday == wochentag) (p.plan, t),
       ],
       orElse: () => <(WorkoutPlan, PlanDay)>[],
     );

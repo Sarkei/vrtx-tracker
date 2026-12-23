@@ -94,7 +94,8 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
           );
       setState(() => _meldung = 'Garmin verbunden. Daten werden geladen.');
       await api.garminSync(tage: 14);
-      await ref.refresh(gesundheitHeuteProvider.future);
+      ref.invalidate(gesundheitHeuteProvider);
+      await ref.read(gesundheitHeuteProvider.future);
     } catch (e) {
       setState(() => _meldung = e.toString());
     } finally {
@@ -117,7 +118,8 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
           _meldung = 'Garmin verbunden. Daten werden geladen.';
         });
         await api.garminSync(tage: 14);
-        await ref.refresh(gesundheitHeuteProvider.future);
+        ref.invalidate(gesundheitHeuteProvider);
+        await ref.read(gesundheitHeuteProvider.future);
       } else {
         setState(() => _meldung = antwort['meldung'] as String? ?? 'Code abgelehnt.');
       }

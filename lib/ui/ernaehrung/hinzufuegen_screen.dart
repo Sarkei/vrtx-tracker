@@ -32,8 +32,6 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
   bool _laedt = false;
   String? _fehler;
 
-  bool get _istScan => widget.weg == 'scan';
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -101,6 +99,9 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
   String? _hinweis;
 
   Widget _fotoAnsicht() {
+    if (_gerichte.isNotEmpty) {
+      return _gerichteListe();
+    }
     return Center(
       child: _fotoLaeuft
           ? const CircularProgressIndicator()
@@ -133,7 +134,7 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
     setState(() => _fotoLaeuft = true);
     try {
       final datei = await picker.pickImage(
-        galerie ? ImageSource.gallery : ImageSource.camera,
+        source: galerie ? ImageSource.gallery : ImageSource.camera,
         maxWidth: 1280,
         imageQuality: 80,
       );
