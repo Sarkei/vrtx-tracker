@@ -153,7 +153,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _Abschnitt('Server und Konto'),
+          const _Abschnitt('Server und Konto'),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -204,7 +204,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          _Abschnitt('Garmin'),
+          const _Abschnitt('Garmin'),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -228,7 +228,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                     )
                   : Column(
                       children: [
-                        Text('Mit Garmin-Zugangsdaten verbinden (inoffizieller Login, '
+                        const Text('Mit Garmin-Zugangsdaten verbinden (inoffizieller Login, '
                             'mit Bestätigungscode falls Zwei-Faktor aktiv ist).'),
                         const SizedBox(height: 12),
                         TextField(
@@ -279,7 +279,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          _Abschnitt('Erinnerungen'),
+          const _Abschnitt('Erinnerungen'),
           Card(
             child: Column(
               children: [
@@ -341,7 +341,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          _Abschnitt('Darstellung'),
+          const _Abschnitt('Darstellung'),
           Card(
             child: SwitchListTile(
               secondary: const Icon(Icons.dark_mode_outlined),
@@ -356,7 +356,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          _Abschnitt('Profil'),
+          const _Abschnitt('Profil'),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),

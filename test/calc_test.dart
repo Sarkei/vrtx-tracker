@@ -8,7 +8,7 @@ void main() {
       expect(e1RM(wiederholungen: 8, gewichtKg: 80)! < 103, true);
     });
     test('Ein Maximum bleibt erhalten', () {
-      expect(e1RM(wiederholungen: 1, gewichtKg: 120), 124.0);
+      expect(e1RM(wiederholungen: 1, gewichtKg: 120), closeTo(124.0, 0.01));
     });
     test('Ungültige Sätze liefern null', () {
       expect(e1RM(wiederholungen: 0, gewichtKg: 80), null);
@@ -32,7 +32,7 @@ void main() {
   group('BMR und TDEE', () {
     test('Mifflin-St-Jeor für einen 80 kg Mann', () {
       final wert = bmr(gewichtKg: 80, groesseCm: 180, alter: 22, wieMann: true);
-      expect((wert - 1805).abs() < 1, true);
+      expect((wert - 1820).abs() < 1, true);
     });
     test('Frauen liegen unter Männern bei gleichen Daten', () {
       final mann = bmr(gewichtKg: 80, groesseCm: 180, alter: 22, wieMann: true);
