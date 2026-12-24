@@ -1,0 +1,153 @@
+name: Android-Smoketest
+
+# Baut die APK und prueft sie auf einem Emulator (bevorzugt 16-KB-Seiten
+# wie beim Pixel 10): App muss starten, 30 Sekunden am Leben bleiben und
+# darf kein FATAL EXCEPTION fuer den App-Prozess werfen.
+# Laeuft bei jedem Push auf main, damit Fix-Iterationen automatisch geprueft werden.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Android-Geruest erzeugen und ueberlagern
+        run: |
+          set -euo pipefail
+          flutter create --platforms=android --org com.sarkei --project-name vrtx_tracker .
+          cp -r platform-overlays/android/. android/
+          if [ -f android/app/build.gradle ]; then
+            echo '
+            // Core Library Desugaring (flutter_local_notifications)
+            android {
+                compileOptions {
+                    coreLibraryDesugaringEnabled = true
+                }
+            }
+            dependencies {
+                coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+            }
+            ' >> android/app/build.gradle
+          elif [ -f android/app/build.gradle.kts ]; then
+            echo '
+            // Core Library Desugaring (flutter_local_notifications)
+            android {
+                compileOptions {
+                    isCoreLibraryDesugaringEnabled = true
+                }
+            }
+            dependencies {
+                coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+            }
+            ' >> android/app/build.gradle.kts
+          else
+            echo "Kein Gradle-Buildscript gefunden" >&2
+            exit 1
+          fi
+
+      - name: Abhaengigkeiten
+        run: |
+          set -euo pipefail
+          sed -i 's/^version: .*/version: 0.0.0+0/' pubspec.yaml
+          flutter pub get
+          dart run build_runner build --delete-conflicting-outputs
+
+      - name: APK bauen
+        run: flutter build apk --release
+
+      - name: Emulator-Smoketest
+        run: |
+          set -uo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          JA="$SDK/cmdline-tools/latest/bin"
+          ADB="$SDK/platform-tools/adb"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules 2>/dev/null || true
+          sudo udevadm trigger --name-match=kvm 2>/dev/null || true
+          "$JA/sdkmanager" --list 2>/dev/null | tr -d '|' > /tmp/sdkliste.txt || true
+          BILD="$(grep -oE 'system-images;android-[0-9][0-9.]*;google_apis_ps16k;x86_64' /tmp/sdkliste.txt | sort -V | tail -1 || true)"
+          if [ -z "$BILD" ]; then
+            echo "WARNUNG: kein 16-KB-Abbild verfuegbar, Standard-Abbild (4 KB) wird verwendet."
+            BILD="$(grep -oE 'system-images;android-3[5-9][.0-9]*;google_apis;x86_64' /tmp/sdkliste.txt | sort -V | tail -1 || true)"
+          fi
+          if [ -z "$BILD" ]; then
+            echo "FEHLER: kein Systemabbild verfuegbar"; tail -50 /tmp/sdkliste.txt; exit 1
+          fi
+          echo "Systemabbild: $BILD"
+          yes | "$JA/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$JA/sdkmanager" "$BILD" >/dev/null 2>&1 || "$JA/sdkmanager" "$BILD"
+          echo no | "$JA/avdmanager" create avd -n vrtx -k "$BILD" -d pixel_9 --force >/dev/null 2>&1 || echo no | "$JA/avdmanager" create avd -n vrtx -k "$BILD" --force >/dev/null
+          nohup "$SDK/emulator/emulator" -avd vrtx -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-none -memory 3072 > emulator.log 2>&1 &
+          "$ADB" wait-for-device
+          BOOT=""
+          for i in $(seq 1 90); do
+            BOOT="$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+            [ "$BOOT" = "1" ] && break
+            sleep 5
+          done
+          if [ "$BOOT" != "1" ]; then
+            echo "FEHLER: Emulator bootet nicht"; tail -40 emulator.log; exit 1
+          fi
+          echo "Emulator hochgefahren."
+          STATUS=OK
+          "$ADB" install -r build/app/outputs/flutter-apk/app-release.apk || STATUS=INSTALL_FEHLER
+          "$ADB" shell am start -W -n com.sarkei.vrtx_tracker/.MainActivity || STATUS=START_FEHLER
+          sleep 30
+          PID="$("$ADB" shell pidof com.sarkei.vrtx_tracker | tr -d '\r\n ')"
+          [ -z "$PID" ] && STATUS=APP_TOT
+          "$ADB" logcat -d > logcat.txt 2>/dev/null || true
+          "$ADB" exec-out screencap -p > screen.png 2>/dev/null || true
+          if awk '/FATAL EXCEPTION/{gef=1; n=0} gef{n++} gef && n<=30 && /com\.sarkei\.vrtx_tracker/{treffer=1} END{exit (treffer?0:1)}' logcat.txt 2>/dev/null; then STATUS=CRASH; fi
+          echo "$STATUS" > status.txt
+          echo "SMOKE-STATUS: $STATUS"
+          if [ "$STATUS" != "OK" ]; then
+            awk '/FATAL EXCEPTION/{gef=1} gef{print; c++; if(c>=120) exit}' logcat.txt || true
+            grep -E "AndroidRuntime|Force finishing|signal|DEBUG" logcat.txt | head -60 || true
+          fi
+          [ "$STATUS" = "OK" ]
+
+      - name: Ergebnisse hochladen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-ergebnis
+          path: |
+            logcat.txt
+            screen.png
+            status.txt
+            emulator.log
+          if-no-files-found: ignore
+
+      - name: Bewertung
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ ! -f status.txt ]; then
+            echo "FEHLER: Emulator-Skript hat kein Ergebnis geliefert (siehe Artefakt)."
+            exit 1
+          fi
+          ST="$(cat status.txt)"
+          if [ "$ST" != "OK" ]; then
+            echo "Smoketest FEHLGESCHLAGEN ($ST), Details im Artefakt smoke-ergebnis."
+            exit 1
+          fi
+          echo "Smoketest OK: App lebt nach 30 Sekunden, kein FATAL EXCEPTION."
