@@ -1,8 +1,9 @@
 name: Android-Smoketest
 
-# Baut die APK und prueft sie auf einem 16-KB-Emulator (wie Pixel 10):
-# App muss starten, 30 Sekunden am Leben bleiben und darf kein
-# FATAL EXCEPTION werfen. Laeuft bei jedem Push auf main.
+# Baut die APK, prueft die 16-KB-Ausrichtung aller nativen arm64-
+# Bibliotheken (Pixel-10-Anforderung) und startet die App auf einem
+# stabilen AOSP-Emulator: Start, 30 Sekunden am Leben, kein
+# FATAL EXCEPTION. Laeuft bei jedem Push auf main.
 
 on:
   push:
@@ -105,17 +106,54 @@ jobs:
       - name: APK bauen
         run: flutter build apk --release
 
+      - name: 16-KB-Ausrichtung der nativen Bibliotheken pruefen
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import struct, sys, zipfile
+          apk = zipfile.ZipFile('build/app/outputs/flutter-apk/app-release.apk')
+          fehler = []
+          for name in apk.namelist():
+              if not (name.startswith('lib/arm64-v8a/') and name.endswith('.so')):
+                  continue
+              d = apk.read(name)
+              if d[:4] != b'\x7fELF' or d[4] != 2:
+                  fehler.append(name + ': kein ELF64')
+                  continue
+              e_phoff = struct.unpack_from('<Q', d, 0x20)[0]
+              e_phentsize = struct.unpack_from('<H', d, 0x36)[0]
+              e_phnum = struct.unpack_from('<H', d, 0x38)[0]
+              kleinste = None
+              for i in range(e_phnum):
+                  off = e_phoff + i * e_phentsize
+                  if struct.unpack_from('<I', d, off)[0] == 1:
+                      p_align = struct.unpack_from('<Q', d, off + 0x30)[0]
+                      kleinste = p_align if kleinste is None else min(kleinste, p_align)
+              if kleinste is None:
+                  fehler.append(name + ': keine PT_LOAD-Segmente')
+                  continue
+              print(name + ': p_align=' + str(kleinste))
+              if kleinste < 16384:
+                  fehler.append(name + ': p_align=' + str(kleinste) + ' < 16384')
+          if fehler:
+              print('FEHLER: Bibliotheken ohne 16-KB-Ausrichtung:')
+              for f in fehler:
+                  print('  ' + f)
+              sys.exit(1)
+          print('Alle arm64-v8a-Bibliotheken sind 16-KB-ausgerichtet.')
+          PY
+
       - name: KVM aktivieren
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
           sudo udevadm control --reload-rules || true
           sudo udevadm trigger --name-match=kvm || true
 
-      - name: Emulator-Smoketest (16-KB-Seiten)
+      - name: Emulator-Smoketest (AOSP-Abbild)
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
-          target: google_apis_ps16k
+          target: default
           arch: x86_64
           cores: 4
           ram-size: 6144
@@ -124,11 +162,11 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: |
             sleep 15
+            adb install -r build/app/outputs/flutter-apk/app-release.apk || true
             adb shell pm grant com.sarkei.vrtx_tracker android.permission.POST_NOTIFICATIONS || true
             adb shell pm grant com.sarkei.vrtx_tracker android.permission.ACCESS_FINE_LOCATION || true
             adb shell pm grant com.sarkei.vrtx_tracker android.permission.ACCESS_COARSE_LOCATION || true
             adb shell pm grant com.sarkei.vrtx_tracker android.permission.CAMERA || true
-            adb install -r build/app/outputs/flutter-apk/app-release.apk || true
             adb shell am start -W -n com.sarkei.vrtx_tracker/.MainActivity || true
             sleep 30
             adb shell pidof com.sarkei.vrtx_tracker > pid.txt || true

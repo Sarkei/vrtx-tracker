@@ -20,8 +20,9 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
   WorkManager nicht.
 
 ### Hinzugefuegt
-- Android-Smoketest in der CI: baut die APK und prueft sie auf einem Emulator
-  mit 16-KB-Seiten (Start, 30 Sekunden am Leben, kein FATAL EXCEPTION).
+- Android-Smoketest in der CI: prueft die 16-KB-Ausrichtung aller nativen
+  arm64-Bibliotheken der APK und startet die App auf einem Emulator
+  (Start, 30 Sekunden am Leben, kein FATAL EXCEPTION).
 
 ## [1.0.0] - 2026-12-23
 
