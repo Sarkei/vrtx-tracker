@@ -19,3 +19,12 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
   Windows (local_notifier).
 - Docker-Deployment (API und Postgres), CI mit Analyse, Tests und
   TypeScript-Prüfung, Release-Workflows für APK und Windows-Pakete.
+
+### Behoben (nach den fehlgeschlagenen Erstläufen der Release-Workflows)
+- Android: Core Library Desugaring im je Lauf frisch erzeugten Gradle-Gerüst
+  aktiviert; flutter_local_notifications verlangt es, Groovy- und Kotlin-DSL
+  werden beide abgedeckt.
+- Windows: Inno-Setup-Syntax des Start-Eintrags korrigiert (Doppelpunkt
+  statt Gleichheitszeichen bei Description) und die Setup-EXE aus dem
+  tatsächlichen Ausgabepfad packaging/windows/dist hochgeladen.
+- Listungssymbol für den Downloads-Hub ergänzt (public/icon-192.png).

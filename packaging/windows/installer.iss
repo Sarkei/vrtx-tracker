@@ -29,4 +29,4 @@ Name: "{group}\VRTX Tracker"; Filename: "{app}\vrtx_tracker.exe"
 Name: "{autodesktop}\VRTX Tracker"; Filename: "{app}\vrtx_tracker.exe"
 
 [Run]
-Filename: "{app}\vrtx_tracker.exe"; Description="VRTX Tracker starten"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\vrtx_tracker.exe"; Description: "VRTX Tracker starten"; Flags: nowait postinstall skipifsilent

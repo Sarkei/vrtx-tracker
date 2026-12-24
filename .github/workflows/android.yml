@@ -36,6 +36,37 @@ jobs:
           set -euo pipefail
           flutter create --platforms=android --org com.sarkei --project-name vrtx_tracker .
           cp -r platform-overlays/android/. android/
+          # Core Library Desugaring ist Pflicht fuer flutter_local_notifications;
+          # das frisch erzeugte Gradle-Geruest kennt es nicht, daher anhaengen.
+          # Beide DSL-Varianten abdecken, je nach Flutter-Template.
+          if [ -f android/app/build.gradle ]; then
+            echo '
+            // Core Library Desugaring (flutter_local_notifications)
+            android {
+                compileOptions {
+                    coreLibraryDesugaringEnabled = true
+                }
+            }
+            dependencies {
+                coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+            }
+            ' >> android/app/build.gradle
+          elif [ -f android/app/build.gradle.kts ]; then
+            echo '
+            // Core Library Desugaring (flutter_local_notifications)
+            android {
+                compileOptions {
+                    isCoreLibraryDesugaringEnabled = true
+                }
+            }
+            dependencies {
+                coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+            }
+            ' >> android/app/build.gradle.kts
+          else
+            echo "Kein Gradle-Buildscript gefunden" >&2
+            exit 1
+          fi
 
       - name: Version setzen
         id: version
