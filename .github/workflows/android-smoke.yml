@@ -64,29 +64,35 @@ jobs:
             exit 1
           fi
 
-      - name: MLKit auf 16-KB-Versionen erzwingen
+      - name: MLKit und CameraX auf 16-KB-Versionen erzwingen
         run: |
           set -euo pipefail
           if [ -f android/build.gradle ]; then
             echo "
-            // MLKit mit 16-KB-Seitenausrichtung erzwingen (Pixel-10-Geraete)
+            // MLKit und CameraX mit 16-KB-Seitenausrichtung erzwingen (Pixel-10-Geraete)
             subprojects {
                 configurations.all {
                     resolutionStrategy {
                         force 'com.google.mlkit:barcode-scanning:17.3.0'
                         force 'com.google.mlkit:vision-common:17.3.0'
+                        force 'androidx.camera:camera-core:1.4.2'
+                        force 'androidx.camera:camera-camera2:1.4.2'
+                        force 'androidx.camera:camera-lifecycle:1.4.2'
                     }
                 }
             }
             " >> android/build.gradle
           elif [ -f android/build.gradle.kts ]; then
             echo '
-            // MLKit mit 16-KB-Seitenausrichtung erzwingen (Pixel-10-Geraete)
+            // MLKit und CameraX mit 16-KB-Seitenausrichtung erzwingen (Pixel-10-Geraete)
             subprojects {
                 configurations.all {
                     resolutionStrategy {
                         force("com.google.mlkit:barcode-scanning:17.3.0")
                         force("com.google.mlkit:vision-common:17.3.0")
+                        force("androidx.camera:camera-core:1.4.2")
+                        force("androidx.camera:camera-camera2:1.4.2")
+                        force("androidx.camera:camera-lifecycle:1.4.2")
                     }
                 }
             }
@@ -102,6 +108,7 @@ jobs:
           sed -i 's/^version: .*/version: 0.0.0+0/' pubspec.yaml
           flutter pub get
           dart run build_runner build --delete-conflicting-outputs
+          find "$HOME/.pub-cache" -path "*mobile_scanner*/android/build.gradle" -exec sed -i "s/compileSdk 34/compileSdk 36/" {} + || true
 
       - name: APK bauen
         run: flutter build apk --release

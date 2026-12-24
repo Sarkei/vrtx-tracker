@@ -10,9 +10,12 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
   Launcher-Bitmaps (hdpi bis xxxhdpi sowie adaptiver Vordergrund) waren defekte
   Graustufen-Platzhalter. Alle Icon-Ressourcen liegen jetzt fertig im Overlay,
   die Icon-Generierung in der CI entfaellt; Monochrome-Icons sind ergaenzt.
-- Barcode-Scanner auf Geraeten mit 16-KB-Seitengroesse (z. B. Pixel 10): MLKit
-  wird auf barcode-scanning/vision-common 17.3.0 (16-KB-ausgerichtet) erzwungen,
-  die mitgelieferten Bibliotheken hatten zuvor nur 4-KB-Ausrichtung.
+- Barcode-Scanner auf Geraeten mit 16-KB-Seitengroesse (z. B. Pixel 10):
+  MLKit wird auf barcode-scanning/vision-common 17.3.0 und CameraX auf 1.4.2
+  erzwungen; die bisher gebuendelten Bibliotheken (barhopper_v3 aus MLKit
+  17.2.0, image_processing_util_jni aus CameraX 1.3.3) hatten nur 4-KB-
+  Ausrichtung. Die CI prueft die Ausrichtung aller arm64-Bibliotheken der
+  APK statisch.
 - Startabsturz beim Oeffnen der App: Der standardmaessig aktivierte
   WorkManager-Initializer (androidx.startup) scheiterte beim Anlegen seiner
   Room-Datenbank, weil R8 die reflexiv gesuchte Klasse WorkDatabase_Impl
