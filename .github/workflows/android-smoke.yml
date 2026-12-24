@@ -121,24 +121,16 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: |
-            set -uo pipefail
-            STATUS=OK
-            adb install -r build/app/outputs/flutter-apk/app-release.apk || STATUS=INSTALL_FEHLER
-            adb shell am start -W -n com.sarkei.vrtx_tracker/.MainActivity || STATUS=START_FEHLER
+            adb install -r build/app/outputs/flutter-apk/app-release.apk || true
+            adb shell am start -W -n com.sarkei.vrtx_tracker/.MainActivity || true
             sleep 30
-            PID="$(adb shell pidof com.sarkei.vrtx_tracker | tr -d '\r\n ')"
-            if [ -z "$PID" ]; then STATUS=APP_TOT; fi
+            adb shell pidof com.sarkei.vrtx_tracker > pid.txt || true
             adb logcat -d > logcat.txt 2>/dev/null || true
             adb exec-out screencap -p > screen.png 2>/dev/null || true
-            if awk '/FATAL EXCEPTION/{gef=1; n=0} gef{n++} gef && n<=30 && /com\.sarkei\.vrtx_tracker/{treffer=1} END{exit (treffer?0:1)}' logcat.txt 2>/dev/null; then STATUS=CRASH; fi
-            echo "$STATUS" > status.txt
-            echo "SMOKE-STATUS: $STATUS"
-            if [ "$STATUS" != "OK" ]; then
-              awk '/FATAL EXCEPTION/{gef=1} gef{print; c++; if(c>=150) exit}' logcat.txt || true
-              grep -E "AndroidRuntime|Force finishing|signal|libc" logcat.txt | head -60 || true
-            fi
-            test "$STATUS" = "OK"
-
+            if awk '/FATAL EXCEPTION:/{f=1} f && /Process: com\.sarkei\.vrtx_tracker/{c=1} END{exit c?0:1}' logcat.txt 2>/dev/null; then echo CRASH > status.txt; elif test -s pid.txt; then echo OK > status.txt; else echo APP_TOT > status.txt; fi
+            echo "SMOKE-STATUS: $(cat status.txt)"
+            if test "$(cat status.txt)" != "OK"; then grep -E "FATAL EXCEPTION|AndroidRuntime|Force finishing|signal" logcat.txt | head -80 || true; fi
+            test "$(cat status.txt)" = "OK"
       - name: Ergebnisse hochladen
         if: always()
         uses: actions/upload-artifact@v4

@@ -13,6 +13,11 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
 - Barcode-Scanner auf Geraeten mit 16-KB-Seitengroesse (z. B. Pixel 10): MLKit
   wird auf barcode-scanning/vision-common 17.3.0 (16-KB-ausgerichtet) erzwungen,
   die mitgelieferten Bibliotheken hatten zuvor nur 4-KB-Ausrichtung.
+- Startabsturz beim Oeffnen der App: Der standardmaessig aktivierte
+  WorkManager-Initializer (androidx.startup) scheiterte beim Anlegen seiner
+  Room-Datenbank, weil R8 die reflexiv gesuchte Klasse WorkDatabase_Impl
+  umbenennt. Der Initializer wird per Manifest-Merge entfernt; die App nutzt
+  WorkManager nicht.
 
 ### Hinzugefuegt
 - Android-Smoketest in der CI: baut die APK und prueft sie auf einem Emulator
