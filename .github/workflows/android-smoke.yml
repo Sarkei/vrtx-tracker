@@ -117,10 +117,17 @@ jobs:
           api-level: 35
           target: google_apis_ps16k
           arch: x86_64
+          cores: 4
+          ram-size: 6144
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: |
+            sleep 15
+            adb shell pm grant com.sarkei.vrtx_tracker android.permission.POST_NOTIFICATIONS || true
+            adb shell pm grant com.sarkei.vrtx_tracker android.permission.ACCESS_FINE_LOCATION || true
+            adb shell pm grant com.sarkei.vrtx_tracker android.permission.ACCESS_COARSE_LOCATION || true
+            adb shell pm grant com.sarkei.vrtx_tracker android.permission.CAMERA || true
             adb install -r build/app/outputs/flutter-apk/app-release.apk || true
             adb shell am start -W -n com.sarkei.vrtx_tracker/.MainActivity || true
             sleep 30
