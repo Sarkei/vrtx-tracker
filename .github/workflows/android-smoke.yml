@@ -1,9 +1,8 @@
 name: Android-Smoketest
 
-# Baut die APK und prueft sie auf einem Emulator (bevorzugt 16-KB-Seiten
-# wie beim Pixel 10): App muss starten, 30 Sekunden am Leben bleiben und
-# darf kein FATAL EXCEPTION fuer den App-Prozess werfen.
-# Laeuft bei jedem Push auf main, damit Fix-Iterationen automatisch geprueft werden.
+# Baut die APK und prueft sie auf einem 16-KB-Emulator (wie Pixel 10):
+# App muss starten, 30 Sekunden am Leben bleiben und darf kein
+# FATAL EXCEPTION werfen. Laeuft bei jedem Push auf main.
 
 on:
   push:
@@ -64,6 +63,38 @@ jobs:
             exit 1
           fi
 
+      - name: MLKit auf 16-KB-Versionen erzwingen
+        run: |
+          set -euo pipefail
+          if [ -f android/build.gradle ]; then
+            echo "
+            // MLKit mit 16-KB-Seitenausrichtung erzwingen (Pixel-10-Geraete)
+            subprojects {
+                configurations.all {
+                    resolutionStrategy {
+                        force 'com.google.mlkit:barcode-scanning:17.3.0'
+                        force 'com.google.mlkit:vision-common:17.3.0'
+                    }
+                }
+            }
+            " >> android/build.gradle
+          elif [ -f android/build.gradle.kts ]; then
+            echo '
+            // MLKit mit 16-KB-Seitenausrichtung erzwingen (Pixel-10-Geraete)
+            subprojects {
+                configurations.all {
+                    resolutionStrategy {
+                        force("com.google.mlkit:barcode-scanning:17.3.0")
+                        force("com.google.mlkit:vision-common:17.3.0")
+                    }
+                }
+            }
+            ' >> android/build.gradle.kts
+          else
+            echo "Kein Root-Gradle gefunden" >&2
+            exit 1
+          fi
+
       - name: Abhaengigkeiten
         run: |
           set -euo pipefail
@@ -74,56 +105,39 @@ jobs:
       - name: APK bauen
         run: flutter build apk --release
 
-      - name: Emulator-Smoketest
+      - name: KVM aktivieren
         run: |
-          set -uo pipefail
-          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          JA="$SDK/cmdline-tools/latest/bin"
-          ADB="$SDK/platform-tools/adb"
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
-          sudo udevadm control --reload-rules 2>/dev/null || true
-          sudo udevadm trigger --name-match=kvm 2>/dev/null || true
-          "$JA/sdkmanager" --list 2>/dev/null | tr -d '|' > /tmp/sdkliste.txt || true
-          BILD="$(grep -oE 'system-images;android-[0-9][0-9.]*;google_apis_ps16k;x86_64' /tmp/sdkliste.txt | sort -V | tail -1 || true)"
-          if [ -z "$BILD" ]; then
-            echo "WARNUNG: kein 16-KB-Abbild verfuegbar, Standard-Abbild (4 KB) wird verwendet."
-            BILD="$(grep -oE 'system-images;android-3[5-9][.0-9]*;google_apis;x86_64' /tmp/sdkliste.txt | sort -V | tail -1 || true)"
-          fi
-          if [ -z "$BILD" ]; then
-            echo "FEHLER: kein Systemabbild verfuegbar"; tail -50 /tmp/sdkliste.txt; exit 1
-          fi
-          echo "Systemabbild: $BILD"
-          yes | "$JA/sdkmanager" --licenses >/dev/null 2>&1 || true
-          "$JA/sdkmanager" "$BILD" >/dev/null 2>&1 || "$JA/sdkmanager" "$BILD"
-          echo no | "$JA/avdmanager" create avd -n vrtx -k "$BILD" -d pixel_9 --force >/dev/null 2>&1 || echo no | "$JA/avdmanager" create avd -n vrtx -k "$BILD" --force >/dev/null
-          nohup "$SDK/emulator/emulator" -avd vrtx -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-none -memory 3072 > emulator.log 2>&1 &
-          "$ADB" wait-for-device
-          BOOT=""
-          for i in $(seq 1 90); do
-            BOOT="$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
-            [ "$BOOT" = "1" ] && break
-            sleep 5
-          done
-          if [ "$BOOT" != "1" ]; then
-            echo "FEHLER: Emulator bootet nicht"; tail -40 emulator.log; exit 1
-          fi
-          echo "Emulator hochgefahren."
-          STATUS=OK
-          "$ADB" install -r build/app/outputs/flutter-apk/app-release.apk || STATUS=INSTALL_FEHLER
-          "$ADB" shell am start -W -n com.sarkei.vrtx_tracker/.MainActivity || STATUS=START_FEHLER
-          sleep 30
-          PID="$("$ADB" shell pidof com.sarkei.vrtx_tracker | tr -d '\r\n ')"
-          [ -z "$PID" ] && STATUS=APP_TOT
-          "$ADB" logcat -d > logcat.txt 2>/dev/null || true
-          "$ADB" exec-out screencap -p > screen.png 2>/dev/null || true
-          if awk '/FATAL EXCEPTION/{gef=1; n=0} gef{n++} gef && n<=30 && /com\.sarkei\.vrtx_tracker/{treffer=1} END{exit (treffer?0:1)}' logcat.txt 2>/dev/null; then STATUS=CRASH; fi
-          echo "$STATUS" > status.txt
-          echo "SMOKE-STATUS: $STATUS"
-          if [ "$STATUS" != "OK" ]; then
-            awk '/FATAL EXCEPTION/{gef=1} gef{print; c++; if(c>=120) exit}' logcat.txt || true
-            grep -E "AndroidRuntime|Force finishing|signal|DEBUG" logcat.txt | head -60 || true
-          fi
-          [ "$STATUS" = "OK" ]
+          sudo udevadm control --reload-rules || true
+          sudo udevadm trigger --name-match=kvm || true
+
+      - name: Emulator-Smoketest (16-KB-Seiten)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis_ps16k
+          arch: x86_64
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-none
+          script: |
+            set -uo pipefail
+            STATUS=OK
+            adb install -r build/app/outputs/flutter-apk/app-release.apk || STATUS=INSTALL_FEHLER
+            adb shell am start -W -n com.sarkei.vrtx_tracker/.MainActivity || STATUS=START_FEHLER
+            sleep 30
+            PID="$(adb shell pidof com.sarkei.vrtx_tracker | tr -d '\r\n ')"
+            if [ -z "$PID" ]; then STATUS=APP_TOT; fi
+            adb logcat -d > logcat.txt 2>/dev/null || true
+            adb exec-out screencap -p > screen.png 2>/dev/null || true
+            if awk '/FATAL EXCEPTION/{gef=1; n=0} gef{n++} gef && n<=30 && /com\.sarkei\.vrtx_tracker/{treffer=1} END{exit (treffer?0:1)}' logcat.txt 2>/dev/null; then STATUS=CRASH; fi
+            echo "$STATUS" > status.txt
+            echo "SMOKE-STATUS: $STATUS"
+            if [ "$STATUS" != "OK" ]; then
+              awk '/FATAL EXCEPTION/{gef=1} gef{print; c++; if(c>=150) exit}' logcat.txt || true
+              grep -E "AndroidRuntime|Force finishing|signal|libc" logcat.txt | head -60 || true
+            fi
+            test "$STATUS" = "OK"
 
       - name: Ergebnisse hochladen
         if: always()
@@ -134,7 +148,6 @@ jobs:
             logcat.txt
             screen.png
             status.txt
-            emulator.log
           if-no-files-found: ignore
 
       - name: Bewertung

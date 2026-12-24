@@ -3,6 +3,21 @@
 Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 Format nach Keep a Changelog, Versionierung nach SemVer.
 
+## [1.0.1] - 2026-12-24
+
+### Behoben
+- Falsches App-Icon auf Android: die von flutter_launcher_icons 0.13.1 erzeugten
+  Launcher-Bitmaps (hdpi bis xxxhdpi sowie adaptiver Vordergrund) waren defekte
+  Graustufen-Platzhalter. Alle Icon-Ressourcen liegen jetzt fertig im Overlay,
+  die Icon-Generierung in der CI entfaellt; Monochrome-Icons sind ergaenzt.
+- Barcode-Scanner auf Geraeten mit 16-KB-Seitengroesse (z. B. Pixel 10): MLKit
+  wird auf barcode-scanning/vision-common 17.3.0 (16-KB-ausgerichtet) erzwungen,
+  die mitgelieferten Bibliotheken hatten zuvor nur 4-KB-Ausrichtung.
+
+### Hinzugefuegt
+- Android-Smoketest in der CI: baut die APK und prueft sie auf einem Emulator
+  mit 16-KB-Seiten (Start, 30 Sekunden am Leben, kein FATAL EXCEPTION).
+
 ## [1.0.0] - 2026-12-23
 
 ### Hinzugefügt
