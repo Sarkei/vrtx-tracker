@@ -6,6 +6,12 @@
 #define AppVersion "1.0.0"
 #endif
 
+; Basis fuer die Build-Ausgabe: Inno loest relative Pfade vom Skript-Ordner
+; aus, das ist packaging/windows; der Workspace-Root liegt zwei Stufen hoeher.
+#ifndef BaseDir
+#define BaseDir "..\.."
+#endif
+
 [Setup]
 AppId={{7A3C91E4-5B2D-4C8A-9F16-3E84A1B2C3D4}}
 AppName=VRTX Tracker
@@ -22,7 +28,7 @@ ArchitecturesAllowed=x64
 PrivilegesRequired=lowest
 
 [Files]
-Source: "build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: recursesubdirs
+Source: "{#BaseDir}\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: recursesubdirs
 
 [Icons]
 Name: "{group}\VRTX Tracker"; Filename: "{app}\vrtx_tracker.exe"
