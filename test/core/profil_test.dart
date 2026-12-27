@@ -141,5 +141,71 @@ void main() {
       });
       expect(nurDatum.hatAngaben, isFalse);
     });
+
+    test('Kalorienziel folgt dem gemessenen Verbrauch statt der Schätzung', () {
+      const basis = ProfilDaten(
+        gewichtKg: 80,
+        groesseCm: 180,
+        alter: 25,
+        geschlecht: 'mann',
+        trainingLevel: 'mittel',
+        trainingDays: 3,
+        ziel: 'abnehmen',
+      );
+      final messung = kalorienZielVorschlag(basis, gemessenerUmsatz: 3200);
+      expect(messung, 2800);
+      expect(
+        kalorienZielVorschlag(basis, gemessenerUmsatz: 800),
+        kalorienZielVorschlag(basis),
+      );
+      expect(
+        kalorienZielVorschlag(basis, gemessenerUmsatz: 9000),
+        kalorienZielVorschlag(basis),
+      );
+    });
+
+    test('Makro-Stil überlebt Serialisierung und Migration', () {
+      final keto = ProfilDaten.fromJson(const {
+        'displayName': 'Tim',
+        'makroStyle': 'keto',
+      });
+      expect(keto.makroStyle, 'keto');
+      expect(keto.toJson()['makroStyle'], 'keto');
+      final unbekannt = ProfilDaten.fromJson(const {
+        'makroStyle': 'paleo',
+      });
+      expect(unbekannt.makroStyle, 'standard');
+      expect(
+        ProfilDaten().copyWith(makroStyle: 'low_carb').makroStyle,
+        'low_carb',
+      );
+    });
+
+    test('Lebensalter aus Geburtsdatum mit Plausibilitäts-Gate', () {
+      expect(alterAusGeburtsdatum('1998-04-12', DateTime(2026, 12, 27)), 28);
+      expect(alterAusGeburtsdatum('1998-12-30', DateTime(2026, 12, 27)), 27);
+      expect(alterAusGeburtsdatum('2019-01-01', DateTime(2026, 12, 27)), isNull);
+      expect(alterAusGeburtsdatum('1910-01-01', DateTime(2026, 12, 27)), isNull);
+      expect(alterAusGeburtsdatum('April 1998'), isNull);
+      expect(alterAusGeburtsdatum(''), isNull);
+    });
+
+    test('Garmin-Vorschlag übernimmt plausible Größe und Geburtsdatum', () {
+      final vorschlag = GarminProfilVorschlag.fromJson(const {
+        'displayName': 'Tim',
+        'groesseCm': 184,
+        'geburtsdatum': '1998-04-12',
+      });
+      expect(vorschlag.groesseCm, 184);
+      expect(vorschlag.geburtsdatum, '1998-04-12');
+      expect(vorschlag.hatAngaben, isTrue);
+      final ungueltig = GarminProfilVorschlag.fromJson(const {
+        'groesseCm': 90,
+        'geburtsdatum': '2099-01-01',
+      });
+      expect(ungueltig.groesseCm, isNull);
+      expect(ungueltig.geburtsdatum, isNull);
+      expect(ungueltig.hatAngaben, isFalse);
+    });
   });
 }

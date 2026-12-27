@@ -5,6 +5,34 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
 
 ## [Unreleased]
 
+## [1.3.0], 27.12.2026
+
+### Hinzugefügt
+- Garmin-Historie bis zu 365 Tage: Der Server-Sync akzeptiert Fenster bis 365
+  Tage, die App lädt die Historie beim ersten verbundenen Start automatisch in
+  Schritten von 60 Tagen und zusätzlich manuell über "Historie laden (1 Jahr)"
+  in der Gesundheits-Ansicht. Die komplette Server-Reihe wird danach lokal
+  übernommen; der Verlauf ist damit unabhängig vom Öffnungstag sichtbar und
+  bietet Bereichsauswahl für 7, 30, 90 und 365 Tage.
+- Kalorienziel dynamisch: Liegen mindestens drei vollständige Vergangenheitstage
+  mit Garmin-Gesamtverbrauch vor, ersetzt der gemessene Durchschnitt die
+  Mifflin-Schätzung als Grundlage des Vorschlags. Die Herkunft ist im
+  Onboarding und in den Einstellungen sichtbar.
+- Körpergröße und Alter als editierbare Garmin-Vorschläge im Onboarding, gelesen
+  aus dem Garmin-Körperprofil mit harten Plausibilitäts-Gates (100 bis 250 cm,
+  10 bis 100 Jahre). Fehlende Werte bleiben Pflichtfelder; es gibt weiterhin
+  keine stillen körperlichen Standardwerte.
+- Makro-Stile: Standard, High Protein, Low Carb, Keto, Low Fat und Carb Cycling
+  als neuer Onboarding-Schritt und Profildetail. Daraus abgeleitete Tagesziele
+  für Eiweiß, Kohlenhydrate und Fett mit Fortschrittsbalken in der
+  Ernährungs-Ansicht; Carb Cycling unterscheidet Trainings- und Ruhetag nach
+  dem aktiven Trainingsplan. Der Stil wird mit dem Profil synchronisiert.
+
+### Behoben
+- Die App übernahm bisher nur den heutigen Garmin-Tag in ihre lokale Datenbank.
+  Die serverseitig gespeicherte Historie wurde nie abgerufen, deshalb blieb der
+  Verlauf an nicht geöffneten Tagen leer.
+
 ## [1.2.0], 27.12.2026
 
 ### Hinzugefügt

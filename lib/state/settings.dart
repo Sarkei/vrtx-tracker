@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/makro.dart';
 import '../core/profil.dart';
 import '../core/version.dart';
 import '../data/api.dart';
@@ -56,6 +57,7 @@ class Einstellungen {
   final bool erinnereTraining;
   final String trainingsZeit;
   final bool erinnereWasser;
+  final bool garminHistorieGeladen;
 
   const Einstellungen({
     this.initialisiert = false,
@@ -79,6 +81,7 @@ class Einstellungen {
     this.erinnereTraining = false,
     this.trainingsZeit = '18:00',
     this.erinnereWasser = false,
+    this.garminHistorieGeladen = false,
   });
 
   String get displayName => profil.displayName;
@@ -91,6 +94,8 @@ class Einstellungen {
   int get alter => profil.alter;
   String get geschlecht => profil.geschlecht;
   bool get wieMann => profil.wieMann;
+  MakroStyle get makroStyle =>
+      makroStyleVonSchluessel(profil.makroStyle) ?? MakroStyle.standard;
 
   Einstellungen kopie({
     bool? initialisiert,
@@ -114,6 +119,7 @@ class Einstellungen {
     bool? erinnereTraining,
     String? trainingsZeit,
     bool? erinnereWasser,
+    bool? garminHistorieGeladen,
   }) {
     return Einstellungen(
       initialisiert: initialisiert ?? this.initialisiert,
@@ -142,6 +148,8 @@ class Einstellungen {
       erinnereTraining: erinnereTraining ?? this.erinnereTraining,
       trainingsZeit: trainingsZeit ?? this.trainingsZeit,
       erinnereWasser: erinnereWasser ?? this.erinnereWasser,
+      garminHistorieGeladen:
+          garminHistorieGeladen ?? this.garminHistorieGeladen,
     );
   }
 }
@@ -225,6 +233,7 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
       geschlecht: _prefs.getString('geschlecht') ??
           ((_prefs.getBool('wie_mann') ?? true) ? 'mann' : 'frau'),
       kalorienZiel: _prefs.getInt('kalorien_ziel') ?? 2400,
+      makroStyle: _prefs.getString('makro_style') ?? 'standard',
     );
 
     final onboardingVersionBestand =
@@ -268,6 +277,8 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
       erinnereTraining: _prefs.getBool('erinnere_training') ?? false,
       trainingsZeit: _prefs.getString('trainings_zeit') ?? '18:00',
       erinnereWasser: _prefs.getBool('erinnere_wasser') ?? false,
+      garminHistorieGeladen:
+          _prefs.getBool('garmin_historie_geladen') ?? false,
     );
 
     if (modus == AuthModus.lokal) {
@@ -352,6 +363,8 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
       _prefs.setBool('erinnere_training', neu.erinnereTraining),
       _prefs.setString('trainings_zeit', neu.trainingsZeit),
       _prefs.setBool('erinnere_wasser', neu.erinnereWasser),
+      _prefs.setString('makro_style', neu.profil.makroStyle),
+      _prefs.setBool('garmin_historie_geladen', neu.garminHistorieGeladen),
     ]);
     if (neu.authModus == AuthModus.lokal) {
       await _lokalProfilSichern(neu);

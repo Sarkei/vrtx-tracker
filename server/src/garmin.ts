@@ -277,6 +277,8 @@ export type GarminProfilVorschlag = {
   displayName?: string;
   gewichtKg?: number;
   gewichtDatum?: string;
+  groesseCm?: number;
+  geburtsdatum?: string;
 };
 
 export type ProfilVorschauErgebnis = {
@@ -294,6 +296,49 @@ function profilName(profil: Record<string, unknown>): string | undefined {
   for (const schluessel of ['fullName', 'displayName', 'userName']) {
     const name = textWert(profil[schluessel]);
     if (name) return name;
+  }
+  return undefined;
+}
+
+/**
+ * Körpergröße aus dem untypisierten Garmin-Körperprofil. Akzeptiert nur
+ * plausible Werte: Zentimeter 100 bis 250 oder Meter 1,0 bis 2,5.
+ * Alle anderen Werte bleiben bewusst ungesetzt (kein Raten).
+ */
+export function profilGroesse(
+  roh: Record<string, unknown> | null,
+): number | undefined {
+  for (const quelle of [roh, objekt(roh?.userProfile)]) {
+    if (!quelle) continue;
+    for (const schluessel of ['height', 'heightCm', 'heightCM']) {
+      const wert = zahl(quelle[schluessel]);
+      if (wert == null) continue;
+      if (wert >= 100 && wert <= 250) return Math.round(wert);
+      if (wert >= 1 && wert <= 2.5) return Math.round(wert * 100);
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Geburtsdatum nur im vollen JJJJ-MM-TT-Format und nur, wenn das daraus
+ * abgeleitete Lebensalter plausibel (10 bis 100 Jahre) ist.
+ */
+export function profilGeburtsdatum(
+  roh: Record<string, unknown> | null,
+  heuteYmd: string,
+): string | undefined {
+  for (const quelle of [roh, objekt(roh?.userProfile)]) {
+    if (!quelle) continue;
+    for (const schluessel of ['birthDate', 'birthdate', 'dob']) {
+      const datum = datumsWert(quelle[schluessel]);
+      if (!datum) continue;
+      const jahr = Number(datum.slice(0, 4));
+      const heuteJahr = Number(heuteYmd.slice(0, 4));
+      if (!Number.isFinite(jahr) || !Number.isFinite(heuteJahr)) continue;
+      if (heuteJahr - jahr < 10 || heuteJahr - jahr > 100) continue;
+      return datum;
+    }
   }
   return undefined;
 }
@@ -410,6 +455,17 @@ export async function profilVorschau(
     );
     const displayName = profilName(profil ?? {});
     if (displayName) vorschlag.displayName = displayName;
+
+    const koerperRoh = await endpunktAbruf(
+      'Garmin-Körperprofil',
+      () => client.connectapi('/userprofile-service/userprofile/settings'),
+      berichte,
+    );
+    const koerperObj = objekt(koerperRoh);
+    const groesse = profilGroesse(koerperObj);
+    if (groesse != null) vorschlag.groesseCm = groesse;
+    const geburtsdatum = profilGeburtsdatum(koerperObj, heuteYmd);
+    if (geburtsdatum) vorschlag.geburtsdatum = geburtsdatum;
 
     const wiegeDaten = await endpunktAbruf(
       'Garmin-Wiegedaten',

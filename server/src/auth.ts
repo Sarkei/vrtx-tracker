@@ -151,6 +151,9 @@ const profilSchema = z.object({
   alter: z.number().int().min(10).max(100),
   geschlecht: z.enum(['mann', 'frau', 'divers']),
   kalorienZiel: z.number().int().min(1200).max(6000),
+  makroStyle: z
+    .enum(['standard', 'high_protein', 'low_carb', 'keto', 'low_fat', 'carb_cycling'])
+    .optional(),
 });
 
 export function registriereAuthUndProfil({

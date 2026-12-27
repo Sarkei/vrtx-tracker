@@ -72,6 +72,7 @@ class ApiClient {
     String methode,
     String pfad, {
     Object? body,
+    Duration? zeitlimit,
   }) async {
     if (!konfiguriert) {
       throw const ApiException(
@@ -88,7 +89,8 @@ class ApiClient {
         'DELETE' => _http.delete(uri, headers: _kopf),
         _ => _http.post(uri, headers: _kopf, body: jsonEncode(body ?? {})),
       };
-      res = await anfrage.timeout(const Duration(seconds: 30));
+      res =
+          await anfrage.timeout(zeitlimit ?? const Duration(seconds: 30));
     } catch (_) {
       throw const ApiException(
         'Server nicht erreichbar. Prüfe Server-Adresse und Internetverbindung.',
@@ -163,8 +165,9 @@ class ApiClient {
 
   Future<Map<String, dynamic>> garminStatus() =>
       _anfrage('GET', '/api/garmin/status');
-  Future<Map<String, dynamic>> garminSync({int tage = 7}) =>
-      _anfrage('POST', '/api/garmin/sync', body: {'tage': tage});
+  Future<Map<String, dynamic>> garminSync({int tage = 7, Duration? zeitlimit}) =>
+      _anfrage('POST', '/api/garmin/sync',
+          body: {'tage': tage}, zeitlimit: zeitlimit);
   Future<Map<String, dynamic>> garminTag(String datum) =>
       _anfrage('GET', '/api/garmin/tag/$datum');
   Future<Map<String, dynamic>> garminReihe(String von, String bis) =>

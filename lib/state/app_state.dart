@@ -31,6 +31,56 @@ String? _t(Object? v) => v?.toString();
 final garminFehlerProvider = StateProvider<String?>((ref) => null);
 final syncStatusProvider = StateProvider<String>((ref) => '');
 
+/// Übernimmt einen Garmin-Tag aus der Server-API in die lokale Datenbank.
+/// Die Schlüssel entsprechen den Server-Spalten von garmin_tage und
+/// garmin_schlaf; sie sind für Einzelabruf und Reihe identisch.
+HealthDaysCompanion healthTagAusServer(
+  Map<String, dynamic> tag,
+  Map<String, dynamic>? schlaf, [
+  DateTime? jetzt,
+]) {
+  final zeit = jetzt ?? clock.now();
+  return HealthDaysCompanion.insert(
+    tagYmd: _t(tag['datum']) ?? ymd(zeit),
+    datenBis: Value(_t(tag['daten_bis'])),
+    schritte: Value(_i(tag['schritte'])),
+    distanzM: Value(_i(tag['distanz_m'])),
+    etagen: Value(_i(tag['etagen'])),
+    kcalAktiv: Value(_i(tag['kcal_aktiv'])),
+    kcalGesamt: Value(_i(tag['kcal_gesamt'])),
+    kcalRuhe: Value(_i(tag['kcal_ruhe'])),
+    hfRuhe: Value(_i(tag['hf_ruhe'])),
+    hfMin: Value(_i(tag['hf_min'])),
+    hfMax: Value(_i(tag['hf_max'])),
+    stressAvg: Value(_i(tag['stress_avg'])),
+    stressMax: Value(_i(tag['stress_max'])),
+    bbMax: Value(_i(tag['body_battery_max'])),
+    bbMin: Value(_i(tag['body_battery_min'])),
+    spo2: Value(_d(tag['spo2_tag'])),
+    atem: Value(_d(tag['atem_tag'])),
+    hrv: Value(_d(tag['hrv'])),
+    hrvStatus: Value(_t(tag['hrv_status'])),
+    vo2max: Value(_d(tag['vo2max'])),
+    fitnessAlter: Value(_i(tag['fitness_alter'])),
+    readiness: Value(_i(tag['readiness'])),
+    readinessLevel: Value(_t(tag['readiness_level'])),
+    trainingsStatus: Value(_t(tag['training_status'])),
+    fitnessTrend: Value(_d(tag['fitness_trend'])),
+    schlafDauerS: Value(_i(schlaf?['dauer_s'])),
+    schlafScore: Value(_i(schlaf?['score'])),
+    schlafQualitaet: Value(_t(schlaf?['qualitaet'])),
+    tiefS: Value(_i(schlaf?['tief_s'])),
+    leichtS: Value(_i(schlaf?['leicht_s'])),
+    remS: Value(_i(schlaf?['rem_s'])),
+    wachS: Value(_i(schlaf?['wach_s'])),
+    schlafStress: Value(_d(schlaf?['schlaf_stress'])),
+    schlafHf: Value(_d(schlaf?['schlaf_hf'])),
+    spo2Nacht: Value(_d(schlaf?['spo2_nacht'])),
+    atemNacht: Value(_d(schlaf?['atem_nacht'])),
+    aktualisiert: zeit,
+  );
+}
+
 /// Heutiger Gesundheitswert: vom Server holen (der hält die Garmin-Verbindung),
 /// in die lokale Datenbank cachen und den Ortsbestand zurückgeben.
 final gesundheitHeuteProvider = FutureProvider<HealthDay?>((ref) async {
@@ -44,46 +94,9 @@ final gesundheitHeuteProvider = FutureProvider<HealthDay?>((ref) async {
       final tag = antwort['tag'] as Map<String, dynamic>?;
       final schlaf = antwort['schlaf'] as Map<String, dynamic>?;
       if (tag != null) {
-        final eintrag = HealthDaysCompanion.insert(
-          tagYmd: heute,
-          datenBis: Value(_t(tag['daten_bis'])),
-          schritte: Value(_i(tag['schritte'])),
-          distanzM: Value(_i(tag['distanz_m'])),
-          etagen: Value(_i(tag['etagen'])),
-          kcalAktiv: Value(_i(tag['kcal_aktiv'])),
-          kcalGesamt: Value(_i(tag['kcal_gesamt'])),
-          kcalRuhe: Value(_i(tag['kcal_ruhe'])),
-          hfRuhe: Value(_i(tag['hf_ruhe'])),
-          hfMin: Value(_i(tag['hf_min'])),
-          hfMax: Value(_i(tag['hf_max'])),
-          stressAvg: Value(_i(tag['stress_avg'])),
-          stressMax: Value(_i(tag['stress_max'])),
-          bbMax: Value(_i(tag['body_battery_max'])),
-          bbMin: Value(_i(tag['body_battery_min'])),
-          spo2: Value(_d(tag['spo2_tag'])),
-          atem: Value(_d(tag['atem_tag'])),
-          hrv: Value(_d(tag['hrv'])),
-          hrvStatus: Value(_t(tag['hrv_status'])),
-          vo2max: Value(_d(tag['vo2max'])),
-          fitnessAlter: Value(_i(tag['fitness_alter'])),
-          readiness: Value(_i(tag['readiness'])),
-          readinessLevel: Value(_t(tag['readiness_level'])),
-          trainingsStatus: Value(_t(tag['training_status'])),
-          fitnessTrend: Value(_d(tag['fitness_trend'])),
-          schlafDauerS: Value(_i(schlaf?['dauer_s'])),
-          schlafScore: Value(_i(schlaf?['score'])),
-          schlafQualitaet: Value(_t(schlaf?['qualitaet'])),
-          tiefS: Value(_i(schlaf?['tief_s'])),
-          leichtS: Value(_i(schlaf?['leicht_s'])),
-          remS: Value(_i(schlaf?['rem_s'])),
-          wachS: Value(_i(schlaf?['wach_s'])),
-          schlafStress: Value(_d(schlaf?['schlaf_stress'])),
-          schlafHf: Value(_d(schlaf?['schlaf_hf'])),
-          spo2Nacht: Value(_d(schlaf?['spo2_nacht'])),
-          atemNacht: Value(_d(schlaf?['atem_nacht'])),
-          aktualisiert: clock.now(),
+        await db.gesundheitTagSpeichern(
+          healthTagAusServer(tag, schlaf, clock.now()),
         );
-        await db.gesundheitTagSpeichern(eintrag);
       }
     } catch (e) {
       ref.read(garminFehlerProvider.notifier).state =
@@ -99,11 +112,30 @@ final gesundheitHeuteProvider = FutureProvider<HealthDay?>((ref) async {
 /// Gesundheitsreihe der letzten 30 Tage aus der Ortsdatenbank.
 final gesundheitReiheProvider = StreamProvider<List<HealthDay>>((ref) {
   final db = ref.watch(dbProvider);
-  final von = ymd(clock.now().subtract(const Duration(days: 30)));
+  final von = ymd(clock.now().subtract(const Duration(days: 365)));
   final query = db.select(db.healthDays)
     ..where((t) => t.tagYmd.isBiggerOrEqualValue(von))
     ..orderBy([(t) => OrderingTerm.asc(t.tagYmd)]);
   return query.watch();
+});
+
+/// Gemessener Alltagverbrauch: Durchschnitt der Gesamt-Kalorien
+/// vollständiger Vergangenheitstage (ohne heute) aus der lokalen Datenbank.
+/// Null, solange weniger als drei Messwerte vorliegen. Grundlage für das
+/// dynamische Kalorienziel; ohne Messung greift die Mifflin-Schätzung.
+final umsatzMessungProvider = StreamProvider<double?>((ref) {
+  final db = ref.watch(dbProvider);
+  final heute = ymd(clock.now());
+  final query = db.select(db.healthDays)
+    ..where((t) =>
+        t.tagYmd.isSmallerThanValue(heute) & t.kcalGesamt.isBiggerThanValue(0))
+    ..orderBy([(t) => OrderingTerm.desc(t.tagYmd)])
+    ..limit(7);
+  return query.watch().map((tage) {
+    if (tage.length < 3) return null;
+    final summe = tage.fold<double>(0, (s, tag) => s + (tag.kcalGesamt ?? 0));
+    return summe / tage.length;
+  });
 });
 
 /* --------------------------------------------------------- Trainings */

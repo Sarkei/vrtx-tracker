@@ -30,6 +30,8 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
   bool _bearbeitet = false;
   bool _speichert = false;
   bool _synchronisiert = false;
+  bool _historieArbeit = false;
+  String? _historieMeldung;
   VrtxStatusArt? _statusArt;
   String? _status;
 
@@ -118,6 +120,26 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
     setState(() {
       _statusArt = art;
       _status = text;
+    });
+  }
+
+  Future<void> _garminHistorie() async {
+    if (_historieArbeit) return;
+    setState(() {
+      _historieArbeit = true;
+      _historieMeldung = null;
+    });
+    final fehler = await garminHistorieLaden(
+      ref,
+      fortschritt: (meldung) {
+        if (mounted) setState(() => _historieMeldung = meldung);
+      },
+    );
+    if (!mounted) return;
+    setState(() {
+      _historieArbeit = false;
+      _historieMeldung =
+          fehler ?? 'Garmin-Historie geladen und lokal übernommen.';
     });
   }
 
@@ -348,6 +370,27 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                 const SizedBox(height: 12),
                 const GarminStatusPanel(),
                 const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    onPressed: _historieArbeit ? null : _garminHistorie,
+                    icon: _historieArbeit
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.history),
+                    label: const Text('Historie laden (1 Jahr)'),
+                  ),
+                ),
+                if (_historieMeldung != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _historieMeldung!,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+                const SizedBox(height: 12),
               ],
               if (tag == null)
                 VrtxLeerZustand(
@@ -528,15 +571,25 @@ class _WertKarte extends StatelessWidget {
   }
 }
 
-class _VerlaufKarte extends StatelessWidget {
+class _VerlaufKarte extends ConsumerStatefulWidget {
   final List<HealthDay> reihe;
   const _VerlaufKarte({required this.reihe});
 
   @override
+  ConsumerState<_VerlaufKarte> createState() => _VerlaufKarteState();
+}
+
+class _VerlaufKarteState extends ConsumerState<_VerlaufKarte> {
+  int _bereich = 30;
+  static const _bereiche = [7, 30, 90, 365];
+
+  @override
   Widget build(BuildContext context) {
-    final tage = reihe.where((tag) => tag.schritte != null).toList();
+    final tage = widget.reihe.where((tag) => tag.schritte != null).toList();
     if (tage.isEmpty) return const SizedBox.shrink();
-    final letzte = tage.length > 7 ? tage.sublist(tage.length - 7) : tage;
+    final letzte = tage.length > _bereich
+        ? tage.sublist(tage.length - _bereich)
+        : tage;
     final maximum = letzte.fold<int>(
         0, (max, tag) => max > (tag.schritte ?? 0) ? max : (tag.schritte ?? 0));
     return Card(
@@ -547,6 +600,19 @@ class _VerlaufKarte extends StatelessWidget {
           children: [
             Text('Schritte der letzten ${letzte.length} Tage',
                 style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final bereich in _bereiche)
+                  ChoiceChip(
+                    label: Text('$bereich Tage'),
+                    selected: _bereich == bereich,
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    onSelected: (_) => setState(() => _bereich = bereich),
+                  ),
+              ],
+            ),
             const SizedBox(height: 20),
             SizedBox(
               height: 180,

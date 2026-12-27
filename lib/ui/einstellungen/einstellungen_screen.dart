@@ -354,6 +354,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
   Widget build(BuildContext context) {
     final e = ref.watch(einstellungenProvider);
     final ben = ref.watch(benachrichtigungsProvider);
+    final messung = ref.watch(umsatzMessungProvider).valueOrNull;
     return Scaffold(
       body: SafeArea(
         child: VrtxPage(
@@ -395,6 +396,16 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                     _ProfilZeile(
                       'Kalorienziel',
                       '${e.kalorienZiel} kcal pro Tag',
+                    ),
+                    _ProfilZeile(
+                      'Kalorien-Grundlage',
+                      messung != null
+                          ? 'Garmin-Verbrauch Ø ${messung.round()} kcal'
+                          : 'Schätzung (Mifflin-St Jeor)',
+                    ),
+                    _ProfilZeile(
+                      'Ernährungsstil',
+                      e.makroStyle.name,
                     ),
                     _ProfilZeile(
                       'Körperdaten',

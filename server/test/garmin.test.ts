@@ -7,6 +7,8 @@ import {
   MFA_GUELTIG_MS,
   mfaMethodeUndHinweis,
   profilVorschau,
+  profilGroesse,
+  profilGeburtsdatum,
   zahl,
 } from '../src/garmin.ts';
 
@@ -219,4 +221,24 @@ test('Profilvorschau meldet Teilausfälle getrennt ohne Ausnahme', async (t) => 
   assert.deepEqual(ohneGewicht.vorschlag, { displayName: 'Tim' });
   assert.equal(ohneGewicht.berichte[0]?.ok, true);
   assert.equal(ohneGewicht.berichte[1]?.ok, false);
+});
+
+
+test('Körpergröße: plausible Zentimeter- und Meterwerte, keine Geratenwerte', () => {
+  assert.equal(profilGroesse({ height: 182 }), 182);
+  assert.equal(profilGroesse({ height: 1.82 }), 182);
+  assert.equal(profilGroesse({ userProfile: { height: 175 } }), 175);
+  assert.equal(profilGroesse({ height: 55 }), undefined);
+  assert.equal(profilGroesse({ height: 12 }), undefined);
+  assert.equal(profilGroesse({}), undefined);
+  assert.equal(profilGroesse(null), undefined);
+});
+
+test('Geburtsdatum: nur volles Datum mit plausiblem Alter', () => {
+  assert.equal(profilGeburtsdatum({ birthDate: '1998-04-12' }, '2026-12-27'), '1998-04-12');
+  assert.equal(profilGeburtsdatum({ userProfile: { birthdate: '1980-01-31' } }, '2026-12-27'), '1980-01-31');
+  assert.equal(profilGeburtsdatum({ birthDate: '2019-01-01' }, '2026-12-27'), undefined);
+  assert.equal(profilGeburtsdatum({ birthDate: '1910-01-01' }, '2026-12-27'), undefined);
+  assert.equal(profilGeburtsdatum({ birthDate: 'April 1998' }, '2026-12-27'), undefined);
+  assert.equal(profilGeburtsdatum({}, '2026-12-27'), undefined);
 });

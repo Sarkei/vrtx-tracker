@@ -4,11 +4,13 @@ Datum: 27.12.2026.
 
 ## Version und Freigabe
 
-- App: 1.2.0+120 für den Tag v1.2.0.
-- Server: 1.2.0. Der produktive Short-SHA ist im Release-Nachweis festgehalten.
-- Garmin-Profilvorschlag und methodenabhängiger MFA-Hinweis sind gemeinsam
-  freigegeben und veröffentlicht. Android-APK, App Bundle, portable Windows-ZIP
-  und Setup-EXE werden über die Tag-Workflows erzeugt.
+- App: 1.3.0+130 für den Tag v1.3.0.
+- Server: 1.3.0. Der produktive Short-SHA ist im Release-Nachweis festgehalten.
+- 1.3.0 bringt die 365-Tage-Garmin-Historie mit lokalem Reihen-Übernahm,
+  das dynamische Kalorienziel aus gemessenem Verbrauch, Größe und Alter als
+  editierbare Garmin-Vorschläge sowie sechs Makro-Stile mit Tageszielen in der
+  Ernährungs-Ansicht. Android-APK, App Bundle, portable Windows-ZIP und
+  Setup-EXE werden über die Tag-Workflows erzeugt.
 - Android-APK und App Bundle verwenden einen dedizierten privaten
   Release-Schlüssel. Schlüsseldaten sind nicht Bestandteil des Repositories.
 - Commit, Push, Tag, Release, Backend-Deploy und die Aufnahme des portablen ZIP

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:clock/clock.dart';
+import '../../core/makro.dart';
 import '../../core/theme.dart';
 import '../../core/util.dart';
 import '../../data/db.dart';
@@ -43,6 +44,13 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
     final mitServer = einst.authModus.istKonto;
     final istHeute = ymd(_datum) == ymd(clock.now());
 
+    final plaene = ref.watch(plaeneProvider);
+    final trainingstag = plaene.maybeWhen(
+      data: (liste) => liste.any(
+          (p) => p.tage.any((t) => t.weekday == _datum.weekday)),
+      orElse: () => false,
+    );
+
     final eintraege = tage.valueOrNull ?? const <DiaryEntry>[];
     final gegessen = eintraege.fold<double>(0, (s, e) => s + e.kcal);
     final eiweiss = eintraege.fold<double>(0, (s, e) => s + (e.eiweiss ?? 0));
@@ -55,6 +63,12 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
     final activKcal = istHeute ? (gesundheit.valueOrNull?.kcalAktiv ?? 0) : 0;
     final ziel = einst.kalorienZiel.toDouble();
     final budget = ziel - gegessen;
+    final ziele = makroZiele(
+      style: einst.makroStyle,
+      gewichtKg: einst.gewichtKg,
+      kcalZiel: einst.kalorienZiel,
+      trainingstag: trainingstag,
+    );
 
     return Scaffold(
       body: SafeArea(
@@ -162,6 +176,42 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                             ),
                       ),
                     ],
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Makro-Ziele (${einst.makroStyle.name}${einst.makroStyle.tagabhaengig ? (trainingstag ? ', Trainingstag' : ', Ruhetag') : ''})',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                    const SizedBox(height: 12),
+                    _MakroZeile(
+                      label: 'Eiweiß',
+                      ist: eiweiss,
+                      ziel: ziele.eiweissG.toDouble(),
+                    ),
+                    _MakroZeile(
+                      label: 'Kohlenhydrate',
+                      ist: kh,
+                      ziel: ziele.kohlenhydrateG.toDouble(),
+                    ),
+                    _MakroZeile(
+                      label: 'Fett',
+                      ist: fett,
+                      ziel: ziele.fettG.toDouble(),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Ziele aus Kalorienziel, Körpergewicht und Stil. Carb Cycling wechselt mit den Trainingstagen deines Plans.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                   ],
                 ),
               ),
@@ -455,6 +505,56 @@ class _KoerperSchnellerfassungState
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+class _MakroZeile extends StatelessWidget {
+  final String label;
+  final double ist;
+  final double ziel;
+
+  const _MakroZeile({
+    required this.label,
+    required this.ist,
+    required this.ziel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final anteil = ziel > 0 ? (ist / ziel).clamp(0.0, 1.0) : 0.0;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(label)),
+              Text(
+                '${ist.round()} / ${ziel.round()} g',
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyMedium
+                    ?.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: anteil,
+              minHeight: 6,
+              backgroundColor:
+                  Theme.of(context).colorScheme.surfaceContainerHighest,
+              valueColor:
+                  const AlwaysStoppedAnimation(VrtxFarben.akzent),
+            ),
+          ),
+        ],
       ),
     );
   }

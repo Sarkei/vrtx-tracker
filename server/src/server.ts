@@ -178,10 +178,10 @@ export function erstelleApp(
 
   app.post('/api/garmin/sync', auth, schreibLimit, async (req: AuthRequest, res) => {
     const userId = req.userId ?? 0;
-    const schema = z.object({ tage: z.number().int().min(1).max(90).optional() });
+    const schema = z.object({ tage: z.number().int().min(1).max(365).optional() });
     const geparst = schema.safeParse(req.body ?? {});
     if (!geparst.success) {
-      fehler(res, 'tage muss eine ganze Zahl zwischen 1 und 90 sein.');
+      fehler(res, 'tage muss eine ganze Zahl zwischen 1 und 365 sein.');
       return;
     }
     const tage = geparst.data.tage ?? 7;

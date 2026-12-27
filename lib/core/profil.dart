@@ -1,4 +1,5 @@
 import 'calc.dart';
+import 'makro.dart';
 
 const zielNamen = <String, String>{
   'abnehmen': 'Gewicht reduzieren',
@@ -37,19 +38,29 @@ class GarminProfilVorschlag {
   final String? displayName;
   final double? gewichtKg;
   final String? gewichtDatum;
+  final double? groesseCm;
+  final String? geburtsdatum;
 
   const GarminProfilVorschlag({
     this.displayName,
     this.gewichtKg,
     this.gewichtDatum,
+    this.groesseCm,
+    this.geburtsdatum,
   });
 
-  bool get hatAngaben => displayName != null || gewichtKg != null;
+  bool get hatAngaben =>
+      displayName != null ||
+      gewichtKg != null ||
+      groesseCm != null ||
+      geburtsdatum != null;
 
   Map<String, dynamic> toJson() => {
         if (displayName != null) 'displayName': displayName,
         if (gewichtKg != null) 'gewichtKg': gewichtKg,
         if (gewichtDatum != null) 'gewichtDatum': gewichtDatum,
+        if (groesseCm != null) 'groesseCm': groesseCm,
+        if (geburtsdatum != null) 'geburtsdatum': geburtsdatum,
       };
 
   factory GarminProfilVorschlag.fromJson(Object? json) {
@@ -60,6 +71,13 @@ class GarminProfilVorschlag {
     final normalisierterName = name is String ? name.trim() : '';
     final gewicht = _double(roh['gewichtKg']);
     final datum = roh['gewichtDatum'];
+    final groesse = _double(roh['groesseCm']);
+    final geburtsdatum = roh['geburtsdatum'];
+    final geburtsdatumText = geburtsdatum is String &&
+            RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(geburtsdatum) &&
+            alterAusGeburtsdatum(geburtsdatum) != null
+        ? geburtsdatum
+        : null;
     return GarminProfilVorschlag(
       displayName: normalisierterName.isNotEmpty &&
               normalisierterName.length <= 80
@@ -72,8 +90,26 @@ class GarminProfilVorschlag {
               RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(datum)
           ? datum
           : null,
+      groesseCm: groesse != null && groesse >= 100 && groesse <= 250
+          ? groesse
+          : null,
+      geburtsdatum: geburtsdatumText,
     );
   }
+}
+
+/// Lebensalter aus einem Geburtsdatum mit Plausibilitäts-Gate (10 bis 100).
+int? alterAusGeburtsdatum(String geburtsdatum, [DateTime? heute]) {
+  final geboren = DateTime.tryParse(geburtsdatum);
+  if (geboren == null) return null;
+  final jetzt = heute ?? DateTime.now();
+  var alter = jetzt.year - geboren.year;
+  if (jetzt.month < geboren.month ||
+      (jetzt.month == geboren.month && jetzt.day < geboren.day)) {
+    alter -= 1;
+  }
+  if (alter < 10 || alter > 100) return null;
+  return alter;
 }
 
 /// Validiertes Personalisierungsprofil. Die Schlüssel entsprechen der Server-API.
@@ -87,6 +123,7 @@ class ProfilDaten {
   final int alter;
   final String geschlecht;
   final int kalorienZiel;
+  final String makroStyle;
 
   const ProfilDaten({
     this.displayName = '',
@@ -98,6 +135,7 @@ class ProfilDaten {
     this.alter = 22,
     this.geschlecht = 'mann',
     this.kalorienZiel = 2400,
+    this.makroStyle = 'standard',
   });
 
   bool get wieMann => geschlecht == 'mann';
@@ -112,6 +150,7 @@ class ProfilDaten {
     int? alter,
     String? geschlecht,
     int? kalorienZiel,
+    String? makroStyle,
   }) {
     return ProfilDaten(
       displayName: displayName ?? this.displayName,
@@ -123,6 +162,9 @@ class ProfilDaten {
       alter: alter ?? this.alter,
       geschlecht: geschlecht ?? this.geschlecht,
       kalorienZiel: kalorienZiel ?? this.kalorienZiel,
+      makroStyle:
+          (makroStyleVonSchluessel(makroStyle) ?? MakroStyle.standard)
+              .schluessel,
     );
   }
 
@@ -136,6 +178,7 @@ class ProfilDaten {
         'alter': alter,
         'geschlecht': geschlecht,
         'kalorienZiel': kalorienZiel,
+        'makroStyle': makroStyle,
       };
 
   factory ProfilDaten.fromJson(
@@ -159,6 +202,10 @@ class ProfilDaten {
           : b.geschlecht,
       kalorienZiel:
           _int(roh['kalorienZiel'])?.clamp(1200, 6000) ?? b.kalorienZiel,
+      makroStyle: (makroStyleVonSchluessel(roh['makroStyle']) ??
+              makroStyleVonSchluessel(b.makroStyle) ??
+              MakroStyle.standard)
+          .schluessel,
     );
   }
 }
@@ -212,8 +259,10 @@ double aktivitaetsfaktor(String trainingLevel, int trainingDays) {
 
 /// Mifflin-St Jeor mit Zielanpassung. Bei divers wird der Mittelwert der
 /// beiden öffentlichen Konstanten verwendet, weil die Formel keine dritte
-/// Konstante definiert. Das Ergebnis ist ein Vorschlag, keine medizinische Aussage.
-int kalorienZielVorschlag(ProfilDaten profil) {
+/// Konstante definiert. Liegt ein gemessener Garmin-Verbrauch
+/// ([gemessenerUmsatz], Durchschnitt vollständiger Tage) vor, ersetzt er die
+/// Schätzung als Grundlage. Das Ergebnis ist ein Vorschlag, keine medizinische Aussage.
+int kalorienZielVorschlag(ProfilDaten profil, {double? gemessenerUmsatz}) {
   final faktor = aktivitaetsfaktor(profil.trainingLevel, profil.trainingDays);
   double berechne(bool wieMann) => tdee(
         gewichtKg: profil.gewichtKg,
@@ -222,9 +271,13 @@ int kalorienZielVorschlag(ProfilDaten profil) {
         wieMann: wieMann,
         aktivitaetsfaktor: faktor,
       );
-  final gesamtumsatz = profil.geschlecht == 'divers'
-      ? (berechne(true) + berechne(false)) / 2
-      : berechne(profil.geschlecht == 'mann');
+  final messung = gemessenerUmsatz;
+  final gemessen = messung != null && messung >= 1200 && messung <= 6000;
+  final gesamtumsatz = gemessen
+      ? messung
+      : profil.geschlecht == 'divers'
+          ? (berechne(true) + berechne(false)) / 2
+          : berechne(profil.geschlecht == 'mann');
   final anpassung = switch (zielSchluessel(profil.ziel)) {
     'abnehmen' => -400.0,
     'muskeln' => 250.0,

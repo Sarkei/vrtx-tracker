@@ -69,7 +69,12 @@ void main() {
 
     await tester.tap(find.text('Weiter'));
     await tester.pumpAndSettle();
+    expect(find.text('Wie möchtest du dich ernähren?'), findsOneWidget);
+    await _tippeText(tester, 'Keto');
+    await tester.tap(find.text('Weiter'));
+    await tester.pumpAndSettle();
     expect(find.text('Dein VRTX ist bereit'), findsOneWidget);
+    expect(find.text('Keto'), findsWidgets);
     expect(find.text('Tim Test'), findsWidgets);
 
     await tester.tap(find.text('VRTX starten'));
@@ -159,6 +164,9 @@ void main() {
     await _tippeText(tester, 'Männlich');
     await tester.tap(find.text('Weiter'));
     await tester.pumpAndSettle();
+    expect(find.text('Wie möchtest du dich ernähren?'), findsOneWidget);
+    await tester.tap(find.text('Weiter'));
+    await tester.pumpAndSettle();
     expect(find.text('Dein VRTX ist bereit'), findsOneWidget);
     expect(
       containerVon(tester).read(einstellungenProvider).onboardingAbgeschlossen,
@@ -232,6 +240,40 @@ void main() {
     expect(
       containerVon(tester).read(einstellungenProvider).onboardingAbgeschlossen,
       isFalse,
+    );
+  });
+
+  testWidgets('Garmin-Vorschläge für Größe und Alter füllen editierbare Felder',
+      (tester) async {
+    await pumpMitEinstellungen(
+      tester,
+      const OnboardingScreen(),
+      einstellungen: {
+        'auth_mode': 'garmin',
+        'onboarding_completed': false,
+        'profil_eigene_angaben': false,
+        'garmin_profil_vorschlag': jsonEncode({
+          'displayName': 'Tim Garmin',
+          'gewichtKg': 82.5,
+          'gewichtDatum': '2026-12-26',
+          'groesseCm': 184,
+          'geburtsdatum': '1996-05-14',
+        }),
+      },
+      groesse: const Size(375, 812),
+    );
+
+    await _oeffneKoerperSeite(tester);
+    expect(_controller(tester, 'Größe').text, '184');
+    expect(_controller(tester, 'Alter').text, isNotEmpty);
+    expect(
+      find.text('Vorschlag aus Garmin. Bitte bestätigen oder ändern.'),
+      findsNWidgets(2),
+    );
+    expect(
+      find.text(
+          'Vorschlag aus Garmin (Geburtsdatum 14.05.1996). Bitte bestätigen oder ändern.'),
+      findsOneWidget,
     );
   });
 }
