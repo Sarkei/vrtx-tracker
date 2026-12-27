@@ -72,12 +72,17 @@ Server (Node 20, TypeScript strict, Express, Postgres 16)
 
 ## Qualitätsstand am 27.12.2026
 
-- `flutter analyze`: keine Befunde.
+- Flutter 3.50.4: `flutter analyze --no-fatal-infos` ohne Errors oder Warnings;
+  34 Info-Befunde `deprecated_member_use` (Material-Import und
+  `GlobalMaterialLocalizations`).
 - Flutter: 82 von 82 Tests bestanden.
 - Backend: TypeScript-Prüfung und Build erfolgreich, 50 von 50 Tests bestanden.
-- Visuelle Suite: 72 von 72 Tests bestanden, 88 Goldens hash-identisch. Zwei
-  dokumentierte Reviewrunden umfassten 24 Kontaktabzüge in Hell und Dunkel sowie
-  bei 375, 768, 1024 und 1440 px.
+- Visuelle Suite: 72 von 72 Tests und 88 hash-identische Goldens im
+  Wiederholungslauf. Der Toolchain-Vergleich prüfte 88 Paare metrisch und in
+  zehn Kontaktabzügen sichtbar; 16 waren byteidentisch, bei 72 zeigten sich
+  ausschließlich geringfügige Rasterungsdifferenzen ohne Layout-, Inhalts-
+  oder Farbänderung. Hell und Dunkel sowie 375, 768, 1024 und 1440 px
+  sind abgedeckt.
 - Android: Release-APK und App Bundle wurden mit dem dedizierten Schlüssel
   erzeugt. Signatur, Paketmetadaten, Zipalign und die 16-KB-Ausrichtung der
   arm64-Bibliotheken sind statisch geprüft.

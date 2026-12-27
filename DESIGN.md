@@ -9,7 +9,7 @@ Dark-Lab-Fassung ersetzt.
 VRTX macht den aktuellen Trainingszustand und die nächste konkrete Handlung
 sofort erfassbar. Die Oberfläche ist ein kompaktes Arbeitswerkzeug, kein
 austauschbares Fitness-Dashboard. Garmin bleibt eine optionale Datenquelle und
-ever ein Fehlzustand der gesamten App.
+niemals ein Fehlzustand der gesamten App.
 
 Dark Lab kombiniert Graphitflächen, Voltgrün und warme Weißwerte. Heller Modus
 nutzt warmes Nebelgrau statt Reinweiß. Neue Flächen entstehen aus Typografie,
@@ -27,7 +27,7 @@ Abstand, feinen vollständigen Linien und klarer Handlungshierarchie.
 - Warnungen: #FFB86B; Fehler verwenden die semantischen ColorScheme-Farben.
 
 Body- und Placeholder-Kontrast mindestens 4,5:1, große Texte mindestens 3:1.
-Voltgrün wird fürprimäre Aktionen und aktive Zustände eingesetzt, nicht als
+Voltgrün wird für primäre Aktionen und aktive Zustände eingesetzt, nicht als
 dekorative Füllfarbe großer Flächen.
 
 ## Typografie
@@ -106,9 +106,15 @@ sowie hell und dunkel zu prüfen: Kontrast, Überläufe, Abstände, Typografie,
 Fokus, Touch-Ziele sowie Lade-, Fehler-, Leer- und Aktivzustände. Widget-Tests
 ersetzen keine native Laufzeitprüfung.
 
-Für den Stand 27.12.2026 sind Flutter-Analyse und 82 Tests sowie 50 Backend-Tests
-grün. Einzelne Widget-Tests decken 320 px bei Ernährung und Garmin ab. Eine
-vollständige aktuelle Screenshot-Sichtprüfung in zwei Reviewrunden steht noch
-aus. Das frühere Protokoll vom 25.12.2026 mit 72 Tests und 88 Screenshots wurde
-nicht reproduziert. Der Finish-Status ist deshalb offen; native Android-/
-Windows-Laufzeittests und der echte Garmin-Livetest bleiben ebenfalls offen.
+Für den Stand 27.12.2026 ist die visuelle Suite unter Flutter 3.50.4 mit 72
+Tests und 88 hash-identischen Goldens grün. Der Toolchain-Vergleich prüfte alle
+88 alten und neuen Paare metrisch sowie in zehn Kontaktabzügen sichtbar. Sechzehn
+Paare waren byteidentisch; bei 72 zeigten sich ausschließlich geringfügige
+Rasterungsdifferenzen ohne Layout-, Positions-, Inhalts- oder Farbänderung.
+Hell und Dunkel sowie 375, 768, 1024 und 1440 px sind abgedeckt. Einzelne
+Widget-Tests decken zusätzlich 320 px bei Ernährung und Garmin ab.
+
+Die Flutter-Analyse meldet keine Errors oder Warnings, aber 34 Deprecation-Infos.
+82 Flutter-Tests und 50 Backend-Tests sind grün. Damit ist die visuelle
+Toolchain-Migration abgenommen. Native Android-/Windows-Laufzeittests auf
+physischer Hardware und der echte Garmin-Livetest bleiben ausdrücklich offen.

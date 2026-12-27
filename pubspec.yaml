@@ -4,7 +4,8 @@ publish_to: 'none'
 version: 1.1.0+110
 
 environment:
-  sdk: ^3.4.0
+  sdk: ^3.14.0
+  flutter: 3.50.4
 
 dependencies:
   flutter:
@@ -13,7 +14,7 @@ dependencies:
     sdk: flutter
   intl: any
   flutter_riverpod: ^2.5.1
-  drift: ^2.20.0
+  drift: ^2.36.0
   sqlite3_flutter_libs: ^0.5.24
   path_provider: ^2.1.4
   path: ^1.9.0
@@ -36,8 +37,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
-  drift_dev: ^2.20.0
-  build_runner: ^2.4.12
+  drift_dev: ^2.36.0
+  build_runner: ^2.17.2
 
 flutter:
   uses-material-design: true

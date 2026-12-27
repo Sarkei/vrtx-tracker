@@ -47,7 +47,7 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
   erzeugt keine doppelte Session.
 - Ernährungsdialoge und Garmin-/Schlafkarten bleiben bei 320 px ohne Overflow.
 - Async-Kontextzugriffe nach dem Verwerfen von Widgets sind durch mounted-Prüfungen
-  abgesichert; die statische Flutter-Analyse ist ohne Befund.
+  abgesichert.
 - Legacy-Zielwerte wie `muskelaufbau` werden zu `muskeln` migriert; unbekannte
   Werte fallen auf eine definierte Standardwahl zurück.
 - „Konto hinzufügen“ öffnete fälschlich den Abmeldedialog. Beide zugehörigen
@@ -69,10 +69,15 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
 - Garmin-Persistenz überschreibt vorhandene Werte nicht mit leeren Teildaten.
 
 ### Verifikation am 27.12.2026
-- Flutter-Analyse ohne Befund, 82 von 82 Flutter-Tests sowie TypeScript-Check,
+- Flutter 3.50.4: `flutter analyze --no-fatal-infos` ohne Errors oder Warnings;
+  34 Info-Befunde `deprecated_member_use` (Material-Import und
+  `GlobalMaterialLocalizations`). 82 von 82 Flutter-Tests sowie TypeScript-Check,
   Backend-Build und 50 von 50 Backend-Tests erfolgreich.
-- Visuelle Suite mit 72 von 72 Tests und 88 hash-identischen Goldens; zwei
-  dokumentierte Reviewrunden über 24 Kontaktabzüge ohne offenen visuellen Befund.
+- Visuelle Suite: 72 von 72 Tests und 88 hash-identische Goldens im
+  Wiederholungslauf. Der Toolchain-Vergleich prüfte 88 Paare metrisch und in
+  zehn Kontaktabzügen sichtbar; 16 waren byteidentisch, bei 72 zeigten sich
+  ausschließlich geringfügige Rasterungsdifferenzen ohne Layout-, Inhalts-
+  oder Farbänderung.
 - Android Release-APK und App Bundle lokal mit dem dedizierten Schlüssel erzeugt;
   Signaturen, Paketmetadaten, Zipalign und 16-KB-Ausrichtung statisch geprüft.
 - Actionlint ohne Befund für sämtliche Workflows.

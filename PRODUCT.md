@@ -74,10 +74,15 @@ Training, Cardio, Ernährung, Körperdaten und Erinnerungen funktionieren lokal.
 
 ## Abnahmeprotokoll am 27.12.2026
 
-Flutter-Analyse ohne Befund, 82 von 82 Flutter-Tests sowie TypeScript-Check,
-Backend-Build und 50 von 50 Backend-Tests sind grün. Die visuelle Suite umfasst
-72 von 72 bestandenen Tests und 88 hash-identische Goldens; zwei Reviewrunden
-über 24 Kontaktabzüge sind ohne offenen visuellen Befund abgeschlossen.
+Flutter 3.50.4: `flutter analyze --no-fatal-infos` ohne Errors oder Warnings;
+34 Info-Befunde `deprecated_member_use` (Material-Import und
+`GlobalMaterialLocalizations`). 82 von 82 Flutter-Tests sowie TypeScript-Check,
+Backend-Build und 50 von 50 Backend-Tests sind grün.
+Die visuelle Suite umfasst 72 von 72 Tests und 88 hash-identische Goldens im
+Wiederholungslauf. Der Toolchain-Vergleich prüfte 88 Paare metrisch und in
+zehn Kontaktabzügen sichtbar; 16 waren byteidentisch, bei 72 zeigten sich
+ausschließlich geringfügige Rasterungsdifferenzen ohne Layout-, Inhalts-
+oder Farbänderung.
 Release-APK und App Bundle wurden mit dem dedizierten Schlüssel erzeugt und
 statisch auf Signatur, Metadaten, Zipalign und 16-KB-Ausrichtung geprüft.
 Actionlint ist für sämtliche Workflows ohne Befund.

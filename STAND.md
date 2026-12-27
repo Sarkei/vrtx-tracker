@@ -38,12 +38,17 @@ Datum: 27.12.2026.
 
 ## Verifikation am 27.12.2026
 
-- Flutter-Analyse: keine Befunde.
+- Flutter 3.50.4: `flutter analyze --no-fatal-infos` ohne Errors oder Warnings;
+  34 Info-Befunde `deprecated_member_use` (Material-Import und
+  `GlobalMaterialLocalizations`).
 - Flutter: 82 von 82 Tests bestanden.
 - Backend: TypeScript-Check und Build erfolgreich, 50 von 50 Tests bestanden.
-- Visuelle Suite: 72 von 72 Tests bestanden und 88 Goldens hash-identisch. Zwei
-  Reviewrunden über 24 Kontaktabzüge sind dokumentiert, ohne offenen visuellen
-  Befund.
+- Visuelle Suite: 72 von 72 Tests und 88 hash-identische Goldens im
+  Wiederholungslauf. Der Toolchain-Vergleich prüfte 88 Paare metrisch und in
+  zehn Kontaktabzügen sichtbar; 16 waren byteidentisch, bei 72 zeigten sich
+  ausschließlich geringfügige Rasterungsdifferenzen ohne Layout-, Inhalts-
+  oder Farbänderung.
+  Maximal 0,16913 Prozent veränderte Pixel je Bild, kein Kanalabstand über 50.
 - Die Tests umfassen unter anderem die echte V1-zu-V2-Migration, Training und
   Resume, Save-Flush vor Feedback, Ernährung bei 320 px, Garmin-Parser,
   Garmin-Teilausfälle, Historien-Skip und bestandsschonende Persistenz.

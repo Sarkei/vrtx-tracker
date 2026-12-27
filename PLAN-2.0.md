@@ -205,11 +205,16 @@ Trainingsbibliothek, Vorlagen, Generator, persistenten Session-Workflow,
 adaptive Empfehlungen, Ernährungseditor und Mahlzeitenvorlagen, Garmin-Status
 und Endpunktberichte sowie das Dark-Lab-Farbsystem.
 
-Verifiziert wurden Flutter-Analyse ohne Befund, 82/82 Flutter-Tests,
-TypeScript-Check, 50/50 Backend-Tests und Backend-Build. Die visuelle Suite ist
-mit 72/72 Tests und 88 hash-identischen Goldens grün; zwei Reviewrunden über 24
-Kontaktabzüge sind dokumentiert. Release-APK und App Bundle wurden mit dem
-dedizierten Schlüssel erzeugt und statisch geprüft. Actionlint ist ohne Befund.
+Verifiziert wurden Flutter 3.50.4 mit `flutter analyze --no-fatal-infos` ohne
+Errors oder Warnings, aber mit 34 Info-Befunden `deprecated_member_use`
+(Material-Import und `GlobalMaterialLocalizations`), 82/82 Flutter-Tests,
+TypeScript-Check, 50/50 Backend-Tests und Backend-Build. Die visuelle Suite
+umfasst 72 von 72 Tests und 88 hash-identische Goldens im Wiederholungslauf. Der Toolchain-Vergleich prüfte 88 Paare metrisch und in
+zehn Kontaktabzügen sichtbar; 16 waren byteidentisch, bei 72 zeigten sich
+ausschließlich geringfügige Rasterungsdifferenzen ohne Layout-, Inhalts-
+oder Farbänderung.
+Release-APK und App Bundle wurden mit dem dedizierten Schlüssel erzeugt und
+statisch geprüft. Actionlint ist ohne Befund.
 
 Die Definition von fertig in Abschnitt 9 ist für das gesamte 2.0-Zielbild weiter
 nicht erfüllt. Native Android-/Windows-Laufzeittests, echter Garmin-Livetest und
