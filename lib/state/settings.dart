@@ -1,129 +1,428 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/profil.dart';
+import '../core/version.dart';
 import '../data/api.dart';
 
-/// Einstellungen: Server-URL, Account-Token, Garmin-Zustand, Erinnerungen,
-/// Hell-Standard mit Dunkel-Schalter (Dauervorgabe).
+enum AuthModus { unbestimmt, garmin, passwort, lokal }
+
+extension AuthModusX on AuthModus {
+  bool get istKonto => this == AuthModus.garmin || this == AuthModus.passwort;
+
+  String get bezeichnung => switch (this) {
+        AuthModus.garmin => 'Garmin-Konto',
+        AuthModus.passwort => 'VRTX-Konto',
+        AuthModus.lokal => 'Lokales Profil',
+        AuthModus.unbestimmt => 'Nicht angemeldet',
+      };
+
+  static AuthModus von(String? wert) => AuthModus.values.firstWhere(
+        (modus) => modus.name == wert,
+        orElse: () => AuthModus.unbestimmt,
+      );
+}
+
+/// Ladezustand, Konto, Profil und Geräteeinstellungen an einer Stelle.
 class Einstellungen {
+  static const Object _unveraendert = Object();
+
+  final bool initialisiert;
   final String serverUrl;
   final String token;
   final String email;
+  final AuthModus authModus;
+  final int? userId;
+  final ProfilDaten profil;
+  final bool onboardingAbgeschlossen;
+  final int onboardingVersion;
+  final String datenbankDatei;
+  final bool profilSyncAusstehend;
   final bool dunkel;
   final bool garminVerbunden;
-  final int kalorienZiel;
-  final double gewichtKg;
-  final double groesseCm;
-  final int alter;
-  final bool wieMann;
+  final String garminEmail;
+  final bool hatPasswort;
   final bool erinnereTraining;
-  final String trainingsZeit; // HH:MM
+  final String trainingsZeit;
   final bool erinnereWasser;
-  Einstellungen({
-    this.serverUrl = '',
+
+  const Einstellungen({
+    this.initialisiert = false,
+    this.serverUrl = standardServerUrl,
     this.token = '',
     this.email = '',
+    this.authModus = AuthModus.unbestimmt,
+    this.userId,
+    this.profil = const ProfilDaten(),
+    this.onboardingAbgeschlossen = false,
+    this.onboardingVersion = 0,
+    this.datenbankDatei = 'vrtx_local.sqlite',
+    this.profilSyncAusstehend = false,
     this.dunkel = false,
     this.garminVerbunden = false,
-    this.kalorienZiel = 2400,
-    this.gewichtKg = 80,
-    this.groesseCm = 180,
-    this.alter = 22,
-    this.wieMann = true,
+    this.garminEmail = '',
+    this.hatPasswort = false,
     this.erinnereTraining = false,
     this.trainingsZeit = '18:00',
     this.erinnereWasser = false,
   });
 
+  String get displayName => profil.displayName;
+  String get ziel => profil.ziel;
+  String get trainingLevel => profil.trainingLevel;
+  int get trainingDays => profil.trainingDays;
+  int get kalorienZiel => profil.kalorienZiel;
+  double get gewichtKg => profil.gewichtKg;
+  double get groesseCm => profil.groesseCm;
+  int get alter => profil.alter;
+  String get geschlecht => profil.geschlecht;
+  bool get wieMann => profil.wieMann;
+
   Einstellungen kopie({
+    bool? initialisiert,
     String? serverUrl,
     String? token,
     String? email,
+    AuthModus? authModus,
+    Object? userId = _unveraendert,
+    ProfilDaten? profil,
+    bool? onboardingAbgeschlossen,
+    int? onboardingVersion,
+    String? datenbankDatei,
+    bool? profilSyncAusstehend,
     bool? dunkel,
     bool? garminVerbunden,
-    int? kalorienZiel,
-    double? gewichtKg,
-    double? groesseCm,
-    int? alter,
-    bool? wieMann,
+    String? garminEmail,
+    bool? hatPasswort,
     bool? erinnereTraining,
     String? trainingsZeit,
     bool? erinnereWasser,
-  }) =>
-      Einstellungen(
-        serverUrl: serverUrl ?? this.serverUrl,
-        token: token ?? this.token,
-        email: email ?? this.email,
-        dunkel: dunkel ?? this.dunkel,
-        garminVerbunden: garminVerbunden ?? this.garminVerbunden,
-        kalorienZiel: kalorienZiel ?? this.kalorienZiel,
-        gewichtKg: gewichtKg ?? this.gewichtKg,
-        groesseCm: groesseCm ?? this.groesseCm,
-        alter: alter ?? this.alter,
-        wieMann: wieMann ?? this.wieMann,
-        erinnereTraining: erinnereTraining ?? this.erinnereTraining,
-        trainingsZeit: trainingsZeit ?? this.trainingsZeit,
-        erinnereWasser: erinnereWasser ?? this.erinnereWasser,
-      );
+  }) {
+    return Einstellungen(
+      initialisiert: initialisiert ?? this.initialisiert,
+      serverUrl: serverUrl ?? this.serverUrl,
+      token: token ?? this.token,
+      email: email ?? this.email,
+      authModus: authModus ?? this.authModus,
+      userId: identical(userId, _unveraendert) ? this.userId : userId as int?,
+      profil: profil ?? this.profil,
+      onboardingAbgeschlossen:
+          onboardingAbgeschlossen ?? this.onboardingAbgeschlossen,
+      onboardingVersion: onboardingVersion ?? this.onboardingVersion,
+      datenbankDatei: datenbankDatei ?? this.datenbankDatei,
+      profilSyncAusstehend: profilSyncAusstehend ?? this.profilSyncAusstehend,
+      dunkel: dunkel ?? this.dunkel,
+      garminVerbunden: garminVerbunden ?? this.garminVerbunden,
+      garminEmail: garminEmail ?? this.garminEmail,
+      hatPasswort: hatPasswort ?? this.hatPasswort,
+      erinnereTraining: erinnereTraining ?? this.erinnereTraining,
+      trainingsZeit: trainingsZeit ?? this.trainingsZeit,
+      erinnereWasser: erinnereWasser ?? this.erinnereWasser,
+    );
+  }
 }
 
 class EinstellungenNotifier extends Notifier<Einstellungen> {
+  static const _tokenSchluessel = 'vrtx_jwt';
+  static const _settingsVersion = 2;
+
   late SharedPreferences _prefs;
+  final FlutterSecureStorage _secure = const FlutterSecureStorage();
   bool _geladen = false;
+  Future<void>? _ladeVorgang;
 
   @override
   Einstellungen build() {
-    _laden();
-    return Einstellungen();
+    unawaited(laden());
+    return const Einstellungen();
+  }
+
+  Future<void> laden() {
+    if (_geladen) return Future.value();
+    return _ladeVorgang ??= _laden();
   }
 
   Future<void> _laden() async {
-    if (_geladen) return;
     _prefs = await SharedPreferences.getInstance();
-    _geladen = true;
-    state = Einstellungen(
-      serverUrl: _prefs.getString('server_url') ?? '',
-      token: _prefs.getString('token') ?? '',
-      email: _prefs.getString('email') ?? '',
-      dunkel: _prefs.getBool('dunkel') ?? false,
-      garminVerbunden: _prefs.getBool('garmin_verbunden') ?? false,
-      kalorienZiel: _prefs.getInt('kalorien_ziel') ?? 2400,
+    // Vor der Token-Migration lesen, damit ein alter Login nicht als Neuinstallation gilt.
+    final bestandsschluessel = _prefs.getKeys();
+    final alterKlartextToken = _prefs.getString('token') ?? '';
+    var token = await _sicherLesen();
+    if (token.isEmpty && alterKlartextToken.isNotEmpty) {
+      try {
+        await _secure.write(key: _tokenSchluessel, value: alterKlartextToken);
+        token = alterKlartextToken;
+        await _prefs.remove('token');
+      } catch (_) {
+        // Bestands-Login nicht verlieren, wenn der Geraetespeicher gesperrt ist.
+        token = alterKlartextToken;
+      }
+    } else if (alterKlartextToken.isNotEmpty) {
+      await _prefs.remove('token');
+    }
+
+    final versionsNummer = _prefs.getInt('settings_version') ?? 0;
+    final istBestand = versionsNummer < _settingsVersion;
+    final garminVerbunden = _prefs.getBool('garmin_verbunden') ?? false;
+    final serverUrl = _prefs.getString('server_url') ?? standardServerUrl;
+
+    var modus = AuthModusX.von(_prefs.getString('auth_mode'));
+    var onboarding = _prefs.getBool('onboarding_completed') ?? false;
+    var datenbankDatei =
+        _prefs.getString('datenbank_datei') ?? 'vrtx_local.sqlite';
+    var userId = _prefs.getInt('user_id');
+    var hatPasswort = _prefs.getBool('hat_passwort') ?? false;
+
+    if (istBestand) {
+      final hatLokaleSpuren =
+          bestandsschluessel.isNotEmpty || await _legacyDbVorhanden();
+      if (token.isNotEmpty) {
+        modus = garminVerbunden ? AuthModus.garmin : AuthModus.passwort;
+      } else if (hatLokaleSpuren) {
+        modus = AuthModus.lokal;
+      } else {
+        modus = AuthModus.unbestimmt;
+      }
+      onboarding = hatLokaleSpuren;
+      datenbankDatei = hatLokaleSpuren ? 'vrtx.sqlite' : 'vrtx_local.sqlite';
+      userId = _userIdAusJwt(token);
+      hatPasswort = token.isNotEmpty && modus == AuthModus.passwort;
+    }
+
+    final profil = ProfilDaten(
+      displayName: _prefs.getString('display_name') ?? '',
+      ziel: zielSchluessel(_prefs.getString('ziel')),
+      trainingLevel: _prefs.getString('training_level') ?? 'neu',
+      trainingDays: _prefs.getInt('training_days') ?? 3,
       gewichtKg: _prefs.getDouble('gewicht_kg') ?? 80,
       groesseCm: _prefs.getDouble('groesse_cm') ?? 180,
       alter: _prefs.getInt('alter') ?? 22,
-      wieMann: _prefs.getBool('wie_mann') ?? true,
+      geschlecht: _prefs.getString('geschlecht') ??
+          ((_prefs.getBool('wie_mann') ?? true) ? 'mann' : 'frau'),
+      kalorienZiel: _prefs.getInt('kalorien_ziel') ?? 2400,
+    );
+
+    final geladen = Einstellungen(
+      initialisiert: true,
+      serverUrl: serverUrl,
+      token: token,
+      email: _prefs.getString('email') ?? '',
+      authModus: modus,
+      userId: userId,
+      profil: profil,
+      onboardingAbgeschlossen: onboarding,
+      onboardingVersion:
+          _prefs.getInt('onboarding_version') ?? (onboarding ? 1 : 0),
+      datenbankDatei: datenbankDatei,
+      profilSyncAusstehend: _prefs.getBool('profil_sync_ausstehend') ?? false,
+      dunkel: _prefs.getBool('dunkel') ?? false,
+      garminVerbunden: garminVerbunden,
+      garminEmail: _prefs.getString('garmin_email') ?? '',
+      hatPasswort: hatPasswort,
       erinnereTraining: _prefs.getBool('erinnere_training') ?? false,
       trainingsZeit: _prefs.getString('trainings_zeit') ?? '18:00',
       erinnereWasser: _prefs.getBool('erinnere_wasser') ?? false,
     );
+
+    _geladen = true;
+    if (istBestand) {
+      try {
+        await _persistieren(geladen);
+      } catch (_) {
+        // Der gelesene Bestand bleibt nutzbar; ein spaeteres Speichern meldet Fehler.
+      }
+    }
+    state = geladen;
+  }
+
+  Future<bool> _legacyDbVorhanden() async {
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      return File(p.join(dir.path, 'vrtx.sqlite')).existsSync();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<String> _sicherLesen() async {
+    try {
+      return await _secure.read(key: _tokenSchluessel) ?? '';
+    } catch (_) {
+      return '';
+    }
   }
 
   Future<void> speichern(Einstellungen neu) async {
+    await laden();
+    await _persistieren(neu);
     state = neu;
-    if (!_geladen) await _laden();
-    await _prefs.setString('server_url', neu.serverUrl);
-    await _prefs.setString('token', neu.token);
-    await _prefs.setString('email', neu.email);
-    await _prefs.setBool('dunkel', neu.dunkel);
-    await _prefs.setBool('garmin_verbunden', neu.garminVerbunden);
-    await _prefs.setInt('kalorien_ziel', neu.kalorienZiel);
-    await _prefs.setDouble('gewicht_kg', neu.gewichtKg);
-    await _prefs.setDouble('groesse_cm', neu.groesseCm);
-    await _prefs.setInt('alter', neu.alter);
-    await _prefs.setBool('wie_mann', neu.wieMann);
-    await _prefs.setBool('erinnere_training', neu.erinnereTraining);
-    await _prefs.setString('trainings_zeit', neu.trainingsZeit);
-    await _prefs.setBool('erinnere_wasser', neu.erinnereWasser);
+  }
+
+  Future<void> _persistieren(Einstellungen neu) async {
+    if (neu.userId == null) {
+      await _prefs.remove('user_id');
+    } else {
+      await _prefs.setInt('user_id', neu.userId!);
+    }
+    await Future.wait([
+      _prefs.setInt('settings_version', _settingsVersion),
+      _prefs.setString('server_url', neu.serverUrl),
+      _prefs.setString('email', neu.email),
+      _prefs.setString('auth_mode', neu.authModus.name),
+      _prefs.setString('display_name', neu.displayName),
+      _prefs.setString('ziel', neu.ziel),
+      _prefs.setString('training_level', neu.trainingLevel),
+      _prefs.setInt('training_days', neu.trainingDays),
+      _prefs.setDouble('gewicht_kg', neu.gewichtKg),
+      _prefs.setDouble('groesse_cm', neu.groesseCm),
+      _prefs.setInt('alter', neu.alter),
+      _prefs.setString('geschlecht', neu.geschlecht),
+      _prefs.setBool('wie_mann', neu.wieMann),
+      _prefs.setInt('kalorien_ziel', neu.kalorienZiel),
+      _prefs.setBool('onboarding_completed', neu.onboardingAbgeschlossen),
+      _prefs.setInt('onboarding_version', neu.onboardingVersion),
+      _prefs.setString('datenbank_datei', neu.datenbankDatei),
+      _prefs.setBool('profil_sync_ausstehend', neu.profilSyncAusstehend),
+      _prefs.setBool('dunkel', neu.dunkel),
+      _prefs.setBool('garmin_verbunden', neu.garminVerbunden),
+      _prefs.setString('garmin_email', neu.garminEmail),
+      _prefs.setBool('hat_passwort', neu.hatPasswort),
+      _prefs.setBool('erinnere_training', neu.erinnereTraining),
+      _prefs.setString('trainings_zeit', neu.trainingsZeit),
+      _prefs.setBool('erinnere_wasser', neu.erinnereWasser),
+    ]);
+    if (neu.token.isEmpty) {
+      await _secure.delete(key: _tokenSchluessel);
+    } else {
+      await _secure.write(key: _tokenSchluessel, value: neu.token);
+    }
+    await _prefs.remove('token');
+  }
+
+  Future<void> lokalStarten() async {
+    final datei = state.datenbankDatei == 'vrtx.sqlite'
+        ? 'vrtx.sqlite'
+        : 'vrtx_local.sqlite';
+    await speichern(state.kopie(
+      initialisiert: true,
+      authModus: AuthModus.lokal,
+      token: '',
+      email: '',
+      userId: null,
+      datenbankDatei: datei,
+      garminVerbunden: false,
+      garminEmail: '',
+      hatPasswort: false,
+      profilSyncAusstehend: false,
+    ));
+  }
+
+  Future<void> authAntwortUebernehmen(
+    Map<String, dynamic> antwort,
+    AuthModus modus,
+  ) async {
+    final token = antwort['token'] as String? ?? '';
+    final user = _map(antwort['user']);
+    final id = _int(user['id']);
+    if (token.isEmpty || id == null) {
+      throw const ApiException(
+          'Der Server hat keine gültige Anmeldung zurückgegeben.', 0);
+    }
+    var profil = ProfilDaten.fromJson(_map(user['profile']), state.profil);
+    final anzeigename = user['displayName'] as String? ?? '';
+    if (anzeigename.isNotEmpty) {
+      profil = profil.copyWith(displayName: anzeigename);
+    }
+    final datei = state.userId == id && state.datenbankDatei == 'vrtx.sqlite'
+        ? 'vrtx.sqlite'
+        : 'vrtx_user_$id.sqlite';
+    await speichern(state.kopie(
+      initialisiert: true,
+      serverUrl: state.serverUrl.isEmpty ? standardServerUrl : state.serverUrl,
+      token: token,
+      email: user['email'] as String? ?? state.email,
+      authModus: modus,
+      userId: id,
+      profil: profil,
+      onboardingAbgeschlossen: user['onboardingCompleted'] == true,
+      onboardingVersion: _int(user['onboardingVersion']) ?? 0,
+      datenbankDatei: datei,
+      profilSyncAusstehend: false,
+      garminVerbunden: user['garminVerbunden'] == true,
+      garminEmail: user['garminEmail'] as String? ?? '',
+      hatPasswort: user['hatPasswort'] == true,
+    ));
+  }
+
+  Future<void> garminVerknuepfungUebernehmen(
+      Map<String, dynamic> antwort) async {
+    final user = _map(antwort['user']);
+    await speichern(state.kopie(
+      garminVerbunden: true,
+      garminEmail: user['garminEmail'] as String? ?? state.garminEmail,
+      hatPasswort: user['hatPasswort'] == true,
+    ));
+  }
+
+  Future<void> profilLokalAbschliessen(ProfilDaten profil) async {
+    await speichern(state.kopie(
+      profil: profil,
+      onboardingAbgeschlossen: true,
+      onboardingVersion: 1,
+      profilSyncAusstehend: state.authModus.istKonto,
+    ));
+  }
+
+  Future<void> profilSyncErledigt() async {
+    await speichern(state.kopie(profilSyncAusstehend: false));
   }
 
   Future<void> abmelden() async {
-    await speichern(state.kopie(token: '', email: '', garminVerbunden: false));
+    await speichern(state.kopie(
+      authModus: AuthModus.unbestimmt,
+      token: '',
+      email: '',
+      userId: null,
+      garminVerbunden: false,
+      garminEmail: '',
+      hatPasswort: false,
+      profilSyncAusstehend: false,
+    ));
+  }
+}
+
+Map<String, dynamic> _map(Object? wert) =>
+    wert is Map<String, dynamic> ? wert : const <String, dynamic>{};
+
+int? _int(Object? wert) {
+  if (wert is int) return wert;
+  if (wert is num) return wert.toInt();
+  return int.tryParse('${wert ?? ''}');
+}
+
+int? _userIdAusJwt(String token) {
+  try {
+    final teile = token.split('.');
+    if (teile.length != 3) return null;
+    final payload = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(teile[1]))));
+    return _int((payload as Map<String, dynamic>)['sub']);
+  } catch (_) {
+    return null;
   }
 }
 
 final einstellungenProvider =
-    NotifierProvider<EinstellungenNotifier, Einstellungen>(EinstellungenNotifier.new);
+    NotifierProvider<EinstellungenNotifier, Einstellungen>(
+        EinstellungenNotifier.new);
 
 final apiClientProvider = Provider<ApiClient>((ref) {
   final client = ApiClient();

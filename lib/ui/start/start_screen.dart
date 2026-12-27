@@ -1,242 +1,296 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:clock/clock.dart';
 import '../../core/calc.dart';
-import '../../core/theme.dart';
+import '../../core/profil.dart';
 import '../../core/util.dart';
-import '../../services/widget_dienst.dart';
+import '../../data/api.dart';
 import '../../data/db.dart';
+import '../../services/widget_dienst.dart';
 import '../../state/app_state.dart';
+import '../../state/dienste.dart';
 import '../../state/settings.dart';
+import '../common.dart';
+import '../shell.dart';
 
-/// Startbildschirm: Kommandozentrale des Tages. Alles Wichtige auf einen
-/// Blick, ohne Navigation: Tagesform, Garmin-Kennzahlen, das heutige
-/// Trainingsziel, Kalorienstand und Körperdaten.
+/// Persönliche Kommandozentrale. Lokale Inhalte stehen immer vorn, Garmin ist
+/// ein optionaler, eigener Datenbereich und kein fehlerhafter App-Zustand.
 class StartScreen extends ConsumerWidget {
   const StartScreen({super.key});
 
   @override
-  Widget build(BuildContext context, ref) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final e = ref.watch(einstellungenProvider);
     final gesundheit = ref.watch(gesundheitHeuteProvider);
-    final einstellungen = ref.watch(einstellungenProvider);
-    final heute = DateTime.now();
-    final wochentag = heute.weekday;
+    final tag = gesundheit.valueOrNull;
+    final heute = clock.now();
+    final datum = ymd(heute);
     final plaene = ref.watch(plaeneProvider);
-    final tagebuch = ref.watch(tagebuchProvider(ymd(heute)));
+    final tagebuch = ref.watch(tagebuchProvider(datum));
     final koerper = ref.watch(koerperProvider);
+    final cardio = ref.watch(cardioVerlaufProvider);
+    final eintraege = tagebuch.valueOrNull ?? const <DiaryEntry>[];
+    final gegessen = eintraege.fold<double>(0, (summe, e) => summe + e.kcal);
+    final eiweiss =
+        eintraege.fold<double>(0, (summe, e) => summe + (e.eiweiss ?? 0));
+    final kohlenhydrate =
+        eintraege.fold<double>(0, (summe, e) => summe + (e.kohlenhydrate ?? 0));
+    final fett = eintraege.fold<double>(0, (summe, e) => summe + (e.fett ?? 0));
+    final name =
+        e.displayName.isEmpty ? 'schön, dass du da bist' : e.displayName;
 
-    final gegessen = tagebuch.maybeWhen(
-      data: (liste) => liste.fold<double>(0, (s, e) => s + e.kcal),
-      orElse: () => 0.0,
-    );
-
-    /* Widgets mit den frischen Werten füttern. */
     ref.listen(gesundheitHeuteProvider, (alt, neu) {
-      final tag = neu.valueOrNull;
-      if (tag != null) {
+      final wert = neu.valueOrNull;
+      if (wert != null) {
         WidgetDienst.tagesformAktualisieren(
-          schritte: tag.schritte,
-          kcalGesamt: tag.kcalGesamt,
-          kcalAktiv: tag.kcalAktiv,
-          schlafScore: tag.schlafScore,
-          bodyBattery: tag.bbMax,
-          stressAvg: tag.stressAvg,
+          schritte: wert.schritte,
+          kcalGesamt: wert.kcalGesamt,
+          kcalAktiv: wert.kcalAktiv,
+          schlafScore: wert.schlafScore,
+          bodyBattery: wert.bbMax,
+          stressAvg: wert.stressAvg,
         );
       }
     });
-    ref.listen(tagebuchProvider(ymd(heute)), (alt, neu) {
+    ref.listen(tagebuchProvider(datum), (alt, neu) {
       final liste = neu.valueOrNull ?? const <DiaryEntry>[];
       WidgetDienst.kalorienAktualisieren(
         gegessen: liste.fold<double>(0, (s, e) => s + e.kcal),
-        ziel: einstellungen.kalorienZiel.toDouble(),
-        verbrannt: (gesundheit.valueOrNull?.kcalAktiv ?? 0).toDouble(),
+        ziel: e.kalorienZiel.toDouble(),
+        verbrannt: (tag?.kcalAktiv ?? 0).toDouble(),
       );
     });
 
-    final heuteTag = plaene.maybeWhen(
+    final trainingHeute = plaene.maybeWhen(
       data: (liste) => [
         for (final p in liste)
           for (final t in p.tage)
-            if (t.weekday == wochentag) (p.plan, t),
+            if (t.weekday == heute.weekday) (p.plan, t),
       ],
       orElse: () => <(WorkoutPlan, PlanDay)>[],
     );
+    final stunde = heute.hour;
+    final gruss = stunde < 11
+        ? 'Guten Morgen'
+        : stunde < 18
+            ? 'Guten Tag'
+            : 'Guten Abend';
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          'Hallo Tim',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _TagesformKarte(gesundheit: gesundheit.valueOrNull),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _Kennzahl(
-                  icon: Icons.directions_walk,
-                  titel: 'Schritte',
-                  wert: _zahl(gesundheit.valueOrNull?.schritte),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _Kennzahl(
-                  icon: Icons.local_fire_department_outlined,
-                  titel: 'kcal verbrannt',
-                  wert: gesundheit.valueOrNull?.kcalGesamt != null
-                      ? '${gesundheit.valueOrNull?.kcalGesamt}'
-                      : '-',
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _Kennzahl(
-                  icon: Icons.bedtime_outlined,
-                  titel: 'Schlaf-Score',
-                  wert: _zahl(gesundheit.valueOrNull?.schlafScore),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _Kennzahl(
-                  icon: Icons.battery_charging_full_outlined,
-                  titel: 'Body Battery',
-                  wert: gesundheit.valueOrNull?.bbMax != null
-                      ? '${gesundheit.valueOrNull?.bbMax}%'
-                      : '-',
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          _KalorienKarte(
-            gegessen: gegessen,
-            ziel: einstellungen.kalorienZiel.toDouble(),
-            verbrannt: (gesundheit.valueOrNull?.kcalAktiv ?? 0).toDouble(),
-          ),
-          const SizedBox(height: 12),
-          _TrainingHeuteKarte(heuteTag: heuteTag),
-          const SizedBox(height: 12),
-          _KoerperKarte(
-            gewicht: koerper.valueOrNull?.gewichtKg,
-            wasser: koerper.valueOrNull?.wasserMl,
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _zahl(Object? v) => v == null ? '-' : '$v';
-}
-
-class _TagesformKarte extends StatelessWidget {
-  final HealthDay? gesundheit;
-  const _TagesformKarte({required this.gesundheit});
-
-  @override
-  Widget build(BuildContext context) {
-    final form = gesundheit == null
-        ? 0.0
-        : tagesform(
-            schlafScore: gesundheit!.schlafScore,
-            bodyBattery: gesundheit!.bbMax,
-            stressAvg: gesundheit!.stressAvg,
-            schritte: gesundheit!.schritte,
-          );
-    final farbe = form >= 70 ? VrtxFarben.akzent : Colors.orange;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Row(
+      body: SafeArea(
+        child: VrtxPage(
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Tagesform',
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          )),
-                  const SizedBox(height: 4),
-                  Text(
-                    gesundheit == null
-                        ? 'Garmin nicht verbunden'
-                        : '${form.round()} von 100',
-                    style: Theme.of(context)
-                        .textTheme
-                        .headlineMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  if (gesundheit?.datenBis != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        'Uhr-Daten bis ${gesundheit!.datenBis!.substring(11, 16)} Uhr',
-                        style: Theme.of(context).textTheme.bodySmall,
+            VrtxSeitenKopf(
+              titel: '$gruss, $name.',
+              beschreibung:
+                  '${wochentage[heute.weekday - 1]}, ${heute.day}.${heute.month}.  |  Dein Ziel: ${zielNamen[e.ziel] ?? 'Allgemein fitter werden'}',
+              aktion: IconButton.filledTonal(
+                tooltip: 'Einstellungen öffnen',
+                onPressed: () => ref.read(appTabProvider.notifier).state = 5,
+                icon: const Icon(Icons.settings_outlined),
+              ),
+            ),
+            _TrainingKarte(
+              training: trainingHeute,
+              onPressed: () => ref.read(appTabProvider.notifier).state = 1,
+            ),
+            const SizedBox(height: 16),
+            _KalorienKarte(
+              gegessen: gegessen,
+              ziel: e.kalorienZiel.toDouble(),
+              verbrannt: (tag?.kcalAktiv ?? 0).toDouble(),
+              eiweiss: eiweiss,
+              kohlenhydrate: kohlenhydrate,
+              fett: fett,
+              mahlzeiten: eintraege.length,
+              onPressed: () => ref.read(appTabProvider.notifier).state = 3,
+            ),
+            const SizedBox(height: 16),
+            _KoerperKarte(
+              gewicht: koerper.valueOrNull?.gewichtKg,
+              wasser: koerper.valueOrNull?.wasserMl,
+              onOpen: () => ref.read(appTabProvider.notifier).state = 4,
+              onWasser: () =>
+                  _wasserHinzufuegen(ref, koerper.valueOrNull?.wasserMl ?? 0),
+            ),
+            if (cardio.valueOrNull?.isNotEmpty == true) ...[
+              const VrtxAbschnitt('Letzte Aktivität'),
+              _LetzteAktivitaet(
+                aktivitaet: cardio.valueOrNull!.first,
+                onPressed: () => ref.read(appTabProvider.notifier).state = 2,
+              ),
+            ],
+            if (e.garminVerbunden) ...[
+              VrtxAbschnitt(
+                'Garmin Tagesdaten',
+                beschreibung: e.garminEmail.isEmpty
+                    ? 'Daten aus deinem verbundenen Garmin-Konto.'
+                    : 'Daten aus ${e.garminEmail}.',
+                trailing: TextButton.icon(
+                  onPressed: () => _garminSync(context, ref),
+                  icon: const Icon(Icons.sync),
+                  label: const Text('Aktualisieren'),
+                ),
+              ),
+              if (tag == null)
+                VrtxLeerZustand(
+                  icon: Icons.watch_outlined,
+                  titel: 'Noch keine Garmin-Daten auf diesem Gerät',
+                  text:
+                      'Die lokalen Funktionen sind bereits nutzbar. Synchronisiere dein Konto, um Schritte, Schlaf und Gesundheitswerte zu laden.',
+                  aktionsText: 'Jetzt synchronisieren',
+                  onPressed: () => _garminSync(context, ref),
+                )
+              else ...[
+                LayoutBuilder(
+                  builder: (context, constraints) => GridView.count(
+                    crossAxisCount: constraints.maxWidth < 560 ? 2 : 4,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                    childAspectRatio: constraints.maxWidth < 560 ? 1.35 : 1.15,
+                    children: [
+                      VrtxKennzahl(
+                        icon: Icons.directions_walk,
+                        label: 'Schritte',
+                        wert: _zahl(tag.schritte),
                       ),
-                    ),
-                ],
-              ),
-            ),
-            SizedBox(
-              height: 64,
-              width: 64,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  CircularProgressIndicator(
-                    value: form / 100,
-                    strokeWidth: 8,
-                    backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                    valueColor: AlwaysStoppedAnimation(farbe),
+                      VrtxKennzahl(
+                        icon: Icons.local_fire_department_outlined,
+                        label: 'Aktive Kalorien',
+                        wert: tag.kcalAktiv == null
+                            ? '-'
+                            : '${tag.kcalAktiv} kcal',
+                      ),
+                      VrtxKennzahl(
+                        icon: Icons.bedtime_outlined,
+                        label: 'Schlaf-Score',
+                        wert: _zahl(tag.schlafScore),
+                      ),
+                      VrtxKennzahl(
+                        icon: Icons.battery_charging_full_outlined,
+                        label: 'Body Battery',
+                        wert: tag.bbMax == null ? '-' : '${tag.bbMax} %',
+                      ),
+                    ],
                   ),
-                  Center(
-                    child: Text('${form.round()}',
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
-                  ),
+                ),
+                if (_hatTagesform(tag)) ...[
+                  const SizedBox(height: 12),
+                  _TagesformKarte(tag: tag),
                 ],
-              ),
-            ),
+              ],
+            ],
           ],
         ),
       ),
     );
   }
+
+  static String _zahl(Object? wert) => wert == null ? '-' : '$wert';
+
+  static bool _hatTagesform(HealthDay tag) =>
+      tag.schlafScore != null ||
+      tag.bbMax != null ||
+      tag.stressAvg != null ||
+      tag.schritte != null;
+
+  static Future<void> _wasserHinzufuegen(WidgetRef ref, int bisher) async {
+    final db = ref.read(dbProvider);
+    await db.koerperSpeichern(KoerperLogsCompanion(
+      tagYmd: Value(ymd(clock.now())),
+      wasserMl: Value(bisher + 250),
+      updatedAt: Value(clock.now()),
+    ));
+  }
+
+  static Future<void> _garminSync(BuildContext context, WidgetRef ref) async {
+    try {
+      final ergebnis = await garminSynchronisieren(ref);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ergebnis?.kurzmeldung ??
+                'Garmin ist nicht verbunden oder der Server ist nicht konfiguriert.',
+          ),
+        ),
+      );
+    } catch (fehler) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(fehler is ApiException
+              ? fehler.meldung
+              : 'Garmin ist derzeit nicht erreichbar. Deine lokalen Daten bleiben verfügbar.'),
+        ),
+      );
+    }
+  }
 }
 
-class _Kennzahl extends StatelessWidget {
-  final IconData icon;
-  final String titel;
-  final String wert;
-  const _Kennzahl({required this.icon, required this.titel, required this.wert});
+class _TrainingKarte extends StatelessWidget {
+  final List<(WorkoutPlan, PlanDay)> training;
+  final VoidCallback onPressed;
+
+  const _TrainingKarte({required this.training, required this.onPressed});
 
   @override
   Widget build(BuildContext context) {
+    final hatTraining = training.isNotEmpty;
+    final plan = hatTraining ? training.first.$1 : null;
+    final tag = hatTraining ? training.first.$2 : null;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.all(20),
+        child: Row(
           children: [
-            Icon(icon, color: VrtxFarben.akzent, size: 22),
-            const SizedBox(height: 8),
-            Text(wert,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w700)),
-            Text(titel, style: Theme.of(context).textTheme.bodySmall),
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                hatTraining
+                    ? Icons.fitness_center
+                    : Icons.event_available_outlined,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    hatTraining
+                        ? plan!.name
+                        : 'Heute ist kein Training geplant',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    hatTraining
+                        ? tag?.label ?? 'Geplante Trainingseinheit'
+                        : 'Nutze den Tag für eine eigene Einheit oder plane deine Woche.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filledTonal(
+              tooltip: hatTraining ? 'Training öffnen' : 'Training planen',
+              onPressed: onPressed,
+              icon: const Icon(Icons.arrow_forward),
+            ),
           ],
         ),
       ),
@@ -248,18 +302,30 @@ class _KalorienKarte extends StatelessWidget {
   final double gegessen;
   final double ziel;
   final double verbrannt;
+  final double eiweiss;
+  final double kohlenhydrate;
+  final double fett;
+  final int mahlzeiten;
+  final VoidCallback onPressed;
+
   const _KalorienKarte({
     required this.gegessen,
     required this.ziel,
     required this.verbrannt,
+    required this.eiweiss,
+    required this.kohlenhydrate,
+    required this.fett,
+    required this.mahlzeiten,
+    required this.onPressed,
   });
 
   @override
   Widget build(BuildContext context) {
-    final budget = ziel + verbrannt - gegessen;
-    final anteil = (ziel + verbrannt) > 0
-        ? (gegessen / (ziel + verbrannt)).clamp(0.0, 1.0)
-        : 0.0;
+    final verfuegbar = ziel + verbrannt;
+    final rest = verfuegbar - gegessen;
+    final anteil =
+        verfuegbar > 0 ? (gegessen / verfuegbar).clamp(0.0, 1.0) : 0.0;
+    final scheme = Theme.of(context).colorScheme;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -267,76 +333,74 @@ class _KalorienKarte extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Kalorien',
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        )),
-                Text(
-                  budget >= 0 ? '${budget.round()} übrig' : '${(-budget).round()} drüber',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: budget >= 0 ? VrtxFarben.akzent : Colors.orange,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Ernährung heute',
+                          style: Theme.of(context).textTheme.titleLarge),
+                      const SizedBox(height: 4),
+                      Text(
+                        mahlzeiten == 0
+                            ? 'Noch keine Mahlzeit erfasst'
+                            : '$mahlzeiten ${mahlzeiten == 1 ? 'Eintrag' : 'Einträge'} im Tagebuch',
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
+                    ],
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '${rest.round()} kcal',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: rest >= 0 ? scheme.primary : scheme.error,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    Text(
+                      rest >= 0 ? 'übrig' : 'über dem Budget',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                    ),
+                  ],
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             ClipRRect(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(6),
               child: LinearProgressIndicator(
                 value: anteil,
                 minHeight: 10,
-                backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                valueColor: const AlwaysStoppedAnimation(VrtxFarben.akzent),
+                backgroundColor: scheme.surfaceContainerHighest,
+                color: rest >= 0 ? scheme.primary : scheme.error,
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              '${gegessen.round()} gegessen · ${verbrannt.round()} verbrannt · ${ziel.round()} Ziel',
+              '${gegessen.round()} von ${verfuegbar.round()} kcal erfasst${verbrannt > 0 ? '  |  Budget inkl. ${verbrannt.round()} kcal Aktivkalorien' : ''}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TrainingHeuteKarte extends StatelessWidget {
-  final List<(WorkoutPlan, PlanDay)> heuteTag;
-  const _TrainingHeuteKarte({required this.heuteTag});
-
-  @override
-  Widget build(BuildContext context) {
-    if (heuteTag.isEmpty) {
-      return const Card(
-        child: Padding(
-          padding: EdgeInsets.all(20),
-          child: Row(children: [
-            Icon(Icons.event_available, color: VrtxFarben.akzent),
-            SizedBox(width: 12),
-            Expanded(child: Text('Heute ist kein Training geplant. Ruhetag.')),
-          ]),
-        ),
-      );
-    }
-    final (plan, tag) = heuteTag.first;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${plan.name} · ${wochentage[tag.weekday - 1]}',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    )),
-            const SizedBox(height: 4),
-            Text(
-              tag.label ?? 'Geplante Einheit',
-              style: Theme.of(context).textTheme.bodySmall,
+            if (mahlzeiten > 0) ...[
+              const SizedBox(height: 16),
+              Text(
+                'Protein ${eiweiss.round()} g  |  Kohlenhydrate ${kohlenhydrate.round()} g  |  Fett ${fett.round()} g',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ],
+            const SizedBox(height: 16),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.icon(
+                onPressed: onPressed,
+                icon: const Icon(Icons.add),
+                label: const Text('Mahlzeit erfassen'),
+              ),
             ),
           ],
         ),
@@ -348,10 +412,142 @@ class _TrainingHeuteKarte extends StatelessWidget {
 class _KoerperKarte extends StatelessWidget {
   final double? gewicht;
   final int? wasser;
-  const _KoerperKarte({required this.gewicht, required this.wasser});
+  final VoidCallback onOpen;
+  final VoidCallback onWasser;
+
+  const _KoerperKarte({
+    required this.gewicht,
+    required this.wasser,
+    required this.onOpen,
+    required this.onWasser,
+  });
 
   @override
   Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Körper und Wasser',
+                style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: _LokalerWert(
+                    icon: Icons.monitor_weight_outlined,
+                    label: 'Gewicht',
+                    wert: gewicht == null
+                        ? 'Noch nicht erfasst'
+                        : '${gewicht!.toStringAsFixed(1)} kg',
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: _LokalerWert(
+                    icon: Icons.water_drop_outlined,
+                    label: 'Wasser',
+                    wert: wasser == null ? 'Noch nicht erfasst' : '$wasser ml',
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: onWasser,
+                  icon: const Icon(Icons.add),
+                  label: const Text('250 ml Wasser'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: onOpen,
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Werte erfassen'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LokalerWert extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String wert;
+
+  const _LokalerWert(
+      {required this.icon, required this.label, required this.wert});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, color: Theme.of(context).colorScheme.primary, size: 22),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: Theme.of(context).textTheme.bodySmall),
+              Text(wert, style: Theme.of(context).textTheme.titleMedium),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LetzteAktivitaet extends StatelessWidget {
+  final CardioActivity aktivitaet;
+  final VoidCallback onPressed;
+
+  const _LetzteAktivitaet({required this.aktivitaet, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final minuten = (aktivitaet.dauerS / 60).round();
+    final distanz = aktivitaet.distanzM >= 1000
+        ? '${(aktivitaet.distanzM / 1000).toStringAsFixed(2)} km'
+        : '${aktivitaet.distanzM.round()} m';
+    return Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        leading: const Icon(Icons.directions_run_outlined),
+        title: Text(aktivitaet.typ),
+        subtitle: Text('$minuten min  |  $distanz'),
+        trailing: IconButton(
+          tooltip: 'Cardio öffnen',
+          onPressed: onPressed,
+          icon: const Icon(Icons.arrow_forward),
+        ),
+        onTap: onPressed,
+      ),
+    );
+  }
+}
+
+class _TagesformKarte extends StatelessWidget {
+  final HealthDay tag;
+
+  const _TagesformKarte({required this.tag});
+
+  @override
+  Widget build(BuildContext context) {
+    final form = tagesform(
+      schlafScore: tag.schlafScore,
+      bodyBattery: tag.bbMax,
+      stressAvg: tag.stressAvg,
+      schritte: tag.schritte,
+    );
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -361,33 +557,22 @@ class _KoerperKarte extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Gewicht',
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          )),
-                  Text(gewicht == null ? '-' : '${gewicht!.toStringAsFixed(1)} kg',
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleLarge
-                          ?.copyWith(fontWeight: FontWeight.w700)),
+                  Text('Tagesform',
+                      style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Kombiniert Schlaf, Body Battery, Stress und Schritte. Sie ersetzt keine medizinische Beurteilung.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ],
               ),
             ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Wasser',
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          )),
-                  Text(wasser == null ? '-' : '$wasser ml',
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleLarge
-                          ?.copyWith(fontWeight: FontWeight.w700)),
-                ],
-              ),
+            const SizedBox(width: 16),
+            Text(
+              '${form.round()} / 100',
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
             ),
           ],
         ),

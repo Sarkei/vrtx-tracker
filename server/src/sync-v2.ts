@@ -1,0 +1,187 @@
+import express, { type NextFunction, type Request, type RequestHandler, type Response } from 'express';
+import { z } from 'zod';
+import type { DbClient } from './db.js';
+
+type AuthRequest = Request & { userId?: number };
+
+const asyncRoute = (
+  fn: (req: AuthRequest, res: Response, next: NextFunction) => Promise<void>,
+): RequestHandler => {
+  return (req, res, next) => {
+    void fn(req as AuthRequest, res, next).catch(next);
+  };
+};
+
+const satzSchema = z.object({
+  name: z.string().min(1).max(200),
+  muscleGroup: z.string().max(100).optional(),
+  sortIndex: z.number().int().min(0).max(1000),
+  targetSets: z.number().int().min(1).max(30),
+  repsMin: z.number().int().min(1).max(200),
+  repsMax: z.number().int().min(1).max(200),
+  weightKg: z.number().min(0).max(2000).optional(),
+  rpe: z.number().min(0).max(10).optional(),
+  restSec: z.number().int().min(0).max(3600),
+  notes: z.string().max(4000).optional(),
+});
+
+const trainingSchema = z.object({
+  vorlagen: z.array(z.object({
+    clientId: z.string().min(6).max(80),
+    name: z.string().min(1).max(200),
+    description: z.string().max(4000).optional(),
+    focus: z.string().max(200).optional(),
+    estimatedMinutes: z.number().int().min(1).max(1000),
+    updatedIso: z.string().min(6).max(80).optional(),
+    uebungen: z.array(satzSchema).max(60),
+  })).max(50),
+});
+
+const itemSchema = z.object({
+  name: z.string().min(1).max(200),
+  gramm: z.number().min(0).max(100000).optional(),
+  portionAmount: z.number().min(0).max(100000).optional(),
+  portionUnit: z.string().max(30).optional(),
+  kcal: z.number().min(0).max(100000),
+  eiweiss: z.number().min(0).max(100000).optional(),
+  kohlenhydrate: z.number().min(0).max(100000).optional(),
+  fett: z.number().min(0).max(100000).optional(),
+  ballaststoffe: z.number().min(0).max(100000).optional(),
+  zucker: z.number().min(0).max(100000).optional(),
+  salz: z.number().min(0).max(100000).optional(),
+  sortIndex: z.number().int().min(0).max(1000),
+});
+
+const mahlzeitenSchema = z.object({
+  vorlagen: z.array(z.object({
+    clientId: z.string().min(6).max(80),
+    name: z.string().min(1).max(200),
+    mahlzeit: z.enum(['fruehstueck', 'mittag', 'abend', 'snack']),
+    updatedIso: z.string().min(6).max(80).optional(),
+    items: z.array(itemSchema).max(100),
+  })).max(50),
+});
+
+const loeschSchema = z.object({
+  loeschungen: z.array(z.object({
+    entityType: z.enum(['session', 'cardio', 'diary', 'training_template', 'meal_template']),
+    entityId: z.string().min(6).max(80),
+    deletedIso: z.string().min(6).max(80),
+  })).max(200),
+});
+
+export function registriereSyncV2(args: {
+  app: express.Express;
+  db: DbClient;
+  auth: RequestHandler;
+  schreibLimit: RequestHandler;
+}): void {
+  const { app, db, auth, schreibLimit } = args;
+
+  app.post('/api/sync/trainingsvorlagen', auth, schreibLimit, asyncRoute(async (req, res) => {
+    const geparst = trainingSchema.safeParse(req.body);
+    if (!geparst.success) {
+      res.status(400).json({ fehler: 'Trainingsvorlagen unvollständig oder ungültig.' });
+      return;
+    }
+    let gespeichert = 0;
+    for (const v of geparst.data.vorlagen) {
+      const r = await db.query(
+        `INSERT INTO training_vorlagen (
+           user_id, client_id, name, description, focus, estimated_minutes, updated_at, deleted_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7, now()), NULL)
+         ON CONFLICT (user_id, client_id) DO UPDATE SET (
+           name, description, focus, estimated_minutes, updated_at, deleted_at
+         ) = (
+           EXCLUDED.name, EXCLUDED.description, EXCLUDED.focus, EXCLUDED.estimated_minutes,
+           EXCLUDED.updated_at, NULL
+         ) RETURNING id`,
+        [req.userId, v.clientId, v.name, v.description ?? null, v.focus ?? null,
+          v.estimatedMinutes, v.updatedIso ?? null],
+      );
+      const id = r.rows[0]?.id;
+      if (typeof id !== 'number') continue;
+      await db.query('DELETE FROM training_vorlagen_uebungen WHERE vorlage_id = $1', [id]);
+      for (const u of v.uebungen) {
+        await db.query(
+          `INSERT INTO training_vorlagen_uebungen (
+             vorlage_id, name, muscle_group, sort_index, target_sets, reps_min, reps_max,
+             weight_kg, rpe, rest_sec, notes
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+          [id, u.name, u.muscleGroup ?? null, u.sortIndex, u.targetSets, u.repsMin,
+            u.repsMax, u.weightKg ?? null, u.rpe ?? null, u.restSec, u.notes ?? null],
+        );
+      }
+      gespeichert += 1;
+    }
+    res.json({ gespeichert });
+  }));
+
+  app.post('/api/sync/mahlzeitenvorlagen', auth, schreibLimit, asyncRoute(async (req, res) => {
+    const geparst = mahlzeitenSchema.safeParse(req.body);
+    if (!geparst.success) {
+      res.status(400).json({ fehler: 'Mahlzeitenvorlagen unvollständig oder ungültig.' });
+      return;
+    }
+    let gespeichert = 0;
+    for (const v of geparst.data.vorlagen) {
+      const r = await db.query(
+        `INSERT INTO mahlzeiten_vorlagen (
+           user_id, client_id, name, mahlzeit, updated_at, deleted_at
+         ) VALUES ($1,$2,$3,$4,COALESCE($5, now()), NULL)
+         ON CONFLICT (user_id, client_id) DO UPDATE SET (
+           name, mahlzeit, updated_at, deleted_at
+         ) = (EXCLUDED.name, EXCLUDED.mahlzeit, EXCLUDED.updated_at, NULL)
+         RETURNING id`,
+        [req.userId, v.clientId, v.name, v.mahlzeit, v.updatedIso ?? null],
+      );
+      const id = r.rows[0]?.id;
+      if (typeof id !== 'number') continue;
+      await db.query('DELETE FROM mahlzeiten_vorlagen_items WHERE vorlage_id = $1', [id]);
+      for (const i of v.items) {
+        await db.query(
+          `INSERT INTO mahlzeiten_vorlagen_items (
+             vorlage_id, name, gramm, portion_amount, portion_unit, kcal, eiweiss,
+             kohlenhydrate, fett, ballaststoffe, zucker, salz, sort_index
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+          [id, i.name, i.gramm ?? null, i.portionAmount ?? null, i.portionUnit ?? null,
+            i.kcal, i.eiweiss ?? null, i.kohlenhydrate ?? null, i.fett ?? null,
+            i.ballaststoffe ?? null, i.zucker ?? null, i.salz ?? null, i.sortIndex],
+        );
+      }
+      gespeichert += 1;
+    }
+    res.json({ gespeichert });
+  }));
+
+  app.post('/api/sync/loeschungen', auth, schreibLimit, asyncRoute(async (req, res) => {
+    const geparst = loeschSchema.safeParse(req.body);
+    if (!geparst.success) {
+      res.status(400).json({ fehler: 'Löschaufträge unvollständig oder ungültig.' });
+      return;
+    }
+    let gespeichert = 0;
+    for (const l of geparst.data.loeschungen) {
+      await db.query(
+        `INSERT INTO sync_tombstones (user_id, entity_type, entity_id, deleted_at)
+         VALUES ($1,$2,$3,$4)
+         ON CONFLICT (user_id, entity_type, entity_id) DO UPDATE SET deleted_at = EXCLUDED.deleted_at`,
+        [req.userId, l.entityType, l.entityId, l.deletedIso],
+      );
+      const table = {
+        session: 'trainings_sess',
+        cardio: 'cardio_aktivitaeten',
+        diary: 'tagebuch',
+        training_template: 'training_vorlagen',
+        meal_template: 'mahlzeiten_vorlagen',
+      }[l.entityType];
+      await db.query(
+        'UPDATE ' + table + ` SET deleted_at = $3, updated_at = $3
+         WHERE user_id = $1 AND client_id = $2`,
+        [req.userId, l.entityId, l.deletedIso],
+      );
+      gespeichert += 1;
+    }
+    res.json({ gespeichert });
+  }));
+}

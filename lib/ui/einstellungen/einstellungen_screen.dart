@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme.dart';
+import '../../core/profil.dart';
+import '../../core/version.dart';
+import '../../data/api.dart';
 import '../../main.dart';
 import '../../state/app_state.dart';
+import '../../state/dienste.dart';
 import '../../state/settings.dart';
+import '../common.dart';
 
-/// Einstellungen: Server-Adresse, Account, Garmin-Login mit 2FA-Schritt,
-/// Erinnerungen, Hell-Standard mit Dunkel-Schalter und Profildaten.
+/// Getrennte Bereiche für Profil, Konto, Sync, Garmin und Gerät. Kein Bereich
+/// löscht lokale Daten beim Abmelden oder Trennen.
 class EinstellungenScreen extends ConsumerStatefulWidget {
   const EinstellungenScreen({super.key});
 
@@ -17,131 +21,317 @@ class EinstellungenScreen extends ConsumerStatefulWidget {
 }
 
 class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
-  final _server = TextEditingController();
-  final _email = TextEditingController();
-  final _passwort = TextEditingController();
   final _garminEmail = TextEditingController();
   final _garminPasswort = TextEditingController();
   final _mfaCode = TextEditingController();
-  bool _mfaAusstehend = false;
-  String? _meldung;
+  final _neuesPasswort = TextEditingController();
+  final _serverDialog = TextEditingController();
+
+  String? _flowId;
   bool _arbeit = false;
+  VrtxStatusArt? _statusArt;
+  String? _status;
 
   @override
-  void initState() {
-    super.initState();
+  void dispose() {
+    for (final controller in [
+      _garminEmail,
+      _garminPasswort,
+      _mfaCode,
+      _neuesPasswort,
+      _serverDialog,
+    ]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  void _zeigeStatus(VrtxStatusArt art, String text) {
+    if (!mounted) return;
+    setState(() {
+      _statusArt = art;
+      _status = text;
+    });
+  }
+
+  Future<void> _ausfuehren(
+    Future<void> Function() aktion, {
+    String? erfolg,
+  }) async {
+    if (_arbeit) return;
+    setState(() {
+      _arbeit = true;
+      _status = null;
+    });
+    try {
+      await aktion();
+      if (erfolg != null) _zeigeStatus(VrtxStatusArt.erfolg, erfolg);
+    } catch (fehler) {
+      _zeigeStatus(
+        VrtxStatusArt.fehler,
+        fehler is ApiException
+            ? fehler.meldung
+            : 'Die Aktion konnte nicht abgeschlossen werden. Bitte versuche es erneut.',
+      );
+    } finally {
+      if (mounted) setState(() => _arbeit = false);
+    }
+  }
+
+  Future<void> _sync() => _ausfuehren(() async {
+        final e = ref.read(einstellungenProvider);
+        final api = ref.read(apiClientProvider);
+        if (!e.authModus.istKonto || !api.bereit) {
+          throw const ApiException(
+              'Für die Synchronisation wird ein VRTX-Konto benötigt.', 0);
+        }
+        await pushUngesichert(ref);
+        if (e.profilSyncAusstehend) {
+          await api.profilSpeichern(e.profil.toJson());
+          await ref.read(einstellungenProvider.notifier).profilSyncErledigt();
+        }
+        const lokalErfolg = 'Lokale Daten und Profil wurden synchronisiert.';
+        if (!e.garminVerbunden) {
+          _zeigeStatus(VrtxStatusArt.erfolg, lokalErfolg);
+          return;
+        }
+        try {
+          final ergebnis = await garminSynchronisieren(ref);
+          _zeigeStatus(
+            ergebnis?.ok == true ? VrtxStatusArt.erfolg : VrtxStatusArt.info,
+            ergebnis == null
+                ? lokalErfolg
+                : '$lokalErfolg ${ergebnis.kurzmeldung}',
+          );
+        } catch (fehler) {
+          _zeigeStatus(
+            VrtxStatusArt.fehler,
+            '$lokalErfolg Die Garmin-Synchronisation ist technisch fehlgeschlagen: '
+            '${fehler is ApiException ? fehler.meldung : 'Server nicht erreichbar.'}',
+          );
+        }
+      });
+
+  Future<void> _serverPruefen() => _ausfuehren(() async {
+        await ref.read(apiClientProvider).ping();
+      }, erfolg: 'Der konfigurierte VRTX-Server ist erreichbar.');
+
+  Future<void> _nachGarminVerbindung() async {
+    const verbunden = 'Garmin wurde verbunden.';
+    try {
+      final ergebnis = await garminSynchronisieren(ref);
+      if (ergebnis == null) {
+        _zeigeStatus(VrtxStatusArt.info,
+            '$verbunden Die Synchronisation ist derzeit nicht verfügbar.');
+        return;
+      }
+      _zeigeStatus(
+        ergebnis.ok ? VrtxStatusArt.erfolg : VrtxStatusArt.info,
+        ergebnis.ok
+            ? '$verbunden ${ergebnis.kurzmeldung}'
+            : '$verbunden Die Datenübernahme ist unvollständig. ${ergebnis.kurzmeldung}',
+      );
+    } catch (fehler) {
+      _zeigeStatus(
+        VrtxStatusArt.fehler,
+        '$verbunden Die Synchronisation ist technisch fehlgeschlagen: '
+        '${fehler is ApiException ? fehler.meldung : 'Server nicht erreichbar.'}',
+      );
+    }
+  }
+
+  Future<void> _garminVerbinden() => _ausfuehren(() async {
+        final email = _garminEmail.text.trim();
+        final passwort = _garminPasswort.text;
+        if (!email.contains('@') || passwort.isEmpty) {
+          throw const ApiException(
+              'Bitte gib Garmin-E-Mail und Passwort ein.', 0);
+        }
+        final api = ref.read(apiClientProvider);
+        final antwort = await api.garminLogin(email, passwort);
+        if (antwort['status'] == 'mfa') {
+          _flowId = antwort['flowId'] as String?;
+          if (_flowId == null) {
+            throw const ApiException(
+                'Der Bestätigungscode konnte nicht gestartet werden.', 0);
+          }
+          _garminPasswort.clear();
+          _zeigeStatus(VrtxStatusArt.info,
+              'Bitte gib jetzt den Bestätigungscode aus Garmin ein.');
+          return;
+        }
+        if (antwort['status'] != 'ok') {
+          throw ApiException(
+              antwort['meldung'] as String? ?? 'Garmin-Anmeldung abgelehnt.',
+              0);
+        }
+        _garminPasswort.clear();
+        await ref
+            .read(einstellungenProvider.notifier)
+            .garminVerknuepfungUebernehmen(antwort);
+        await _nachGarminVerbindung();
+      });
+
+  Future<void> _mfaBestaetigen() => _ausfuehren(() async {
+        final flowId = _flowId;
+        if (flowId == null || _mfaCode.text.trim().isEmpty) {
+          throw const ApiException('Bitte gib den Bestätigungscode ein.', 0);
+        }
+        final antwort = await ref
+            .read(apiClientProvider)
+            .garminMfa(flowId, _mfaCode.text.trim());
+        if (antwort['status'] != 'ok') {
+          throw ApiException(
+              antwort['meldung'] as String? ?? 'Code abgelehnt.', 0);
+        }
+        _flowId = null;
+        _mfaCode.clear();
+        await ref
+            .read(einstellungenProvider.notifier)
+            .garminVerknuepfungUebernehmen(antwort);
+        await _nachGarminVerbindung();
+      });
+
+  Future<void> _garminTrennen() async {
+    final bestaetigt = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Garmin trennen?'),
+        content: const Text(
+          'Die Verbindung und serverseitigen Garmin-Zugangsdaten werden entfernt. Lokale Trainings- und Gesundheitsdaten bleiben erhalten.',
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Abbrechen')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Trennen')),
+        ],
+      ),
+    );
+    if (bestaetigt != true) return;
+    await _ausfuehren(() async {
+      await ref.read(apiClientProvider).garminAbmelden();
+      final e = ref.read(einstellungenProvider);
+      await ref.read(einstellungenProvider.notifier).speichern(
+            e.kopie(garminVerbunden: false, garminEmail: ''),
+          );
+      _flowId = null;
+      _garminEmail.clear();
+      _garminPasswort.clear();
+      _mfaCode.clear();
+    }, erfolg: 'Garmin wurde getrennt. Lokale Daten bleiben erhalten.');
+  }
+
+  Future<void> _passwortSetzen() => _ausfuehren(() async {
+        final passwort = _neuesPasswort.text;
+        if (passwort.length < 8) {
+          throw const ApiException(
+              'Das VRTX-Passwort muss mindestens 8 Zeichen lang sein.', 0);
+        }
+        await ref.read(apiClientProvider).passwortSetzen(passwort);
+        final e = ref.read(einstellungenProvider);
+        await ref
+            .read(einstellungenProvider.notifier)
+            .speichern(e.kopie(hatPasswort: true));
+        _neuesPasswort.clear();
+      },
+          erfolg:
+              'Das VRTX-Passwort wurde für künftige Anmeldungen hinterlegt.');
+
+  Future<void> _abmelden() async {
+    final bestaetigt = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Anmeldung beenden?'),
+        content: const Text(
+          'Du gelangst zurück zum Start. Lokale Daten und Profile bleiben auf diesem Gerät erhalten und werden nicht zwischen Konten vermischt.',
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Abbrechen')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Abmelden')),
+        ],
+      ),
+    );
+    if (bestaetigt == true) {
+      await ref.read(einstellungenProvider.notifier).abmelden();
+    }
+  }
+
+  Future<void> _kontoHinzufuegen() async {
+    final bestaetigt = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('VRTX-Konto hinzufügen?'),
+        content: const Text(
+          'Deine lokalen Daten bleiben auf diesem Gerät erhalten. Sie werden nicht automatisch in das neue Konto übertragen. Nach der Anmeldung verwendet das Konto eine eigene Datenbank.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Zur Anmeldung'),
+          ),
+        ],
+      ),
+    );
+    if (bestaetigt == true) {
+      await ref.read(einstellungenProvider.notifier).abmelden();
+    }
+  }
+
+  Future<void> _serverWechseln() async {
     final e = ref.read(einstellungenProvider);
-    _server.text = e.serverUrl;
-    _email.text = e.email;
-  }
-
-  Future<void> _anmeldung(String art) async {
-    setState(() => _arbeit = true);
-    _meldung = null;
-    final api = ref.read(apiClientProvider);
-    final einst = ref.read(einstellungenProvider);
-    try {
-      if (art == 'register') {
-        final antwort = await api.register(_email.text.trim(), _passwort.text);
-        await ref.read(einstellungenProvider.notifier).speichern(
-              einst.kopie(
-                serverUrl: _server.text.trim(),
-                token: antwort['token'] as String? ?? '',
-                email: _email.text.trim(),
-              ),
-            );
-        setState(() => _meldung = 'Konto angelegt und angemeldet.');
-      } else if (art == 'login') {
-        final antwort = await api.login(_email.text.trim(), _passwort.text);
-        await ref.read(einstellungenProvider.notifier).speichern(
-              einst.kopie(
-                serverUrl: _server.text.trim(),
-                token: antwort['token'] as String? ?? '',
-                email: _email.text.trim(),
-              ),
-            );
-        setState(() => _meldung = 'Angemeldet.');
-      }
-    } catch (e) {
-      setState(() => _meldung = e.toString());
-    } finally {
-      if (mounted) setState(() => _arbeit = false);
-    }
-  }
-
-  Future<void> _garminAnmelden() async {
-    setState(() => _arbeit = true);
-    _meldung = null;
-    final api = ref.read(apiClientProvider);
-    final einst = ref.read(einstellungenProvider);
-    try {
-      var antwort = await api.garminLogin(
-          _garminEmail.text.trim(), _garminPasswort.text);
-      var status = antwort['status'] as String?;
-      if (status == 'mfa') {
-        setState(() {
-          _mfaAusstehend = true;
-          _meldung = antwort['hinweis'] as String?;
-        });
-        return;
-      }
-      if (status != 'ok') {
-        setState(() => _meldung = antwort['meldung'] as String? ?? 'Login fehlgeschlagen.');
-        return;
-      }
-      await ref.read(einstellungenProvider.notifier).speichern(
-            einst.kopie(garminVerbunden: true),
-          );
-      setState(() => _meldung = 'Garmin verbunden. Daten werden geladen.');
-      await api.garminSync(tage: 14);
-      ref.invalidate(gesundheitHeuteProvider);
-      await ref.read(gesundheitHeuteProvider.future);
-    } catch (e) {
-      setState(() => _meldung = e.toString());
-    } finally {
-      if (mounted) setState(() => _arbeit = false);
-    }
-  }
-
-  Future<void> _mfaBestaetigen() async {
-    setState(() => _arbeit = true);
-    final api = ref.read(apiClientProvider);
-    final einst = ref.read(einstellungenProvider);
-    try {
-      final antwort = await api.garminMfa(_mfaCode.text.trim());
-      if (antwort['status'] == 'ok') {
-        await ref.read(einstellungenProvider.notifier).speichern(
-              einst.kopie(garminVerbunden: true),
-            );
-        setState(() {
-          _mfaAusstehend = false;
-          _meldung = 'Garmin verbunden. Daten werden geladen.';
-        });
-        await api.garminSync(tage: 14);
-        ref.invalidate(gesundheitHeuteProvider);
-        await ref.read(gesundheitHeuteProvider.future);
-      } else {
-        setState(() => _meldung = antwort['meldung'] as String? ?? 'Code abgelehnt.');
-      }
-    } catch (e) {
-      setState(() => _meldung = e.toString());
-    } finally {
-      if (mounted) setState(() => _arbeit = false);
-    }
-  }
-
-  Future<void> _garminAbmelden() async {
-    final api = ref.read(apiClientProvider);
-    final einst = ref.read(einstellungenProvider);
-    try {
-      await api.garminAbmelden();
-      await ref.read(einstellungenProvider.notifier).speichern(
-            einst.kopie(garminVerbunden: false),
-          );
-      setState(() => _meldung = 'Garmin getrennt.');
-    } catch (e) {
-      setState(() => _meldung = e.toString());
-    }
+    _serverDialog.text = e.serverUrl;
+    final url = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('VRTX-Server wechseln'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+                'Nach dem Wechsel ist eine neue Anmeldung auf dem anderen Server erforderlich.'),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _serverDialog,
+              autofocus: true,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(labelText: 'Server-Adresse'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Abbrechen')),
+          FilledButton(
+            onPressed: () {
+              final fehler = serverUrlFehler(_serverDialog.text);
+              if (fehler != null) {
+                ScaffoldMessenger.of(dialogContext)
+                    .showSnackBar(SnackBar(content: Text(fehler)));
+                return;
+              }
+              Navigator.pop(dialogContext, _serverDialog.text.trim());
+            },
+            child: const Text('Wechseln und neu anmelden'),
+          ),
+        ],
+      ),
+    );
+    if (url == null || url == e.serverUrl) return;
+    final notifier = ref.read(einstellungenProvider.notifier);
+    await notifier.speichern(e.kopie(serverUrl: url));
+    await notifier.abmelden();
   }
 
   @override
@@ -149,304 +339,413 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
     final e = ref.watch(einstellungenProvider);
     final ben = ref.watch(benachrichtigungsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Einstellungen')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const _Abschnitt('Server und Konto'),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  TextField(
-                    controller: _server,
-                    decoration: const InputDecoration(
-                      labelText: 'Server-Adresse',
-                      hintText: 'https://vrtx.nas-timgreen.com',
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _email,
-                    decoration: const InputDecoration(labelText: 'E-Mail'),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _passwort,
-                    obscureText: true,
-                    decoration: const InputDecoration(labelText: 'Passwort'),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.tonal(
-                          onPressed: _arbeit ? null : () => _anmeldung('login'),
-                          child: const Text('Anmelden'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: VrtxFarben.akzent,
-                            foregroundColor: Colors.white,
-                          ),
-                          onPressed: _arbeit ? null : () => _anmeldung('register'),
-                          child: const Text('Konto anlegen'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+      body: SafeArea(
+        child: VrtxPage(
+          maxBreite: 900,
+          children: [
+            const VrtxSeitenKopf(
+              titel: 'Einstellungen',
+              beschreibung:
+                  'Profil, Konto und Datenquellen sind getrennt. Abmelden löscht keine lokalen Daten.',
             ),
-          ),
-          const SizedBox(height: 12),
-          const _Abschnitt('Garmin'),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: e.garminVerbunden
-                  ? Column(
-                      children: [
-                        const ListTile(
-                          leading: Icon(Icons.watch, color: VrtxFarben.akzent),
-                          title: Text('Garmin verbunden'),
-                          subtitle: Text('Tagesdaten werden automatisch alle 15 Minuten geholt.'),
-                        ),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton.icon(
-                            onPressed: _garminAbmelden,
-                            icon: const Icon(Icons.link_off),
-                            label: const Text('Trennen'),
-                          ),
-                        ),
-                      ],
-                    )
-                  : Column(
-                      children: [
-                        const Text('Mit Garmin-Zugangsdaten verbinden (inoffizieller Login, '
-                            'mit Bestätigungscode falls Zwei-Faktor aktiv ist).'),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _garminEmail,
-                          decoration: const InputDecoration(labelText: 'Garmin-E-Mail'),
-                        ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _garminPasswort,
-                          obscureText: true,
-                          decoration: const InputDecoration(labelText: 'Garmin-Passwort'),
-                        ),
-                        if (_mfaAusstehend) ...[
-                          const SizedBox(height: 8),
-                          TextField(
-                            controller: _mfaCode,
-                            autofocus: true,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                                labelText: 'Bestätigungscode'),
-                          ),
-                          const SizedBox(height: 8),
-                          FilledButton(
-                            onPressed: _arbeit ? null : _mfaBestaetigen,
-                            child: const Text('Code bestätigen'),
-                          ),
-                        ] else
-                          Padding(
-                            padding: const EdgeInsets.only(top: 12),
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: VrtxFarben.akzent,
-                                foregroundColor: Colors.white,
+            if (_status != null) ...[
+              VrtxStatusBand(art: _statusArt!, text: _status!),
+              const SizedBox(height: 16),
+            ],
+            const VrtxAbschnitt('Profil und Personalisierung'),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(e.displayName,
+                        style: Theme.of(context).textTheme.titleLarge),
+                    const SizedBox(height: 12),
+                    _ProfilZeile(
+                      'Hauptziel',
+                      zielNamen[e.ziel] ?? 'Allgemein fitter werden',
+                    ),
+                    _ProfilZeile('Erfahrung',
+                        trainingLevelNamen[e.trainingLevel] ?? e.trainingLevel),
+                    _ProfilZeile(
+                        'Trainingstage', '${e.trainingDays} pro Woche'),
+                    _ProfilZeile(
+                        'Kalorienziel', '${e.kalorienZiel} kcal pro Tag'),
+                    _ProfilZeile(
+                      'Körperdaten',
+                      '${e.gewichtKg.toStringAsFixed(1)} kg  |  ${e.groesseCm.toStringAsFixed(0)} cm  |  ${e.alter} Jahre',
+                    ),
+                    const SizedBox(height: 16),
+                    OutlinedButton.icon(
+                      onPressed: _arbeit
+                          ? null
+                          : () => ref
+                              .read(einstellungenProvider.notifier)
+                              .speichern(
+                                e.kopie(onboardingAbgeschlossen: false),
                               ),
-                              onPressed: _arbeit ? null : _garminAnmelden,
-                              icon: _arbeit
-                                  ? const SizedBox(
-                                      height: 16,
-                                      width: 16,
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2, color: Colors.white))
-                                  : const Icon(Icons.link),
-                              label: const Text('Verbinden'),
+                      icon: const Icon(Icons.tune),
+                      label: const Text('Profil und Onboarding bearbeiten'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const VrtxAbschnitt(
+              'VRTX-Konto und Synchronisation',
+              beschreibung:
+                  'Das VRTX-Konto ist vom Garmin-Konto getrennt. Der Server gehört zu deinem VRTX-Backend.',
+            ),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: e.authModus == AuthModus.lokal
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(Icons.phone_iphone),
+                            title: Text('Nur lokale Nutzung'),
+                            subtitle: Text(
+                                'Kein Konto, kein Server und keine Netzwerkverbindung erforderlich.'),
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Wenn du später ein Konto hinzufügst, bleibt die lokale Datenbank erhalten. Sie wird nicht automatisch in ein Konto übertragen oder mit anderen Konten vermischt.',
+                          ),
+                          const SizedBox(height: 16),
+                          FilledButton.icon(
+                            onPressed: _arbeit ? null : _kontoHinzufuegen,
+                            icon: const Icon(Icons.cloud_outlined),
+                            label: const Text('Konto hinzufügen'),
+                          ),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _ProfilZeile('Kontoart', e.authModus.bezeichnung),
+                          _ProfilZeile('E-Mail',
+                              e.email.isEmpty ? 'Nicht verfügbar' : e.email),
+                          _ProfilZeile('Server', e.serverUrl),
+                          _ProfilZeile(
+                            'Profil-Sync',
+                            e.profilSyncAusstehend
+                                ? 'Ausstehend'
+                                : 'Auf dem aktuellen Stand',
+                          ),
+                          const SizedBox(height: 16),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              FilledButton.icon(
+                                onPressed: _arbeit ? null : _sync,
+                                icon: const Icon(Icons.sync),
+                                label: const Text('Jetzt synchronisieren'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: _arbeit ? null : _serverPruefen,
+                                icon: const Icon(Icons.network_check),
+                                label: const Text('Server prüfen'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: _arbeit ? null : _serverWechseln,
+                                icon: const Icon(Icons.dns_outlined),
+                                label: const Text('Server wechseln'),
+                              ),
+                            ],
+                          ),
+                          if (e.authModus == AuthModus.garmin) ...[
+                            const SizedBox(height: 20),
+                            const Divider(),
+                            const SizedBox(height: 16),
+                            Text(
+                              e.hatPasswort
+                                  ? 'VRTX-Passwort zur Wiederherstellung ist hinterlegt.'
+                                  : 'VRTX-Passwort zur Wiederherstellung festlegen',
+                              style: Theme.of(context).textTheme.titleMedium,
                             ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Damit kannst du dich später ohne Garmin mit E-Mail und einem separaten VRTX-Passwort anmelden. Dein Garmin-Passwort wird dafür nicht verwendet.',
+                            ),
+                            if (!e.hatPasswort) ...[
+                              const SizedBox(height: 12),
+                              TextField(
+                                controller: _neuesPasswort,
+                                enabled: !_arbeit,
+                                obscureText: true,
+                                autofillHints: const [
+                                  AutofillHints.newPassword
+                                ],
+                                decoration: const InputDecoration(
+                                  labelText: 'Neues VRTX-Passwort',
+                                  helperText: 'Mindestens 8 Zeichen.',
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: FilledButton(
+                                  onPressed: _arbeit ? null : _passwortSetzen,
+                                  child: const Text('VRTX-Passwort speichern'),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ],
+                      ),
+              ),
+            ),
+            const VrtxAbschnitt(
+              'Garmin',
+              beschreibung:
+                  'Optionale Datenquelle für Schritte, Schlaf und Gesundheitswerte.',
+            ),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: e.authModus == AuthModus.lokal
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Für eine Garmin-Verbindung wird ein VRTX-Konto benötigt. Die lokale Nutzung bleibt davon unberührt.',
                           ),
-                      ],
-                    ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          const _Abschnitt('Erinnerungen'),
-          Card(
-            child: Column(
-              children: [
-                SwitchListTile(
-                  secondary: const Icon(Icons.fitness_center_outlined),
-                  title: const Text('Trainingserinnerung'),
-                  value: e.erinnereTraining,
-                  onChanged: (an) async {
-                    final notifier = ref.read(einstellungenProvider.notifier);
-                    await notifier.speichern(e.kopie(erinnereTraining: an));
-                    ben.konfiguriere(
-                      trainingsErinnerung: an,
-                      trainingsZeit: e.trainingsZeit,
-                      wasserErinnerung: e.erinnereWasser,
-                    );
-                  },
-                ),
-                if (e.erinnereTraining)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: Row(
-                      children: [
-                        const Text('Uhrzeit:'),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: TextFormField(
-                            initialValue: e.trainingsZeit,
-                            decoration: const InputDecoration(hintText: '18:00'),
-                            onChanged: (wert) async {
-                              final notifier = ref.read(einstellungenProvider.notifier);
-                              await notifier.speichern(
-                                  e.kopie(trainingsZeit: wert.trim()));
-                              ben.konfiguriere(
-                                trainingsErinnerung: e.erinnereTraining,
-                                trainingsZeit: wert.trim(),
-                                wasserErinnerung: e.erinnereWasser,
-                              );
-                            },
+                          const SizedBox(height: 16),
+                          OutlinedButton.icon(
+                            onPressed: _arbeit ? null : _kontoHinzufuegen,
+                            icon: const Icon(Icons.cloud_outlined),
+                            label: const Text('Zuerst VRTX-Konto einrichten'),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                SwitchListTile(
-                  secondary: const Icon(Icons.water_drop_outlined),
-                  title: const Text('Wassererinnerung'),
-                  value: e.erinnereWasser,
-                  onChanged: (an) async {
-                    final notifier = ref.read(einstellungenProvider.notifier);
-                    await notifier.speichern(e.kopie(erinnereWasser: an));
-                    ben.konfiguriere(
-                      trainingsErinnerung: e.erinnereTraining,
-                      trainingsZeit: e.trainingsZeit,
-                      wasserErinnerung: an,
-                    );
-                  },
-                ),
-              ],
+                        ],
+                      )
+                    : e.garminVerbunden
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: const Icon(Icons.watch_outlined),
+                                title: const Text('Garmin verbunden'),
+                                subtitle: Text(e.garminEmail),
+                              ),
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  FilledButton.tonalIcon(
+                                    onPressed: _arbeit ? null : _sync,
+                                    icon: const Icon(Icons.sync),
+                                    label: const Text('Garmin-Daten laden'),
+                                  ),
+                                  OutlinedButton.icon(
+                                    onPressed: _arbeit ? null : _garminTrennen,
+                                    icon: const Icon(Icons.link_off),
+                                    label: const Text('Garmin trennen'),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const Text(
+                                'Verbinde ein Garmin-Konto mit deinem vorhandenen VRTX-Konto. Die Anmeldung nutzt den inoffiziellen Garmin-Login und unterstützt Zwei-Faktor-Authentifizierung.',
+                              ),
+                              const SizedBox(height: 16),
+                              if (_flowId == null) ...[
+                                TextField(
+                                  controller: _garminEmail,
+                                  enabled: !_arbeit,
+                                  keyboardType: TextInputType.emailAddress,
+                                  autocorrect: false,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Garmin-E-Mail'),
+                                ),
+                                const SizedBox(height: 12),
+                                TextField(
+                                  controller: _garminPasswort,
+                                  enabled: !_arbeit,
+                                  obscureText: true,
+                                  autofillHints: const [AutofillHints.password],
+                                  decoration: const InputDecoration(
+                                      labelText: 'Garmin-Passwort'),
+                                ),
+                              ] else ...[
+                                TextField(
+                                  controller: _mfaCode,
+                                  enabled: !_arbeit,
+                                  autofocus: true,
+                                  keyboardType: TextInputType.number,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Garmin-Bestätigungscode'),
+                                ),
+                              ],
+                              const SizedBox(height: 16),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: FilledButton.icon(
+                                  onPressed: _arbeit
+                                      ? null
+                                      : (_flowId == null
+                                          ? _garminVerbinden
+                                          : _mfaBestaetigen),
+                                  icon: _arbeit
+                                      ? const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                              strokeWidth: 2))
+                                      : const Icon(Icons.link),
+                                  label: Text(_flowId == null
+                                      ? 'Garmin verbinden'
+                                      : 'Code bestätigen'),
+                                ),
+                              ),
+                              if (_flowId != null)
+                                TextButton(
+                                  onPressed: _arbeit
+                                      ? null
+                                      : () => setState(() {
+                                            _flowId = null;
+                                            _mfaCode.clear();
+                                            _status = null;
+                                          }),
+                                  child: const Text('Verbindung neu starten'),
+                                ),
+                            ],
+                          ),
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          const _Abschnitt('Darstellung'),
-          Card(
-            child: SwitchListTile(
-              secondary: const Icon(Icons.dark_mode_outlined),
-              title: const Text('Dunkles Design'),
-              subtitle: const Text('Standard ist hell.'),
-              value: e.dunkel,
-              onChanged: (an) async {
-                await ref
-                    .read(einstellungenProvider.notifier)
-                    .speichern(e.kopie(dunkel: an));
-              },
-            ),
-          ),
-          const SizedBox(height: 12),
-          const _Abschnitt('Profil'),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
+            const VrtxAbschnitt('Erinnerungen'),
+            Card(
               child: Column(
                 children: [
-                  _profilFeld(
-                    label: 'Kalorienziel pro Tag',
-                    wert: '${e.kalorienZiel}',
-                    onSave: (t) => ref
-                        .read(einstellungenProvider.notifier)
-                        .speichern(e.kopie(kalorienZiel: int.tryParse(t) ?? e.kalorienZiel)),
+                  SwitchListTile(
+                    secondary: const Icon(Icons.fitness_center_outlined),
+                    title: const Text('Trainingserinnerung'),
+                    value: e.erinnereTraining,
+                    onChanged: (an) async {
+                      await ref
+                          .read(einstellungenProvider.notifier)
+                          .speichern(e.kopie(erinnereTraining: an));
+                      ben.konfiguriere(
+                        trainingsErinnerung: an,
+                        trainingsZeit: e.trainingsZeit,
+                        wasserErinnerung: e.erinnereWasser,
+                      );
+                    },
                   ),
-                  _profilFeld(
-                    label: 'Gewicht (kg, für Kalorienverbrauch)',
-                    wert: e.gewichtKg.toStringAsFixed(1),
-                    onSave: (t) => ref
-                        .read(einstellungenProvider.notifier)
-                        .speichern(e.kopie(gewichtKg: double.tryParse(t) ?? e.gewichtKg)),
-                  ),
-                  _profilFeld(
-                    label: 'Größe (cm)',
-                    wert: e.groesseCm.toStringAsFixed(0),
-                    onSave: (t) => ref
-                        .read(einstellungenProvider.notifier)
-                        .speichern(e.kopie(groesseCm: double.tryParse(t) ?? e.groesseCm)),
-                  ),
-                  _profilFeld(
-                    label: 'Alter',
-                    wert: '${e.alter}',
-                    onSave: (t) => ref
-                        .read(einstellungenProvider.notifier)
-                        .speichern(e.kopie(alter: int.tryParse(t) ?? e.alter)),
+                  if (e.erinnereTraining)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: TextFormField(
+                        initialValue: e.trainingsZeit,
+                        decoration: const InputDecoration(
+                            labelText: 'Uhrzeit', hintText: '18:00'),
+                        onChanged: (wert) async {
+                          await ref
+                              .read(einstellungenProvider.notifier)
+                              .speichern(
+                                e.kopie(trainingsZeit: wert.trim()),
+                              );
+                          ben.konfiguriere(
+                            trainingsErinnerung: e.erinnereTraining,
+                            trainingsZeit: wert.trim(),
+                            wasserErinnerung: e.erinnereWasser,
+                          );
+                        },
+                      ),
+                    ),
+                  SwitchListTile(
+                    secondary: const Icon(Icons.water_drop_outlined),
+                    title: const Text('Wassererinnerung'),
+                    value: e.erinnereWasser,
+                    onChanged: (an) async {
+                      await ref
+                          .read(einstellungenProvider.notifier)
+                          .speichern(e.kopie(erinnereWasser: an));
+                      ben.konfiguriere(
+                        trainingsErinnerung: e.erinnereTraining,
+                        trainingsZeit: e.trainingsZeit,
+                        wasserErinnerung: an,
+                      );
+                    },
                   ),
                 ],
               ),
             ),
-          ),
-          if (_meldung != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(_meldung!),
-                ),
+            const VrtxAbschnitt('Darstellung'),
+            Card(
+              child: SwitchListTile(
+                secondary: const Icon(Icons.dark_mode_outlined),
+                title: const Text('Dunkles Design'),
+                subtitle: const Text(
+                    'Hell und dunkel verwenden dieselben Inhalte und Funktionen.'),
+                value: e.dunkel,
+                onChanged: (an) => ref
+                    .read(einstellungenProvider.notifier)
+                    .speichern(e.kopie(dunkel: an)),
               ),
             ),
-          const SizedBox(height: 24),
-          Text('VRTX Tracker · Version 1.0.0',
+            const VrtxAbschnitt('Sitzung'),
+            Card(
+              child: ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                leading: const Icon(Icons.logout),
+                title: Text(e.authModus == AuthModus.lokal
+                    ? 'Lokales Profil verlassen'
+                    : 'Abmelden'),
+                subtitle: const Text(
+                    'Lokale Daten bleiben auf diesem Gerät erhalten.'),
+                onTap: _arbeit ? null : _abmelden,
+              ),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'VRTX Tracker  |  Version $vrtxVersion',
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall),
-        ],
-      ),
-    );
-  }
-
-  Widget _profilFeld({
-    required String label,
-    required String wert,
-    required ValueChanged<String> onSave,
-  }) {
-    final c = TextEditingController(text: wert);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        children: [
-          Expanded(child: TextFormField(controller: c, decoration: InputDecoration(labelText: label))),
-          const SizedBox(width: 8),
-          IconButton.filled(
-            onPressed: () {
-              onSave(c.text.trim());
-              FocusManager.instance.primaryFocus?.unfocus();
-            },
-            icon: const Icon(Icons.check),
-          ),
-        ],
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _Abschnitt extends StatelessWidget {
-  final String titel;
-  const _Abschnitt(this.titel);
+class _ProfilZeile extends StatelessWidget {
+  final String label;
+  final String wert;
+  const _ProfilZeile(this.label, this.wert);
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(titel, style: Theme.of(context).textTheme.titleMedium),
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 130,
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+          ),
+          Expanded(
+              child: Text(wert, style: Theme.of(context).textTheme.bodyMedium)),
+        ],
+      ),
     );
   }
 }

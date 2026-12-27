@@ -6,7 +6,43 @@
  * Kein automatisches Neu-Anmelden ohne Tokens: sonst käme bei jedem Takt ein
  * Login-Versuch und Garmin sperrt die IP (Lernregel aus dem Bestandsprojekt).
  */
+import { randomUUID } from 'node:crypto';
 import { GarminClient, Garmin } from 'garminconnect-js';
+
+export type GarminEndpunktReport = {
+  endpunkt: string;
+  ok: boolean;
+  fehler?: string;
+  datum?: string;
+};
+
+export type AktivitaetenErgebnis = {
+  aktivitaeten: Array<Record<string, unknown>>;
+  berichte: GarminEndpunktReport[];
+};
+
+export function garminFehlerKurz(e: unknown): string {
+  const text = e instanceof Error ? e.message : String(e);
+  return text
+    .split(String.fromCharCode(10)).join(' ')
+    .split(String.fromCharCode(13)).join(' ')
+    .slice(0, 180);
+}
+
+async function endpunktAbruf<T>(
+  name: string,
+  abruf: () => Promise<T>,
+  berichte: GarminEndpunktReport[],
+): Promise<T | null> {
+  try {
+    const wert = await abruf();
+    berichte.push({ endpunkt: name, ok: true });
+    return wert ?? null;
+  } catch (e) {
+    berichte.push({ endpunkt: name, ok: false, fehler: garminFehlerKurz(e) });
+    return null;
+  }
+}
 
 export type LoginTag = {
   date: string;
@@ -45,21 +81,36 @@ export type LoginTag = {
   readinessLevel?: string;
   trainingStatus?: string;
   fitnessTrend?: number;
+  berichte?: GarminEndpunktReport[];
 };
 
-const zahl = (v: unknown): number | undefined => {
-  if (typeof v === 'number' && Number.isFinite(v) && v > 0) return v;
+export const zahl = (v: unknown): number | undefined => {
+  if (typeof v === 'number' && Number.isFinite(v) && v >= 0) return v;
   if (typeof v === 'string' && v.trim() !== '') {
     const n = Number(v);
-    if (Number.isFinite(n) && n > 0) return n;
+    if (Number.isFinite(n) && n >= 0) return n;
   }
   return undefined;
 };
 
 const sek = (v: unknown): number | undefined => {
   const n = zahl(v);
-  return n != null && n > 0 ? Math.round(n) : undefined;
+  return n != null ? Math.round(n) : undefined;
 };
+
+export type TokenSpeicher = (tokensJson: string) => void | Promise<void>;
+
+async function tokensAktualisieren(
+  client: GarminClient,
+  bisher: string,
+  speichern?: TokenSpeicher,
+): Promise<void> {
+  if (!speichern) return;
+  const tokens = client.getTokens();
+  if (!tokens) return;
+  const neu = JSON.stringify(tokens);
+  if (neu !== bisher) await speichern(neu);
+}
 
 export function clientAusTokens(tokensJson: string): GarminClient {
   const client = new GarminClient();
@@ -69,8 +120,13 @@ export function clientAusTokens(tokensJson: string): GarminClient {
 
 /* ------------------------------------------------------------- Login und 2FA */
 
-type OffeneMfa = { zustand: unknown; seit: number };
-const MFA_GUELTIG_MS = 10 * 60_000;
+type OffeneMfa = {
+  zustand: unknown;
+  seit: number;
+  email: string;
+  versuche: number;
+};
+export const MFA_GUELTIG_MS = 10 * 60_000;
 const mfaOffen = new Map<string, OffeneMfa>();
 
 function mfaAufraeumen(): void {
@@ -81,8 +137,8 @@ function mfaAufraeumen(): void {
 }
 
 export type LoginErgebnis =
-  | { status: 'ok'; tokens: string }
-  | { status: 'mfa'; hinweis: string }
+  | { status: 'ok'; tokens: string; email: string }
+  | { status: 'mfa'; flowId: string; hinweis: string }
   | { status: 'fehler'; meldung: string };
 
 export function loginFehlerText(e: unknown): string {
@@ -98,7 +154,6 @@ export function loginFehlerText(e: unknown): string {
 }
 
 export async function anmelden(
-  userId: string | number,
   email: string,
   passwort: string,
 ): Promise<LoginErgebnis> {
@@ -113,54 +168,73 @@ export async function anmelden(
       typeof ergebnis === 'object' &&
       ergebnis.state === 'mfa_required'
     ) {
-      mfaOffen.set(String(userId), {
+      const flowId = randomUUID();
+      mfaOffen.set(flowId, {
         zustand: ergebnis.mfaState,
         seit: Date.now(),
+        email,
+        versuche: 0,
       });
       return {
         status: 'mfa',
+        flowId,
         hinweis:
           'Garmin verlangt einen Bestätigungscode. Der Code kommt per SMS oder aus der Authenticator-App.',
       };
     }
     const tokens = client.getTokens();
     if (!tokens) return { status: 'fehler', meldung: 'Garmin lieferte keine Tokens.' };
-    return { status: 'ok', tokens: JSON.stringify(tokens) };
+    return { status: 'ok', tokens: JSON.stringify(tokens), email };
   } catch (e) {
     return { status: 'fehler', meldung: loginFehlerText(e) };
   }
 }
 
 export async function bestaetigeMfa(
-  userId: string | number,
+  flowId: string,
   code: string,
 ): Promise<LoginErgebnis> {
   mfaAufraeumen();
-  const offen = mfaOffen.get(String(userId));
+  const offen = mfaOffen.get(flowId);
   if (!offen) {
     return {
       status: 'fehler',
       meldung: 'Der Anmeldevorgang ist abgelaufen. Bitte E-Mail und Passwort erneut eingeben.',
     };
   }
+  offen.versuche += 1;
+  if (offen.versuche > 5) {
+    mfaOffen.delete(flowId);
+    return {
+      status: 'fehler',
+      meldung: 'Zu viele Fehlversuche. Bitte starte die Garmin-Anmeldung erneut.',
+    };
+  }
   const client = new GarminClient();
   try {
     await client.resumeLogin(offen.zustand as never, code.trim());
-    mfaOffen.delete(String(userId));
+    mfaOffen.delete(flowId);
     const tokens = client.getTokens();
     if (!tokens) return { status: 'fehler', meldung: 'Garmin lieferte keine Tokens.' };
-    return { status: 'ok', tokens: JSON.stringify(tokens) };
+    return { status: 'ok', tokens: JSON.stringify(tokens), email: offen.email };
   } catch (e) {
+    if (offen.versuche >= 5) mfaOffen.delete(flowId);
     return { status: 'fehler', meldung: loginFehlerText(e) };
   }
 }
 
-export async function tokensGueltig(tokensJson: string): Promise<boolean> {
+export async function tokensGueltig(
+  tokensJson: string,
+  speichern?: TokenSpeicher,
+): Promise<boolean> {
+  const client = clientAusTokens(tokensJson);
   try {
-    await clientAusTokens(tokensJson).connectapi('/userprofile-service/socialProfile');
+    await client.connectapi('/userprofile-service/socialProfile');
     return true;
   } catch {
     return false;
+  } finally {
+    await tokensAktualisieren(client, tokensJson, speichern);
   }
 }
 
@@ -177,15 +251,19 @@ export async function tagVoll(
   tokensJson: string,
   datum: string,
   opts: { leicht?: boolean } = {},
+  speichern?: TokenSpeicher,
 ): Promise<LoginTag> {
   const client = clientAusTokens(tokensJson);
   const garmin = new Garmin(client);
-  const tag: LoginTag = { date: datum };
+  const berichte: GarminEndpunktReport[] = [];
+  const tag: LoginTag = { date: datum, berichte };
 
   /* 1 - Tageszusammenfassung */
-  const roh = (await client
-    .connectapi(`/usersummary-service/usersummary/daily?calendarDate=${datum}`)
-    .catch(() => null)) as Record<string, unknown> | null;
+  const roh = (await endpunktAbruf(
+    'Tageszusammenfassung',
+    () => client.connectapi(`/usersummary-service/usersummary/daily?calendarDate=${datum}`),
+    berichte,
+  )) as Record<string, unknown> | null;
 
   if (roh) {
     const bisRoh = roh.wellnessEndTimeLocal;
@@ -193,11 +271,11 @@ export async function tagVoll(
 
     const schrittBlock = roh.steps as Record<string, unknown> | undefined;
     const schritte = zahl(schrittBlock?.value) ?? zahl(roh.totalSteps);
-    if (schritte) tag.steps = Math.round(schritte);
+    if (schritte != null) tag.steps = Math.round(schritte);
 
     const dist =
       zahl(schrittBlock?.distanceInMeters) ?? zahl(roh.totalDistanceMeters);
-    if (dist) tag.distanceMeters = Math.round(dist);
+    if (dist != null) tag.distanceMeters = Math.round(dist);
 
     const kcalBlock = roh.calories as Record<string, unknown> | undefined;
     const aktiv =
@@ -207,16 +285,16 @@ export async function tagVoll(
     const gesamt =
       zahl(kcalBlock?.burnedTotal) ?? zahl(roh.totalKilocalories) ?? zahl(roh.burnedKilocalories);
     const ruhe = zahl(kcalBlock?.burnedResting) ?? zahl(roh.bmrKilocalories);
-    if (aktiv) tag.activeCalories = Math.round(aktiv);
-    if (gesamt) tag.totalCalories = Math.round(gesamt);
-    else if (aktiv && ruhe) tag.totalCalories = Math.round(aktiv + ruhe);
-    if (ruhe) tag.restingCalories = Math.round(ruhe);
+    if (aktiv != null) tag.activeCalories = Math.round(aktiv);
+    if (gesamt != null) tag.totalCalories = Math.round(gesamt);
+    else if (aktiv != null && ruhe != null) tag.totalCalories = Math.round(aktiv + ruhe);
+    if (ruhe != null) tag.restingCalories = Math.round(ruhe);
 
     const rest =
       zahl(roh.restingHeartRate) ??
       zahl((roh.heartRate as Record<string, unknown> | undefined)?.restingValue) ??
       zahl((roh.heartRate as Record<string, unknown> | undefined)?.restingHeartRate);
-    if (rest) tag.restingHr = Math.round(rest);
+    if (rest != null) tag.restingHr = Math.round(rest);
 
     const minHr =
       zahl(roh.minHeartRate) ??
@@ -224,8 +302,8 @@ export async function tagVoll(
     const maxHr =
       zahl(roh.maxHeartRate) ??
       zahl((roh.heartRate as Record<string, unknown> | undefined)?.maxValue);
-    if (minHr) tag.minHr = Math.round(minHr);
-    if (maxHr) tag.maxHr = Math.round(maxHr);
+    if (minHr != null) tag.minHr = Math.round(minHr);
+    if (maxHr != null) tag.maxHr = Math.round(maxHr);
 
     const stressBlock = roh.stress as Record<string, unknown> | undefined;
     const stressAvg =
@@ -243,13 +321,13 @@ export async function tagVoll(
     if (bbMin != null) tag.bodyBatteryMin = Math.round(bbMin);
 
     const spo2Tag = zahl(roh.averageSpo2);
-    if (spo2Tag) tag.spo2Avg = Math.round(spo2Tag * 10) / 10;
+    if (spo2Tag != null) tag.spo2Avg = Math.round(spo2Tag * 10) / 10;
     const atemTag = zahl(roh.avgWakingRespirationValue);
-    if (atemTag) tag.respiration = Math.round(atemTag * 10) / 10;
+    if (atemTag != null) tag.respiration = Math.round(atemTag * 10) / 10;
 
     const hrvBlock = roh.hrv as Record<string, unknown> | undefined;
     const hrvWert = zahl(hrvBlock?.lastNightAvg) ?? zahl(hrvBlock?.weeklyAvg) ?? zahl(roh.hrvValue);
-    if (hrvWert) tag.hrv = Math.round(hrvWert);
+    if (hrvWert != null) tag.hrv = Math.round(hrvWert);
     const hrvStatus =
       (typeof hrvBlock?.status === 'string' ? hrvBlock.status : null) ??
       (typeof roh.hrvStatus === 'string' ? roh.hrvStatus : null);
@@ -257,24 +335,26 @@ export async function tagVoll(
   }
 
   /* 2 - Schlaf mit Phasen */
-  const schlaf = (await client
-    .connectapi(
+  const schlaf = (await endpunktAbruf(
+    'Schlaf',
+    () => client.connectapi(
       `/wellness-service/wellness/dailySleepData?date=${datum}&nonSleepBufferMinutes=60`,
-    )
-    .catch(() => null)) as Record<string, unknown> | null;
+    ),
+    berichte,
+  )) as Record<string, unknown> | null;
 
   if (schlaf) {
     const dto = (schlaf.dailySleepDTO ?? {}) as Record<string, unknown>;
     const gesamt = sek(dto.sleepTimeSeconds);
-    if (gesamt) tag.sleepSecs = gesamt;
+    if (gesamt != null) tag.sleepSecs = gesamt;
     const tief = sek(dto.deepSleepSeconds);
-    if (tief) tag.deepSecs = tief;
+    if (tief != null) tag.deepSecs = tief;
     const rem = sek(dto.remSleepSeconds);
-    if (rem) tag.remSecs = rem;
+    if (rem != null) tag.remSecs = rem;
     const leicht = sek(dto.lightSleepSeconds);
-    if (leicht) tag.lightSecs = leicht;
+    if (leicht != null) tag.lightSecs = leicht;
     const wach = sek(dto.awakeSleepSeconds);
-    if (wach) tag.awakeSecs = wach;
+    if (wach != null) tag.awakeSecs = wach;
 
     const score = dto.sleepScores as Record<string, unknown> | undefined;
     const block = score?.overall as { value?: number; qualifierKey?: string } | undefined;
@@ -282,33 +362,37 @@ export async function tagVoll(
     if (typeof block?.qualifierKey === 'string') tag.sleepQuality = block.qualifierKey;
 
     const stressWert = zahl(dto.avgSleepStress);
-    if (stressWert) tag.sleepStress = Math.round(stressWert);
+    if (stressWert != null) tag.sleepStress = Math.round(stressWert);
     const schlafHr = zahl(dto.sleepingHeartRate) ?? zahl(dto.avgHeartRate);
-    if (schlafHr) tag.sleepHr = Math.round(schlafHr);
+    if (schlafHr != null) tag.sleepHr = Math.round(schlafHr);
 
     const spo2Block = schlaf.wellnessSpO2SleepSummaryDTO as Record<string, unknown> | undefined;
     const spo2Nacht = zahl(spo2Block?.averageValue) ?? zahl(spo2Block?.averageSPO2);
-    if (spo2Nacht) tag.spo2Night = Math.round(spo2Nacht * 10) / 10;
+    if (spo2Nacht != null) tag.spo2Night = Math.round(spo2Nacht * 10) / 10;
 
     const respBlock = schlaf.wellnessRespirationSummaryDTO as Record<string, unknown> | undefined;
     const atemNacht = zahl(respBlock?.averageValue);
-    if (atemNacht) tag.respirationNight = Math.round(atemNacht * 10) / 10;
+    if (atemNacht != null) tag.respirationNight = Math.round(atemNacht * 10) / 10;
   }
 
   /* 2a - HRV, falls nicht schon in der Zusammenfassung */
   if (tag.hrv == null) {
-    const hrvRoh = (await client
-      .connectapi(`/hrv-service/hrv/${datum}`)
-      .catch(() => null)) as Record<string, unknown> | null;
+    const hrvRoh = (await endpunktAbruf(
+      'HRV',
+      () => client.connectapi(`/hrv-service/hrv/${datum}`),
+      berichte,
+    )) as Record<string, unknown> | null;
     const hrvSummary = hrvRoh?.hrvSummary as Record<string, unknown> | undefined;
     const hrvWert2 = zahl(hrvSummary?.lastNightAvg) ?? zahl(hrvSummary?.weeklyAvg);
-    if (hrvWert2) tag.hrv = Math.round(hrvWert2);
+    if (hrvWert2 != null) tag.hrv = Math.round(hrvWert2);
   }
 
   /* 2b - Etagen (eigener Endpunkt) */
-  const etagenRoh = (await client
-    .connectapi(`/usersummary-service/stats/floors/daily/${datum}/${datum}`)
-    .catch(() => null)) as Array<Record<string, unknown>> | null;
+  const etagenRoh = (await endpunktAbruf(
+    'Etagen',
+    () => client.connectapi(`/usersummary-service/stats/floors/daily/${datum}/${datum}`),
+    berichte,
+  )) as Array<Record<string, unknown>> | null;
   if (Array.isArray(etagenRoh) && etagenRoh.length) {
     const werte = etagenRoh[0]?.values as Record<string, unknown> | undefined;
     const hoch = zahl(werte?.wellnessFloorsAscended);
@@ -317,21 +401,26 @@ export async function tagVoll(
 
   /* 3 - Training Readiness (seltenere Änderung, im leichten Lauf ausgespart) */
   if (!opts.leicht) {
-    const ready = (await garmin.getTrainingReadiness(datum).catch(() => null)) as
-      | Array<Record<string, unknown>>
-      | null;
+    const ready = (await endpunktAbruf(
+      'Training Readiness',
+      () => garmin.getTrainingReadiness(datum),
+      berichte,
+    )) as Array<Record<string, unknown>> | null;
     if (Array.isArray(ready) && ready.length) {
       const letzte = ready[ready.length - 1];
-      if (!letzte) return tag;
-      const score = zahl(letzte.score);
-      if (score != null) tag.readiness = Math.round(score);
-      if (typeof letzte.level === 'string') tag.readinessLevel = letzte.level;
+      if (letzte) {
+        const score = zahl(letzte.score);
+        if (score != null) tag.readiness = Math.round(score);
+        if (typeof letzte.level === 'string') tag.readinessLevel = letzte.level;
+      }
     }
 
     /* 4 - Trainingsstatus und VO2max (dieselbe Antwort) */
-    const status = (await client
-      .connectapi(`/metrics-service/metrics/trainingstatus/aggregated/${datum}`)
-      .catch(() => null)) as Record<string, unknown> | null;
+    const status = (await endpunktAbruf(
+      'Trainingsstatus und VO2max',
+      () => client.connectapi(`/metrics-service/metrics/trainingstatus/aggregated/${datum}`),
+      berichte,
+    )) as Record<string, unknown> | null;
     if (status) {
       const kopf = status.mostRecentTrainingStatus as Record<string, unknown> | undefined;
       const jeGeraet = kopf?.latestTrainingStatusData as
@@ -359,6 +448,7 @@ export async function tagVoll(
     }
   }
 
+  await tokensAktualisieren(client, tokensJson, speichern);
   return tag;
 }
 
@@ -372,15 +462,26 @@ export function ymdVorTagen(tage: number): string {
 export async function historieVoll(
   tokensJson: string,
   tage: number,
+  speichern?: TokenSpeicher,
+  nurDatums?: ReadonlySet<string>,
 ): Promise<LoginTag[]> {
   const anzahl = Math.max(1, Math.min(365, tage));
   const ergebnis: LoginTag[] = [];
+  let aktuell = tokensJson;
+  const internSpeichern: TokenSpeicher = async (neu) => {
+    aktuell = neu;
+    await speichern?.(neu);
+  };
   for (let i = anzahl - 1; i >= 0; i--) {
     const ymd = ymdVorTagen(i);
+    if (nurDatums && !nurDatums.has(ymd)) continue;
     try {
-      ergebnis.push(await tagVoll(tokensJson, ymd, { leicht: i > 0 }));
-    } catch {
-      /* Einzeltag überspringen. */
+      ergebnis.push(await tagVoll(aktuell, ymd, { leicht: i > 0 }, internSpeichern));
+    } catch (e) {
+      ergebnis.push({
+        date: ymd,
+        berichte: [{ endpunkt: 'Tagesabruf', ok: false, fehler: garminFehlerKurz(e), datum: ymd }],
+      });
     }
   }
   return ergebnis;
@@ -390,22 +491,72 @@ export async function historieVoll(
 export async function aktivitaeten(
   tokensJson: string,
   tage = 90,
-): Promise<Array<Record<string, unknown>>> {
+  speichern?: TokenSpeicher,
+): Promise<AktivitaetenErgebnis> {
+  const client = clientAusTokens(tokensJson);
+  const berichte: GarminEndpunktReport[] = [];
   try {
-    const garmin = new Garmin(clientAusTokens(tokensJson));
+    const garmin = new Garmin(client);
     const limit = Math.min(300, Math.max(20, tage * 3));
-    const roh = (await garmin.getActivities(0, limit)) as Array<Record<string, unknown>>;
-    if (!Array.isArray(roh)) return [];
+    const roh = (await endpunktAbruf(
+      'Aktivitätenliste',
+      () => garmin.getActivities(0, limit),
+      berichte,
+    )) as Array<Record<string, unknown>> | null;
+    if (!Array.isArray(roh)) return { aktivitaeten: [], berichte };
     const grenzeYmd = ymdVorTagen(tage);
-    return roh.filter((a) => {
+    const liste = roh.filter((a) => {
       const datum = String(a.startTimeLocal ?? a.startTimeGMT ?? '').slice(0, 10);
       return datum >= grenzeYmd;
     });
-  } catch (e) {
-    console.warn(
-      '[garmin] Aktivitäten abrufen:',
-      e instanceof Error ? e.message : e,
-    );
-    return [];
+    return { aktivitaeten: liste, berichte };
+  } finally {
+    await tokensAktualisieren(client, tokensJson, speichern);
   }
 }
+
+/** Details werden bewusst begrenzt, damit weder Payload noch Aufrufzahl explodieren. */
+export async function aktivitaetDetails(
+  tokensJson: string,
+  aktivitaetId: string,
+  speichern?: TokenSpeicher,
+): Promise<{ details: Record<string, unknown> | null; bericht: GarminEndpunktReport }> {
+  const client = clientAusTokens(tokensJson);
+  const berichte: GarminEndpunktReport[] = [];
+  try {
+    const garmin = new Garmin(client);
+    const details = await endpunktAbruf(
+      'Aktivitätsdetails ' + aktivitaetId,
+      () => garmin.getActivityDetails(aktivitaetId, 600, 1200),
+      berichte,
+    );
+    return {
+      details: details && typeof details === 'object'
+        ? details as Record<string, unknown>
+        : null,
+      bericht: berichte[0] ?? { endpunkt: 'Aktivitätsdetails ' + aktivitaetId, ok: false, fehler: 'Keine Antwort.' },
+    };
+  } finally {
+    await tokensAktualisieren(client, tokensJson, speichern);
+  }
+}
+
+export interface GarminDienste {
+  anmelden: typeof anmelden;
+  bestaetigeMfa: typeof bestaetigeMfa;
+  tokensGueltig: typeof tokensGueltig;
+  tagVoll: typeof tagVoll;
+  historieVoll: typeof historieVoll;
+  aktivitaeten: typeof aktivitaeten;
+  aktivitaetDetails: typeof aktivitaetDetails;
+}
+
+export const standardGarminDienste: GarminDienste = {
+  anmelden,
+  bestaetigeMfa,
+  tokensGueltig,
+  tagVoll,
+  historieVoll,
+  aktivitaeten,
+  aktivitaetDetails,
+};

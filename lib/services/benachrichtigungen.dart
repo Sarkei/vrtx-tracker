@@ -5,6 +5,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:local_notifier/local_notifier.dart';
 import 'package:timezone/data/latest_all.dart' as tz_daten;
 import 'package:timezone/timezone.dart' as tz;
+import 'package:clock/clock.dart';
 
 /// Benachrichtigungen: Android über flutter_local_notifications mit
 /// geplanten Tages-Erinnerungen (überleben App-Ende und Neustart des Geräts
@@ -20,22 +21,24 @@ class BenachrichtigungsDienst {
   DateTime? _letzteTrainingsErinnerung;
   DateTime? _letzteWasserErinnerung;
 
-  BenachrichtigungsDienst() : _fln = Platform.isAndroid ? FlutterLocalNotificationsPlugin() : null;
+  BenachrichtigungsDienst()
+      : _fln = Platform.isAndroid ? FlutterLocalNotificationsPlugin() : null;
 
   Future<void> initialisieren() async {
     if (Platform.isAndroid && _fln != null) {
       tz_daten.initializeTimeZones();
       try {
-        tz.setLocalLocation(tz.getLocation(DateTime.now().timeZoneName));
+        tz.setLocalLocation(tz.getLocation(clock.now().timeZoneName));
       } catch (_) {
         /* Fallback UTC. */
       }
       const einstellungen = InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings('@drawable/ic_stat_vrtx'),
       );
       await _fln.initialize(einstellungen);
       await _fln
-          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
           ?.requestNotificationsPermission();
     }
     if (Platform.isWindows) {
@@ -44,7 +47,8 @@ class BenachrichtigungsDienst {
         shortcutPolicy: ShortcutPolicy.requireCreate,
       );
       tz_daten.initializeTimeZones();
-      _windowsTimer = Timer.periodic(const Duration(seconds: 30), (_) => _windowsTick());
+      _windowsTimer =
+          Timer.periodic(const Duration(seconds: 30), (_) => _windowsTick());
     }
   }
 
@@ -70,7 +74,8 @@ class BenachrichtigungsDienst {
       final stunde = int.tryParse(teile.isEmpty ? '' : teile[0]) ?? 18;
       final minute = int.tryParse(teile.length > 1 ? teile[1] : '0') ?? 0;
       final jetzt = tz.TZDateTime.now(tz.local);
-      var termin = tz.TZDateTime(tz.local, jetzt.year, jetzt.month, jetzt.day, stunde, minute);
+      var termin = tz.TZDateTime(
+          tz.local, jetzt.year, jetzt.month, jetzt.day, stunde, minute);
       if (!termin.isAfter(jetzt)) {
         termin = termin.add(const Duration(days: 1));
       }
@@ -89,7 +94,8 @@ class BenachrichtigungsDienst {
           ),
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
         matchDateTimeComponents: DateTimeComponents.time,
       );
     }
@@ -110,29 +116,33 @@ class BenachrichtigungsDienst {
           ),
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
         matchDateTimeComponents: DateTimeComponents.time,
       );
     }
   }
 
   void _windowsTick() {
-    final jetzt = DateTime.now();
+    final jetzt = clock.now();
     if (_trainingsErinnerung) {
       final teile = _trainingsZeit.split(':');
       final stunde = int.tryParse(teile.isEmpty ? '' : teile[0]) ?? 18;
       final minute = int.tryParse(teile.length > 1 ? teile[1] : '0') ?? 0;
-      final heute = DateTime(jetzt.year, jetzt.month, jetzt.day, stunde, minute);
+      final heute =
+          DateTime(jetzt.year, jetzt.month, jetzt.day, stunde, minute);
       final gleich = _letzteTrainingsErinnerung == null ||
-          _letzteTrainingsErinnerung!.isBefore(DateTime(jetzt.year, jetzt.month, jetzt.day));
+          _letzteTrainingsErinnerung!
+              .isBefore(DateTime(jetzt.year, jetzt.month, jetzt.day));
       if (jetzt.isAfter(heute) && gleich) {
         _letzteTrainingsErinnerung = jetzt;
-        sofort('Zeit fürs Training', 'Die heutige Einheit wartet. Los geht es.');
+        sofort(
+            'Zeit fürs Training', 'Die heutige Einheit wartet. Los geht es.');
       }
     }
     if (_wasserErinnerung) {
-      final zweiStunden =
-          _letzteWasserErinnerung == null || jetzt.difference(_letzteWasserErinnerung!).inHours >= 2;
+      final zweiStunden = _letzteWasserErinnerung == null ||
+          jetzt.difference(_letzteWasserErinnerung!).inHours >= 2;
       if (zweiStunden) {
         _letzteWasserErinnerung = jetzt;
         sofort('Wasser trinken', 'Ein Glas Wasser tut jetzt gut.');

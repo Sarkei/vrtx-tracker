@@ -5,12 +5,11 @@
 build/
 .flutter-plugins
 .flutter-plugins-dependencies
-pubspec.lock
 
 # Generierter Drift-Code (CI erzeugt ihn je Lauf neu)
 lib/**/*.g.dart
 
-# Von CI erzeugte Plattform-Gerüste (Overlays liegen in platform-overlays/)
+# Von CI erzeugte Plattform-Gerueste (Overlays liegen in platform-overlays/)
 /android/
 /windows/
 /ios/
@@ -24,3 +23,16 @@ lib/**/*.g.dart
 *.sqlite
 server/dist/
 server/node_modules/
+
+# IDE und Flutter-Metadaten
+.idea/
+.metadata
+*.iml
+
+# Signing und lokale Schluessel
+*.jks
+*.keystore
+key.properties
+
+# Temporäre visuelle Vergleichsausgaben
+/tool/visual_review/failures/

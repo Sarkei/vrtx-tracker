@@ -1,11 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/routing.dart';
 import 'core/theme.dart';
 import 'services/benachrichtigungen.dart';
-import 'state/app_state.dart';
+import 'state/dienste.dart';
 import 'state/settings.dart';
+import 'ui/auth/anmeldung_screen.dart';
+import 'ui/onboarding/onboarding_screen.dart';
 import 'ui/shell.dart';
+import 'ui/common.dart';
 
 final benachrichtigungsProvider = Provider<BenachrichtigungsDienst>((ref) {
   final dienst = BenachrichtigungsDienst();
@@ -30,7 +37,7 @@ class _VrtxAppState extends ConsumerState<VrtxApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _hochfahren();
+    unawaited(_hochfahren());
   }
 
   @override
@@ -39,34 +46,85 @@ class _VrtxAppState extends ConsumerState<VrtxApp> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  Future<void> _hochfahren() async {
-    await ref.read(benachrichtigungsProvider).initialisieren();
-    final e = ref.read(einstellungenProvider);
-    ref.read(benachrichtigungsProvider).konfiguriere(
-          trainingsErinnerung: e.erinnereTraining,
-          trainingsZeit: e.trainingsZeit,
-          wasserErinnerung: e.erinnereWasser,
-        );
-    /* Ungesicherte Daten bei jedem Start zum Server schieben. */
-    await pushUngesichert(ref);
-    ref.invalidate(gesundheitHeuteProvider);
-    try {
-      await ref.read(gesundheitHeuteProvider.future);
-    } catch (_) {
-      /* Offline ist kein Fehler. */
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState status) {
+    if (status == AppLifecycleState.resumed) {
+      final e = ref.read(einstellungenProvider);
+      if (e.initialisiert && e.onboardingAbgeschlossen) {
+        unawaited(appDiensteStarten(ref));
+      }
     }
+  }
+
+  Future<void> _hochfahren() async {
+    final notifier = ref.read(einstellungenProvider.notifier);
+    await notifier.laden();
+    final e = ref.read(einstellungenProvider);
+    try {
+      final benachrichtigungen = ref.read(benachrichtigungsProvider);
+      await benachrichtigungen.initialisieren();
+      benachrichtigungen.konfiguriere(
+        trainingsErinnerung: e.erinnereTraining,
+        trainingsZeit: e.trainingsZeit,
+        wasserErinnerung: e.erinnereWasser,
+      );
+    } catch (_) {
+      // Fehlende Benachrichtigungsberechtigung darf die App nicht blockieren.
+    }
+    await appDiensteStarten(ref);
   }
 
   @override
   Widget build(BuildContext context) {
+    final e = ref.watch(einstellungenProvider);
     final modus = ref.watch(themeModusProvider);
+    ref.listen<Einstellungen>(
+      einstellungenProvider,
+      (alt, neu) => diensteBeiBedarfStarten(ref, alt, neu),
+    );
+    final ziel = bestimmeStartZiel(
+      initialisiert: e.initialisiert,
+      hatAuthModus: e.authModus != AuthModus.unbestimmt,
+      onboardingAbgeschlossen: e.onboardingAbgeschlossen,
+    );
+    final start = switch (ziel) {
+      AppStartZiel.laden => const _LadeBildschirm(),
+      AppStartZiel.anmeldung => const AnmeldungScreen(),
+      AppStartZiel.onboarding => const OnboardingScreen(),
+      AppStartZiel.app => const AppShell(),
+    };
     return MaterialApp(
       title: 'VRTX Tracker',
       debugShowCheckedModeBanner: false,
       theme: vrtxThemeLight(),
       darkTheme: vrtxThemeDark(),
       themeMode: modus,
-      home: const AppShell(),
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: const [Locale('de')],
+      home: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        child: start,
+      ),
+    );
+  }
+}
+
+class _LadeBildschirm extends StatelessWidget {
+  const _LadeBildschirm();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            VrtxWortmarke(),
+            SizedBox(height: 24),
+            CircularProgressIndicator(),
+          ],
+        ),
+      ),
     );
   }
 }

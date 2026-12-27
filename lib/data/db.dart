@@ -1,38 +1,92 @@
+import 'dart:convert';
 import 'dart:io';
-
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:clock/clock.dart';
+import '../core/training_engine.dart';
 
 part 'db.g.dart';
 
-/// Lokale Datenbank (führend): Trainingspläne, Einheiten, Cardio,
-/// Ernährungstagebuch, gecachte Garmin-Tageswerte, Körperdaten.
-
 class WorkoutPlans extends Table {
   IntColumn get id => integer().autoIncrement()();
+  TextColumn get clientId => text().nullable()();
   TextColumn get name => text()();
   TextColumn get notizen => text().nullable()();
+  TextColumn get ziel => text().nullable()();
+  BoolColumn get adaptive => boolean().withDefault(const Constant(true))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().nullable()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  BoolColumn get synced => boolean().withDefault(const Constant(false))();
 }
 
 class PlanDays extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get planId => integer().references(WorkoutPlans, #id)();
   IntColumn get weekday => integer()();
+  IntColumn get sortIndex => integer().withDefault(const Constant(0))();
   TextColumn get label => text().nullable()();
 }
 
 class PlanExercises extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get dayId => integer().references(PlanDays, #id)();
+  IntColumn get exerciseId => integer().nullable()();
   TextColumn get name => text()();
   IntColumn get sortIndex => integer()();
   IntColumn get sets => integer().withDefault(const Constant(3))();
   IntColumn get reps => integer().withDefault(const Constant(10))();
+  IntColumn get repsMin => integer().nullable()();
+  IntColumn get repsMax => integer().nullable()();
   RealColumn get weightKg => real().nullable()();
+  RealColumn get rpe => real().nullable()();
   IntColumn get restSec => integer().withDefault(const Constant(90))();
+  TextColumn get notizen => text().nullable()();
+  TextColumn get alternativeGruppe => text().nullable()();
+}
+
+class Exercises extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get clientId => text().nullable()();
+  TextColumn get name => text()();
+  TextColumn get muscleGroup => text()();
+  TextColumn get equipment => text()();
+  TextColumn get instructions => text().nullable()();
+  TextColumn get alternativesJson => text().nullable()();
+  BoolColumn get isCustom => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+class WorkoutTemplates extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get clientId => text()();
+  TextColumn get name => text()();
+  TextColumn get description => text().nullable()();
+  TextColumn get focus => text().nullable()();
+  IntColumn get estimatedMinutes => integer().withDefault(const Constant(45))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  BoolColumn get synced => boolean().withDefault(const Constant(false))();
+}
+
+class TemplateExercises extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get templateId => integer()
+      .references(WorkoutTemplates, #id, onDelete: KeyAction.cascade)();
+  IntColumn get exerciseId => integer().nullable()();
+  TextColumn get name => text()();
+  TextColumn get muscleGroup => text().nullable()();
+  IntColumn get sortIndex => integer()();
+  IntColumn get targetSets => integer().withDefault(const Constant(3))();
+  IntColumn get repsMin => integer().withDefault(const Constant(8))();
+  IntColumn get repsMax => integer().withDefault(const Constant(12))();
+  RealColumn get weightKg => real().nullable()();
+  RealColumn get rpe => real().nullable()();
+  IntColumn get restSec => integer().withDefault(const Constant(90))();
+  TextColumn get notes => text().nullable()();
 }
 
 class WorkoutSessions extends Table {
@@ -40,22 +94,34 @@ class WorkoutSessions extends Table {
   TextColumn get clientId => text()();
   TextColumn get name => text()();
   IntColumn get planId => integer().nullable()();
+  IntColumn get planDayId => integer().nullable()();
+  IntColumn get templateId => integer().nullable()();
   TextColumn get planTag => text().nullable()();
   DateTimeColumn get startedAt => dateTime()();
   DateTimeColumn get endedAt => dateTime().nullable()();
   TextColumn get notes => text().nullable()();
+  TextColumn get feedbackJson => text().nullable()();
+  DateTimeColumn get updatedAt => dateTime().nullable()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
   BoolColumn get synced => boolean().withDefault(const Constant(false))();
 }
 
 class SessionSets extends Table {
   IntColumn get id => integer().autoIncrement()();
-  IntColumn get sessionId => integer().references(WorkoutSessions, #id)();
+  TextColumn get clientId => text().nullable()();
+  IntColumn get sessionId =>
+      integer().references(WorkoutSessions, #id, onDelete: KeyAction.cascade)();
+  IntColumn get templateExerciseId => integer().nullable()();
   TextColumn get exercise => text()();
   IntColumn get setNr => integer()();
   IntColumn get reps => integer().nullable()();
   RealColumn get weightKg => real().nullable()();
   RealColumn get rpe => real().nullable()();
+  IntColumn get durationS => integer().nullable()();
+  IntColumn get restSec => integer().withDefault(const Constant(90))();
+  TextColumn get notes => text().nullable()();
   BoolColumn get done => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get updatedAt => dateTime().nullable()();
 }
 
 class CardioActivities extends Table {
@@ -66,13 +132,18 @@ class CardioActivities extends Table {
   IntColumn get dauerS => integer()();
   RealColumn get distanzM => real()();
   IntColumn get kcal => integer().nullable()();
+  IntColumn get hfAvg => integer().nullable()();
+  IntColumn get hfMax => integer().nullable()();
   TextColumn get notizen => text().nullable()();
   TextColumn get trackJson => text().nullable()();
+  DateTimeColumn get updatedAt => dateTime().nullable()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
   BoolColumn get synced => boolean().withDefault(const Constant(false))();
 }
 
 class Foods extends Table {
   IntColumn get id => integer().autoIncrement()();
+  TextColumn get clientId => text().nullable()();
   TextColumn get name => text()();
   TextColumn get marke => text().nullable()();
   TextColumn get barcode => text().nullable()();
@@ -80,23 +151,75 @@ class Foods extends Table {
   RealColumn get eiweiss100 => real().nullable()();
   RealColumn get kohlen100 => real().nullable()();
   RealColumn get fett100 => real().nullable()();
+  RealColumn get ballaststoffe100 => real().nullable()();
+  RealColumn get zucker100 => real().nullable()();
+  RealColumn get salz100 => real().nullable()();
   RealColumn get portionG => real().nullable()();
+  TextColumn get portionLabel => text().nullable()();
   TextColumn get quelle => text().withDefault(const Constant('manuell'))();
   DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
 }
 
 class DiaryEntries extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get clientId => text()();
+  IntColumn get foodId => integer().nullable()();
   TextColumn get tagYmd => text()();
   TextColumn get mahlzeit => text()();
   TextColumn get name => text()();
   RealColumn get gramm => real().nullable()();
+  RealColumn get portionAmount => real().nullable()();
+  TextColumn get portionUnit => text().nullable()();
   RealColumn get kcal => real()();
   RealColumn get eiweiss => real().nullable()();
   RealColumn get kohlenhydrate => real().nullable()();
   RealColumn get fett => real().nullable()();
+  RealColumn get ballaststoffe => real().nullable()();
+  RealColumn get zucker => real().nullable()();
+  RealColumn get salz => real().nullable()();
+  DateTimeColumn get updatedAt => dateTime().nullable()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
   BoolColumn get synced => boolean().withDefault(const Constant(false))();
+}
+
+class MealTemplates extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get clientId => text()();
+  TextColumn get name => text()();
+  TextColumn get mahlzeit => text()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  BoolColumn get synced => boolean().withDefault(const Constant(false))();
+}
+
+class MealTemplateItems extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get templateId =>
+      integer().references(MealTemplates, #id, onDelete: KeyAction.cascade)();
+  IntColumn get foodId => integer().nullable()();
+  TextColumn get name => text()();
+  RealColumn get gramm => real().nullable()();
+  RealColumn get portionAmount => real().nullable()();
+  TextColumn get portionUnit => text().nullable()();
+  RealColumn get kcal => real()();
+  RealColumn get eiweiss => real().nullable()();
+  RealColumn get kohlenhydrate => real().nullable()();
+  RealColumn get fett => real().nullable()();
+  RealColumn get ballaststoffe => real().nullable()();
+  RealColumn get zucker => real().nullable()();
+  RealColumn get salz => real().nullable()();
+  IntColumn get sortIndex => integer().withDefault(const Constant(0))();
+}
+
+class SyncTombstones extends Table {
+  TextColumn get entityType => text()();
+  TextColumn get entityId => text()();
+  DateTimeColumn get deletedAt => dateTime()();
+  BoolColumn get synced => boolean().withDefault(const Constant(false))();
+  @override
+  Set<Column> get primaryKey => {entityType, entityId};
 }
 
 class HealthDays extends Table {
@@ -118,21 +241,26 @@ class HealthDays extends Table {
   RealColumn get spo2 => real().nullable()();
   RealColumn get atem => real().nullable()();
   RealColumn get hrv => real().nullable()();
+  TextColumn get hrvStatus => text().nullable()();
   RealColumn get vo2max => real().nullable()();
   IntColumn get fitnessAlter => integer().nullable()();
   IntColumn get readiness => integer().nullable()();
   TextColumn get readinessLevel => text().nullable()();
   TextColumn get trainingsStatus => text().nullable()();
+  RealColumn get fitnessTrend => real().nullable()();
   IntColumn get schlafDauerS => integer().nullable()();
   IntColumn get schlafScore => integer().nullable()();
+  TextColumn get schlafQualitaet => text().nullable()();
   IntColumn get tiefS => integer().nullable()();
   IntColumn get leichtS => integer().nullable()();
   IntColumn get remS => integer().nullable()();
   IntColumn get wachS => integer().nullable()();
+  RealColumn get schlafStress => real().nullable()();
+  RealColumn get schlafHf => real().nullable()();
   RealColumn get spo2Nacht => real().nullable()();
   RealColumn get atemNacht => real().nullable()();
+  TextColumn get syncStatusJson => text().nullable()();
   DateTimeColumn get aktualisiert => dateTime()();
-
   @override
   Set<Column> get primaryKey => {tagYmd};
 }
@@ -142,7 +270,6 @@ class KoerperLogs extends Table {
   RealColumn get gewichtKg => real().nullable()();
   IntColumn get wasserMl => integer().nullable()();
   DateTimeColumn get updatedAt => dateTime()();
-
   @override
   Set<Column> get primaryKey => {tagYmd};
 }
@@ -151,46 +278,199 @@ class KoerperLogs extends Table {
   WorkoutPlans,
   PlanDays,
   PlanExercises,
+  Exercises,
+  WorkoutTemplates,
+  TemplateExercises,
   WorkoutSessions,
   SessionSets,
   CardioActivities,
   Foods,
   DiaryEntries,
+  MealTemplates,
+  MealTemplateItems,
+  SyncTombstones,
   HealthDays,
   KoerperLogs,
 ])
 class AppDb extends _$AppDb {
   AppDb(super.e);
+  AppDb.offen({String dateiName = 'vrtx_local.sqlite'})
+      : super(_oeffnen(dateiName));
 
-  AppDb.offen() : super(_oeffnen());
-
-  static QueryExecutor _oeffnen() {
+  static QueryExecutor _oeffnen(String dateiName) {
+    if (!RegExp(r'^[A-Za-z0-9_.-]+$').hasMatch(dateiName) ||
+        dateiName.contains('..')) {
+      throw ArgumentError.value(
+          dateiName, 'dateiName', 'Ungültiger Datenbankname');
+    }
     return LazyDatabase(() async {
       final dir = await getApplicationDocumentsDirectory();
-      final datei = File(p.join(dir.path, 'vrtx.sqlite'));
+      final datei = File(p.join(dir.path, dateiName));
       return NativeDatabase.createInBackground(datei);
     });
   }
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
-  /* ---- Abfrage-Helfer, damit die Oberfläche kompakt bleibt ---- */
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.addColumn(workoutPlans, workoutPlans.clientId);
+            await m.addColumn(workoutPlans, workoutPlans.ziel);
+            await m.addColumn(workoutPlans, workoutPlans.adaptive);
+            await m.addColumn(workoutPlans, workoutPlans.updatedAt);
+            await m.addColumn(workoutPlans, workoutPlans.deletedAt);
+            await m.addColumn(workoutPlans, workoutPlans.synced);
+            await m.addColumn(planDays, planDays.sortIndex);
+            await m.addColumn(planExercises, planExercises.exerciseId);
+            await m.addColumn(planExercises, planExercises.repsMin);
+            await m.addColumn(planExercises, planExercises.repsMax);
+            await m.addColumn(planExercises, planExercises.rpe);
+            await m.addColumn(planExercises, planExercises.notizen);
+            await m.addColumn(planExercises, planExercises.alternativeGruppe);
+            await m.addColumn(workoutSessions, workoutSessions.planDayId);
+            await m.addColumn(workoutSessions, workoutSessions.templateId);
+            await m.addColumn(workoutSessions, workoutSessions.feedbackJson);
+            await m.addColumn(workoutSessions, workoutSessions.updatedAt);
+            await m.addColumn(workoutSessions, workoutSessions.deletedAt);
+            await m.addColumn(sessionSets, sessionSets.clientId);
+            await m.addColumn(sessionSets, sessionSets.templateExerciseId);
+            await m.addColumn(sessionSets, sessionSets.durationS);
+            await m.addColumn(sessionSets, sessionSets.restSec);
+            await m.addColumn(sessionSets, sessionSets.notes);
+            await m.addColumn(sessionSets, sessionSets.updatedAt);
+            await m.addColumn(cardioActivities, cardioActivities.hfAvg);
+            await m.addColumn(cardioActivities, cardioActivities.hfMax);
+            await m.addColumn(cardioActivities, cardioActivities.updatedAt);
+            await m.addColumn(cardioActivities, cardioActivities.deletedAt);
+            await m.addColumn(foods, foods.clientId);
+            await m.addColumn(foods, foods.ballaststoffe100);
+            await m.addColumn(foods, foods.zucker100);
+            await m.addColumn(foods, foods.salz100);
+            await m.addColumn(foods, foods.portionLabel);
+            await m.addColumn(foods, foods.deletedAt);
+            await m.addColumn(diaryEntries, diaryEntries.foodId);
+            await m.addColumn(diaryEntries, diaryEntries.portionAmount);
+            await m.addColumn(diaryEntries, diaryEntries.portionUnit);
+            await m.addColumn(diaryEntries, diaryEntries.ballaststoffe);
+            await m.addColumn(diaryEntries, diaryEntries.zucker);
+            await m.addColumn(diaryEntries, diaryEntries.salz);
+            await m.addColumn(diaryEntries, diaryEntries.updatedAt);
+            await m.addColumn(diaryEntries, diaryEntries.deletedAt);
+            await m.addColumn(healthDays, healthDays.hrvStatus);
+            await m.addColumn(healthDays, healthDays.fitnessTrend);
+            await m.addColumn(healthDays, healthDays.schlafQualitaet);
+            await m.addColumn(healthDays, healthDays.schlafStress);
+            await m.addColumn(healthDays, healthDays.schlafHf);
+            await m.addColumn(healthDays, healthDays.syncStatusJson);
+            await m.createTable(exercises);
+            await m.createTable(workoutTemplates);
+            await m.createTable(templateExercises);
+            await m.createTable(mealTemplates);
+            await m.createTable(mealTemplateItems);
+            await m.createTable(syncTombstones);
+          }
+        },
+        beforeOpen: (details) async =>
+            customStatement('PRAGMA foreign_keys = ON'),
+      );
 
-  Future<void> gesundheitTagSpeichern(HealthDaysCompanion eintrag) {
-    return into(healthDays).insertOnConflictUpdate(eintrag);
-  }
+  Future<void> gesundheitTagSpeichern(HealthDaysCompanion eintrag) =>
+      into(healthDays).insertOnConflictUpdate(eintrag);
+  Future<void> koerperSpeichern(KoerperLogsCompanion eintrag) =>
+      into(koerperLogs).insertOnConflictUpdate(eintrag);
 
-  Future<void> koerperSpeichern(KoerperLogsCompanion eintrag) {
-    return into(koerperLogs).insertOnConflictUpdate(eintrag);
-  }
-
-  Future<List<HealthDay>> gesundheitReihe(int tage) async {
-    final von = DateTime.now().subtract(Duration(days: tage));
+  Future<List<HealthDay>> gesundheitReihe(int tage) {
+    final von = clock.now().subtract(Duration(days: tage));
     final query = select(healthDays)
       ..where((t) => t.tagYmd.isBiggerOrEqualValue(ymdString(von)))
       ..orderBy([(t) => OrderingTerm.asc(t.tagYmd)]);
     return query.get();
+  }
+
+  Future<List<Food>> lebensmittelSuchen(String begriff) {
+    final query = select(foods)..where((t) => t.deletedAt.isNull());
+    final suchbegriff = begriff.trim();
+    if (suchbegriff.isEmpty) {
+      query.orderBy([(t) => OrderingTerm.desc(t.updatedAt)]);
+    } else {
+      query
+        ..where(
+            (t) => t.name.contains(suchbegriff) | t.barcode.equals(suchbegriff))
+        ..orderBy([(t) => OrderingTerm.asc(t.name)]);
+    }
+    query.limit(50);
+    return query.get();
+  }
+
+  Future<void> lebensmittelSpeichern({
+    required String name,
+    String? marke,
+    String? barcode,
+    required double kcal100,
+    double? eiweiss100,
+    double? kohlen100,
+    double? fett100,
+    double? ballaststoffe100,
+    double? zucker100,
+    double? salz100,
+    double? portionG,
+    String? portionLabel,
+    String quelle = 'manuell',
+  }) async {
+    final vorhanden = await (select(foods)
+          ..where((t) => t.name.equals(name) & t.deletedAt.isNull()))
+        .getSingleOrNull();
+    final eintrag = FoodsCompanion.insert(
+      name: name,
+      marke: Value(marke),
+      barcode: Value(barcode),
+      kcal100: kcal100,
+      eiweiss100: Value(eiweiss100),
+      kohlen100: Value(kohlen100),
+      fett100: Value(fett100),
+      ballaststoffe100: Value(ballaststoffe100),
+      zucker100: Value(zucker100),
+      salz100: Value(salz100),
+      portionG: Value(portionG),
+      portionLabel: Value(portionLabel),
+      quelle: Value(quelle),
+      updatedAt: clock.now(),
+    );
+    if (vorhanden == null) {
+      await into(foods).insert(eintrag);
+    } else {
+      await (update(foods)..where((t) => t.id.equals(vorhanden.id)))
+          .write(eintrag);
+    }
+  }
+
+  Future<void> standardbibliothekSeed() async {
+    final vorhanden = await select(exercises).get();
+    final namen = vorhanden.map((e) => e.name).toSet();
+    for (final u in standardUebungen) {
+      if (namen.contains(u.name)) continue;
+      await into(exercises).insert(ExercisesCompanion.insert(
+        name: u.name,
+        muscleGroup: u.muskelgruppe,
+        equipment: u.equipment,
+        instructions: Value(u.hinweis),
+        alternativesJson: Value(jsonEncode(u.alternativen)),
+        isCustom: const Value(false),
+      ));
+    }
+  }
+
+  Future<void> tombstone(String entityType, String entityId) async {
+    await into(syncTombstones)
+        .insertOnConflictUpdate(SyncTombstonesCompanion.insert(
+      entityType: entityType,
+      entityId: entityId,
+      deletedAt: clock.now(),
+      synced: const Value(false),
+    ));
   }
 
   static String ymdString(DateTime d) =>

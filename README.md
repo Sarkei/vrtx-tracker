@@ -1,61 +1,120 @@
 # VRTX Tracker
 
-Native App für Fitness, GPS-Cardio, Ernährung und Gesundheit mit direkter
-Garmin-Anbindung. Flutter für Android und Windows, eigenes Backend mit
-Postgres, Selbsthosting über Docker.
+Native Fitness-App für Training, GPS-Cardio, Ernährung und Gesundheit. Flutter
+für Android und Windows, lokaler Drift-/SQLite-Datenbestand, optionales eigenes
+Backend mit Node.js, TypeScript und Postgres. Garmin ist eine optionale
+Anmelde- und Datenquelle, niemals eine Voraussetzung für die App.
+
+## Drei Zugänge
+
+1. Mit Garmin: Garmin-E-Mail und Passwort direkt am Willkommensbildschirm,
+   einschließlich MFA. Ein vorhandenes Garmin-Konto wird gefunden oder ein
+   neues VRTX-Konto angelegt. Für die spätere Anmeldung ohne Garmin kann ein
+   separates VRTX-Passwort hinterlegt werden.
+2. Mit VRTX-Konto: Über „Ohne Garmin fortfahren“ stehen Anmeldung und
+   Registrierung mit E-Mail und Passwort bereit. Die Server-Adresse bezeichnet
+   das eigene VRTX-Backend, nicht Garmin. Sie wird vor dem ersten Request
+   validiert und gespeichert.
+3. Nur auf diesem Gerät: Kein Konto, kein Server und keine Netzwerkverbindung
+   erforderlich. Alle lokalen Funktionen und das Onboarding bleiben verfügbar.
+
+Nach der Anmeldung führt ein vierstufiges Onboarding durch Profil und Hauptziel,
+Trainingserfahrung und Trainingstage, Körperdaten sowie Kalorienziel und
+modusspezifischen Abschluss. Das Onboarding lässt sich später wiederholen.
 
 ## Funktionen
 
-- Startbildschirm als Kommandozentrale: Tagesform, Schritte, Kalorien, Schlaf,
-  Body Battery, heutiges Trainingsziel, Kalorienbudget.
-- Training: Trainingspläne mit Wochentagen und Übungen (Sätze, Wiederholungen,
-  Gewicht, Pausen), Satz-Player mit Pausen-Countdown, Haptik-Dreifachimpuls am
-  Pausenende, Wischen zwischen Übungen, Verlauf.
-- Cardio: GPS-Aufzeichnung für Laufen, Radfahren, Wandern mit Live-Karte
-  (OpenStreetMap), Distanz, Pace, Kalorienschätzung; Vordergrunddienst hält das
-  Tracking am Leben.
-- Ernährung: Tagebuch mit Mahlzeiten und Makros; Erfassung per Barcode-Scan
-  (OpenFoodFacts), Foto des Gerichts (Vision-Analyse) oder Suche und manueller
-  Eingabe; eigene Lebensmittel; Gewicht und Wasser.
-- Gesundheit: alle Garmin-Werte (Ruhepuls, HRV, Stress, Body Battery, SpO2,
-  Atemfrequenz, Etagen, VO2max, Training Readiness, Schlafphasen) mit Verlauf.
-- Garmin-Login in der App (inoffizieller Weg über mobile SSO, mit 2FA-Schritt);
-  der Server holt die Daten alle 15 Minuten.
-- Android-Home-Screen-Widgets: Tagesform, Training heute, Kalorien.
-- Benachrichtigungen: Trainings- und Wassererinnerungen auf Android
-  (überleben App-Ende und Geräterestart) und Windows (während die App läuft).
+- Personalisierte Startseite mit Tagesbudget, Mahlzeiten, Makros, geplantem
+  Training, Körperdaten, Wasser und letzten Aktivitäten.
+- Trainingsbibliothek, wiederverwendbare Vorlagen, regelbasierter Plangenerator,
+  Satz-Player, Pausen, Verlauf und eine aktive Trainingsleiste zum Fortsetzen.
+- Adaptive Trainingsempfehlungen auf Basis von Schlaf, Muskelkater, Schmerzen
+  und Satzleistung, einschließlich Progressive Overload und Deload. Die
+  Empfehlungen sind regelbasiert und keine medizinische Beurteilung.
+- GPS-Cardio für Laufen, Radfahren, Wandern und weitere Aktivitäten, inklusive
+  Live-Karte, Distanz, Dauer und Pace.
+- Ernährungstagebuch mit Schnellerfassung, natürlichen Mengenangaben,
+  Mahlzeiten, Makros und Mikro-Nährstoffen, eigenen Lebensmitteln, Suche,
+  Barcode, optionaler Foto-Analyse und Mahlzeitenvorlagen.
+- Lokale Gesundheits- und Körpererfassung ohne Garmin. Garmin-Status,
+  Endpunktberichte und Aktivitätsdetails erscheinen nur als optionaler
+  Zusatzbereich; Teilausfälle werden nicht als vollständiger Erfolg gemeldet.
+- Verständlich getrennte Einstellungen für Profil, VRTX-Konto und
+  Synchronisation, Garmin, Erinnerungen und Darstellung.
+- Android-Home-Screen-Widgets sowie Trainings- und Wassererinnerungen.
+
+## Konten und lokale Daten
+
+Der lokale Modus speichert in einer eigenen SQLite-Datenbank. VRTX- und
+Garmin-Konten verwenden identitätsspezifische Datenbankdateien. Bestehende
+Installationen behalten ihre bisherige Datei. Abmelden oder Garmin trennen
+löscht keine lokalen Daten. Beim späteren Hinzufügen eines Kontos werden lokale
+Daten nicht automatisch in dieses Konto übertragen; die Oberfläche weist vor
+dem Wechsel ausdrücklich darauf hin.
+
+Das JWT wird nach der Migration aus SharedPreferences in den plattformsicheren
+Schlüsselspeicher verschoben. Server-seitige Garmin-Tokens bleiben verschlüsselt.
+Die Drift-Migration von Version 1 auf 2 und die additiven Postgres-Migrationen
+bis Version 3 sind durch Tests mit Bestandsdaten abgedeckt.
 
 ## Architektur
 
 ```
 App (Flutter, Android + Windows)
- ├── Drift/SQLite: lokal führend, alle Daten auch offline nutzbar
- ├── Riverpod für Zustand, HTTP gegen das eigene Backend
- └── Push eigener Daten (Training, Cardio, Ernährung) als Sicherung
+ ├── Drift/SQLite: lokal führend, alle Kernfunktionen auch offline
+ ├── Riverpod für Zustand, Auth-Routing und Onboarding
+ └── HTTP gegen das optionale eigene Backend
 Server (Node 20, TypeScript strict, Express, Postgres 16)
- ├── Garmin: Login mit 2FA, Tokens AES-256-GCM-verschlüsselt,
- │           Tages-/Schlaf-/Aktivitätsdaten, 15-Minuten-Hintergrundtakt
- ├── Ernährung: OpenFoodFacts-Proxy, eigene Lebensmittel,
- │              Foto-Analyse über konfigurierbares Vision-Modell
- └── Sync-API für die App, Auth mit bcrypt und HS256-JWT
+ ├── VRTX-Konten, Profile und Synchronisation
+ ├── Garmin-Login mit MFA, verschlüsselte Tokens und Hintergrundtakt
+ └── OpenFoodFacts-Proxy und optionale Vision-Analyse
 ```
 
-## Releases
+## Qualitätsstand am 27.12.2026
 
-APK (Android) und Windows-Pakete (portable ZIP und Setup-EXE) entstehen über
-GitHub Actions bei jedem Tag `v*` und hängen automatisch am Release.
+- `flutter analyze`: keine Befunde.
+- Flutter: 82 von 82 Tests bestanden.
+- Backend: TypeScript-Prüfung und Build erfolgreich, 50 von 50 Tests bestanden.
+- Visuelle Suite: 72 von 72 Tests bestanden, 88 Goldens hash-identisch. Zwei
+  dokumentierte Reviewrunden umfassten 24 Kontaktabzüge in Hell und Dunkel sowie
+  bei 375, 768, 1024 und 1440 px.
+- Android: Release-APK und App Bundle wurden mit dem dedizierten Schlüssel
+  erzeugt. Signatur, Paketmetadaten, Zipalign und die 16-KB-Ausrichtung der
+  arm64-Bibliotheken sind statisch geprüft.
+- Actionlint prüft sämtliche Workflows ohne Befund.
+- Nicht ausgeführt: native Laufzeittests auf einem physischen Android-Gerät und
+  unter Windows sowie ein Garmin-Livetest mit echten Zugangsdaten. Statische
+  Artefaktprüfungen und Widget-Tests ersetzen diese Prüfungen nicht.
 
-## Selbsthosting
+## Releases und Selbsthosting
 
-Siehe `SELFHOSTING.md`. Kurz: `deploy/docker-compose.yaml` mit Postgres und
-dem API-Container, Pflichtvariablen in der `.env` (Rechte 600).
+APK, App Bundle sowie portable Windows-ZIP- und Setup-EXE-Pakete werden über
+GitHub Actions für Tags `v*` erzeugt. Selbsthosting und Pflichtvariablen sind in
+`SELFHOSTING.md` beschrieben.
+
+Der freigegebene Stand ist App 1.1.0+110 und Server 1.1.0. Android-APK und App
+Bundle verwenden denselben dedizierten privaten Release-Schlüssel. Die
+Schlüsseldaten liegen nicht im Repository. Produktion und Downloads-Hub sind
+nicht Bestandteil dieser Freigabe.
+
+### Android-Installation
+
+1. Die APK aus dem GitHub Release `v1.1.0` auf das Android-Gerät übertragen.
+2. Für den verwendeten Browser oder Dateimanager die Installation aus
+   unbekannten Quellen einmalig erlauben.
+3. Die APK öffnen und die Installation bestätigen.
+
+Wichtig zur Update-Grenze: Android akzeptiert ein Update nur, wenn die bisherige
+App mit demselben Schlüssel signiert wurde. Frühere Debug-Builds oder Builds mit
+einem anderen Schlüssel können mit dieser APK nicht direkt aktualisiert werden.
+In diesem Fall verlangt Android eine Deinstallation. Dabei können lokale
+App-Daten verloren gehen; vor einer Deinstallation ist die Datenlage gesondert
+zu sichern. Künftige Builds verwenden denselben dedizierten Schlüssel und
+ermöglichen dadurch reguläre Updates.
 
 ## Wichtige Hinweise
 
-- Der Garmin-Login ist inoffiziell (gleicher Weg wie die Garmin-App-SSO).
-  Garmin kann den Ablauf ändern; die App funktioniert ohne Garmin mit allen
-  lokalen Funktionen weiter.
-- Die APK ist mit dem Debug-Schlüssel signiert (für Selbsthosting ausreichend).
-  Für den Play Store wäre ein eigener Keystore zu hinterlegen.
-- Erinnerungen auf Windows erscheinen nur, während die App läuft
-  (Systemgrenze ohne Hintergrunddienst).
+- Der Garmin-Login ist inoffiziell und kann sich durch Garmin ändern. Lokale
+  Funktionen bleiben davon unabhängig.
+- Eine Play-Store-Veröffentlichung ist nicht Bestandteil dieses Releases.
+- Windows-Erinnerungen erscheinen nur, während die App läuft.

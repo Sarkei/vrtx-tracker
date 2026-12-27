@@ -1,153 +1,294 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:clock/clock.dart';
 import '../../core/theme.dart';
 import '../../core/util.dart';
 import '../../data/db.dart';
 import '../../state/app_state.dart';
 import '../../state/settings.dart';
+import '../common.dart';
+import 'ernaehrung_editor.dart';
 import 'hinzufuegen_screen.dart';
 
-/// Ernährungstagebuch: Kalorien- und Makrobilanz des Tages, Mahlzeiten mit
-/// Einträgen, drei Wege zum Erfassen (Barcode-Scan, Foto, Suche/Manuell)
-/// und Schnellerfassung für Gewicht und Wasser.
-class ErnaehrungScreen extends ConsumerWidget {
+/// Ernährungstagebuch mit Datumsnavigation, schneller Erfassung, bearbeitbaren
+/// Einträgen, Mikro-Nährstoffen und wiederverwendbaren Mahlzeitenvorlagen.
+class ErnaehrungScreen extends ConsumerStatefulWidget {
   const ErnaehrungScreen({super.key});
 
   @override
-  Widget build(BuildContext context, ref) {
-    final heute = DateTime.now();
-    final tage = ref.watch(tagebuchProvider(ymd(heute)));
+  ConsumerState<ErnaehrungScreen> createState() => _ErnaehrungScreenState();
+}
+
+class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
+  DateTime _datum = clock.now();
+
+  void _verschieben(int tage) {
+    setState(() => _datum = _datum.add(Duration(days: tage)));
+  }
+
+  String get _datumsLabel {
+    return '${wochentage[_datum.weekday - 1]}, ${_datum.day.toString().padLeft(2, '0')}.${_datum.month.toString().padLeft(2, '0')}.${_datum.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tage = ref.watch(tagebuchProvider(ymd(_datum)));
     final einst = ref.watch(einstellungenProvider);
     final gesundheit = ref.watch(gesundheitHeuteProvider);
+    final syncStatus = ref.watch(syncStatusProvider);
+    final mitServer = einst.authModus.istKonto;
+    final istHeute = ymd(_datum) == ymd(clock.now());
 
     final eintraege = tage.valueOrNull ?? const <DiaryEntry>[];
     final gegessen = eintraege.fold<double>(0, (s, e) => s + e.kcal);
     final eiweiss = eintraege.fold<double>(0, (s, e) => s + (e.eiweiss ?? 0));
     final kh = eintraege.fold<double>(0, (s, e) => s + (e.kohlenhydrate ?? 0));
     final fett = eintraege.fold<double>(0, (s, e) => s + (e.fett ?? 0));
-    final verbrannt = (gesundheit.valueOrNull?.kcalAktiv ?? 0).toDouble();
+    final ballaststoffe =
+        eintraege.fold<double>(0, (s, e) => s + (e.ballaststoffe ?? 0));
+    final zucker = eintraege.fold<double>(0, (s, e) => s + (e.zucker ?? 0));
+    final salz = eintraege.fold<double>(0, (s, e) => s + (e.salz ?? 0));
+    final activKcal = istHeute ? (gesundheit.valueOrNull?.kcalAktiv ?? 0) : 0;
     final ziel = einst.kalorienZiel.toDouble();
-    final budget = ziel + verbrannt - gegessen;
+    final budget = ziel - gegessen;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Ernährung')),
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: VrtxFarben.akzent,
-        foregroundColor: Colors.white,
-        onPressed: () => _hinzufuegen(context, ref),
-        tooltip: 'Eintrag hinzufügen',
-        child: const Icon(Icons.add),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Kalorien',
-                          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                              )),
-                      Text(
-                        '${gegessen.round()} / ${(ziel + verbrannt).round()}',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: LinearProgressIndicator(
-                      value: (ziel + verbrannt) > 0
-                          ? (gegessen / (ziel + verbrannt)).clamp(0.0, 1.0)
-                          : 0.0,
-                      minHeight: 10,
-                      backgroundColor:
-                          Theme.of(context).colorScheme.surfaceContainerHighest,
-                      valueColor: const AlwaysStoppedAnimation(VrtxFarben.akzent),
+      body: SafeArea(
+        child: VrtxPage(
+          maxBreite: 980,
+          children: [
+            const VrtxSeitenKopf(
+              titel: 'Ernährung',
+              beschreibung:
+                  'Tagebuch, Schnellereingabe, Mahlzeitenvorlagen und Nährstoffe. Alle Kernfunktionen arbeiten lokal.',
+            ),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Vorheriger Tag',
+                      onPressed: () => _verschieben(-1),
+                      icon: const Icon(Icons.chevron_left),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'E ${eiweiss.round()} g · K ${kh.round()} g · F ${fett.round()} g'
-                    ' · ${budget >= 0 ? '${budget.round()} übrig' : '${(-budget).round()} drüber'}',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Text(_datumsLabel,
+                              style: Theme.of(context).textTheme.titleMedium),
+                          if (!istHeute)
+                            TextButton(
+                              onPressed: () =>
+                                  setState(() => _datum = clock.now()),
+                              child: const Text('Zu heute springen'),
+                            ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Nächster Tag',
+                      onPressed: () => _verschieben(1),
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-          for (final mahlzeit in mahlzeiten)
-            _MahlzeitSektion(
-              mahlzeit: mahlzeit,
-              eintraege: eintraege.where((e) => e.mahlzeit == mahlzeit).toList(),
+            const SizedBox(height: 16),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text('Kalorienbilanz',
+                              style: Theme.of(context).textTheme.labelLarge),
+                        ),
+                        Text(
+                          '${gegessen.round()} / ${ziel.round()} kcal',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value:
+                            ziel > 0 ? (gegessen / ziel).clamp(0.0, 1.0) : 0.0,
+                        minHeight: 10,
+                        backgroundColor: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest,
+                        valueColor:
+                            const AlwaysStoppedAnimation(VrtxFarben.akzent),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Eiweiß ${eiweiss.round()} g · Kohlenhydrate ${kh.round()} g · Fett ${fett.round()} g',
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Ballaststoffe ${ballaststoffe.round()} g · Zucker ${zucker.round()} g · Salz ${salz.toStringAsFixed(1)} g',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      budget >= 0
+                          ? '${budget.round()} kcal im Tagesbudget verbleibend'
+                          : '${(-budget).round()} kcal über dem Tagesbudget',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    if (istHeute && activKcal > 0) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'Garmin-Aktivkalorien: $activKcal kcal. Sie werden separat ausgewiesen und nicht automatisch zum Kalorienziel addiert.',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
-          const SizedBox(height: 12),
-          _KoerperSchnellerfassung(),
-        ],
+            const SizedBox(height: 16),
+            SchnellErfassung(datum: _datum),
+            const SizedBox(height: 16),
+            MahlzeitenVorlagenBereich(datum: _datum),
+            const VrtxAbschnitt(
+              'Mahlzeiten',
+              beschreibung:
+                  'Eintrag antippen zum Bearbeiten oder Verschieben. Über das Lesezeichen speicherst du die Mahlzeit als Vorlage.',
+            ),
+            for (final mahlzeit in mahlzeiten) ...[
+              _MahlzeitSektion(
+                mahlzeit: mahlzeit,
+                eintraege:
+                    eintraege.where((e) => e.mahlzeit == mahlzeit).toList(),
+                onAdd: () =>
+                    _hinzufuegen(mahlzeit: mahlzeit, mitServer: mitServer),
+                onEdit: (e) => diaryEntryBearbeiten(context, ref, e),
+                onDelete: (e) => diaryEntryLoeschen(context, ref, e),
+                onSaveTemplate: () => mahlzeitAlsVorlageSpeichern(
+                  context,
+                  ref,
+                  mahlzeit,
+                  eintraege.where((e) => e.mahlzeit == mahlzeit).toList(),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            const VrtxAbschnitt(
+              'Körper und Wasser',
+              beschreibung:
+                  'Optionale Schnellerfassung für das ausgewählte Datum. Leere Felder bleiben unverändert.',
+            ),
+            _KoerperSchnellerfassung(key: ValueKey(ymd(_datum)), datum: _datum),
+            if (syncStatus.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text(syncStatus, style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ],
+        ),
       ),
     );
   }
 
-  Future<void> _hinzufuegen(BuildContext context, WidgetRef ref) async {
+  Future<void> _hinzufuegen(
+      {required String mahlzeit, required bool mitServer}) async {
     final weg = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ListTile(
-              leading: const Icon(Icons.qr_code_scanner, color: VrtxFarben.akzent),
-              title: const Text('Barcode scannen'),
-              subtitle: const Text('Produkt per Strichcode erkennen'),
-              onTap: () => Navigator.pop(ctx, 'scan'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+              child: Text(
+                '${mahlzeitNamen[mahlzeit] ?? mahlzeit} · ${ymd(_datum)}',
+                style: Theme.of(ctx).textTheme.titleLarge,
+              ),
             ),
-            ListTile(
-              leading: const Icon(Icons.photo_camera, color: VrtxFarben.akzent),
-              title: const Text('Foto vom Gericht'),
-              subtitle: const Text('Künstliche Intelligenz schätzt Portion und Nährwerte'),
-              onTap: () => Navigator.pop(ctx, 'foto'),
-            ),
+            if (mitServer) ...[
+              ListTile(
+                leading:
+                    const Icon(Icons.qr_code_scanner, color: VrtxFarben.akzent),
+                title: const Text('Barcode scannen'),
+                subtitle: const Text(
+                    'Produkt per Strichcode über den Server erkennen'),
+                onTap: () => Navigator.pop(ctx, 'scan'),
+              ),
+              ListTile(
+                leading:
+                    const Icon(Icons.photo_camera, color: VrtxFarben.akzent),
+                title: const Text('Foto vom Gericht'),
+                subtitle: const Text('KI-Schätzung über deinen VRTX-Server'),
+                onTap: () => Navigator.pop(ctx, 'foto'),
+              ),
+            ],
             ListTile(
               leading: const Icon(Icons.search, color: VrtxFarben.akzent),
               title: const Text('Suchen oder manuell'),
-              subtitle: const Text('Datenbank, eigene Lebensmittel, freie Eingabe'),
+              subtitle: Text(
+                mitServer
+                    ? 'Lokale und Online-Lebensmittel, eigene Einträge'
+                    : 'Lokale Suche und manuelle Eingabe, ohne Server',
+              ),
               onTap: () => Navigator.pop(ctx, 'suche'),
             ),
+            const SizedBox(height: 8),
           ],
         ),
       ),
     );
-    if (weg == null || !context.mounted) return;
-    if (context.mounted) {
-      await Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => HinzufuegenScreen(weg: weg, mahlzeit: 'mittag'),
-      ));
-    }
+    if (weg == null || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) =>
+            HinzufuegenScreen(weg: weg, mahlzeit: mahlzeit, datum: _datum),
+      ),
+    );
   }
 }
 
-class _MahlzeitSektion extends ConsumerWidget {
+class _MahlzeitSektion extends StatelessWidget {
   final String mahlzeit;
   final List<DiaryEntry> eintraege;
-  const _MahlzeitSektion({required this.mahlzeit, required this.eintraege});
+  final VoidCallback onAdd;
+  final void Function(DiaryEntry eintrag) onEdit;
+  final void Function(DiaryEntry eintrag) onDelete;
+  final VoidCallback onSaveTemplate;
+
+  const _MahlzeitSektion({
+    required this.mahlzeit,
+    required this.eintraege,
+    required this.onAdd,
+    required this.onEdit,
+    required this.onDelete,
+    required this.onSaveTemplate,
+  });
 
   @override
-  Widget build(BuildContext context, ref) {
+  Widget build(BuildContext context) {
     final kcal = eintraege.fold<double>(0, (s, e) => s + e.kcal);
+    final name = mahlzeitNamen[mahlzeit] ?? mahlzeit;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -155,36 +296,53 @@ class _MahlzeitSektion extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(mahlzeitNamen[mahlzeit] ?? mahlzeit,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        )),
-                if (kcal > 0)
-                  Text('${kcal.round()} kcal', style: Theme.of(context).textTheme.bodySmall),
+                Expanded(
+                    child: Text(name,
+                        style: Theme.of(context).textTheme.titleMedium)),
+                if (kcal > 0) Text('${kcal.round()} kcal'),
+                IconButton(
+                  tooltip: 'Mahlzeit als Vorlage speichern',
+                  onPressed: onSaveTemplate,
+                  icon: const Icon(Icons.bookmark_add_outlined),
+                ),
+                IconButton(
+                  tooltip: '$name hinzufügen',
+                  onPressed: onAdd,
+                  icon: const Icon(Icons.add_circle_outline),
+                ),
               ],
             ),
             if (eintraege.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text('Keine Einträge.',
+                child: Text('Noch keine Einträge.',
                     style: Theme.of(context).textTheme.bodySmall),
               ),
             for (final e in eintraege)
               ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
+                onTap: () => onEdit(e),
                 title: Text(e.name),
                 subtitle: Text(
-                    '${e.kcal.round()} kcal'
-                    '${e.gramm != null ? ' · ${e.gramm!.toStringAsFixed(0)} g' : ''}'),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline, size: 20),
-                  onPressed: () async {
-                    final db = ref.read(dbProvider);
-                    await (db.delete(db.diaryEntries)..where((t) => t.id.equals(e.id))).go();
-                  },
+                  '${e.kcal.round()} kcal${e.gramm != null ? ' · ${e.gramm!.toStringAsFixed(0)} g' : ''}\nE ${_wert(e.eiweiss)} g · KH ${_wert(e.kohlenhydrate)} g · F ${_wert(e.fett)} g · Ballaststoffe ${_wert(e.ballaststoffe)} g · Zucker ${_wert(e.zucker)} g · Salz ${_wert(e.salz)} g',
+                ),
+                isThreeLine: true,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: '${e.name} bearbeiten oder verschieben',
+                      icon: const Icon(Icons.edit_outlined, size: 20),
+                      onPressed: () => onEdit(e),
+                    ),
+                    IconButton(
+                      tooltip: '${e.name} löschen',
+                      icon: const Icon(Icons.delete_outline, size: 20),
+                      onPressed: () => onDelete(e),
+                    ),
+                  ],
                 ),
               ),
           ],
@@ -192,17 +350,24 @@ class _MahlzeitSektion extends ConsumerWidget {
       ),
     );
   }
+
+  String _wert(double? wert) => wert?.toStringAsFixed(1) ?? '–';
 }
 
 class _KoerperSchnellerfassung extends ConsumerStatefulWidget {
+  final DateTime datum;
+  const _KoerperSchnellerfassung({super.key, required this.datum});
+
   @override
   ConsumerState<_KoerperSchnellerfassung> createState() =>
       _KoerperSchnellerfassungState();
 }
 
-class _KoerperSchnellerfassungState extends ConsumerState<_KoerperSchnellerfassung> {
+class _KoerperSchnellerfassungState
+    extends ConsumerState<_KoerperSchnellerfassung> {
   final _gewicht = TextEditingController();
   final _wasser = TextEditingController();
+  String? _fehler;
 
   @override
   void dispose() {
@@ -212,22 +377,36 @@ class _KoerperSchnellerfassungState extends ConsumerState<_KoerperSchnellerfassu
   }
 
   Future<void> _speichern() async {
-    final db = ref.read(dbProvider);
-    final heute = ymd(DateTime.now());
     final g = double.tryParse(_gewicht.text.replaceFirst(',', '.'));
     final w = int.tryParse(_wasser.text);
+    if ((_gewicht.text.trim().isNotEmpty && (g == null || g <= 0)) ||
+        (_wasser.text.trim().isNotEmpty && (w == null || w < 0))) {
+      setState(() => _fehler =
+          'Bitte gib ein gültiges Gewicht über 0 kg und Wasser ab 0 ml ein.');
+      return;
+    }
     if (g == null && w == null) return;
-    await db.koerperSpeichern(KoerperLogsCompanion.insert(
-      tagYmd: heute,
-      gewichtKg: Value(g),
-      wasserMl: Value(w),
-      updatedAt: DateTime.now(),
-    ));
-    _gewicht.clear();
-    _wasser.clear();
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Gespeichert.')));
+    try {
+      final db = ref.read(dbProvider);
+      await db.koerperSpeichern(KoerperLogsCompanion(
+        tagYmd: Value(ymd(widget.datum)),
+        gewichtKg: g == null ? const Value.absent() : Value(g),
+        wasserMl: w == null ? const Value.absent() : Value(w),
+        updatedAt: Value(clock.now()),
+      ));
+      _gewicht.clear();
+      _wasser.clear();
+      if (mounted) {
+        setState(() => _fehler = null);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Körperwerte gespeichert.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() =>
+            _fehler = 'Die Körperwerte konnten nicht gespeichert werden.');
+      }
     }
   }
 
@@ -237,10 +416,8 @@ class _KoerperSchnellerfassungState extends ConsumerState<_KoerperSchnellerfassu
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Körper', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
@@ -248,23 +425,33 @@ class _KoerperSchnellerfassungState extends ConsumerState<_KoerperSchnellerfassu
                     controller: _gewicht,
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: 'Gewicht kg'),
+                    decoration:
+                        const InputDecoration(labelText: 'Gewicht in kg'),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 12),
                 Expanded(
                   child: TextField(
                     controller: _wasser,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Wasser ml'),
+                    decoration:
+                        const InputDecoration(labelText: 'Wasser in ml'),
                   ),
                 ),
-                const SizedBox(width: 8),
-                IconButton.filled(
-                  onPressed: _speichern,
-                  icon: const Icon(Icons.check),
-                ),
               ],
+            ),
+            if (_fehler != null) ...[
+              const SizedBox(height: 12),
+              VrtxStatusBand(art: VrtxStatusArt.fehler, text: _fehler!),
+            ],
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.tonalIcon(
+                onPressed: _speichern,
+                icon: const Icon(Icons.check),
+                label: const Text('Speichern'),
+              ),
             ),
           ],
         ),

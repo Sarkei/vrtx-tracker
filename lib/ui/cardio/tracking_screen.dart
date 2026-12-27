@@ -9,6 +9,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:clock/clock.dart';
 import '../../core/calc.dart';
 import '../../core/theme.dart';
 import '../../core/util.dart';
@@ -41,7 +42,7 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
   int get _verstrichenS {
     final start = _gestartet;
     if (start == null) return 0;
-    final jetzt = DateTime.now();
+    final jetzt = clock.now();
     final brutto = jetzt.difference(start).inSeconds;
     final pauseJetzt =
         _pausiertSeit != null ? jetzt.difference(_pausiertSeit!).inSeconds : 0;
@@ -71,7 +72,7 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
     }
     setState(() {
       _laeuft = true;
-      _gestartet = DateTime.now();
+      _gestartet = clock.now();
       _pausiertSek = 0;
     });
     _uhr = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -113,7 +114,7 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
 
   void _pause() {
     setState(() {
-      _pausiertSeit = DateTime.now();
+      _pausiertSeit = clock.now();
       _laeuft = false;
     });
   }
@@ -121,7 +122,7 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
   void _fortsetzen() {
     setState(() {
       if (_pausiertSeit != null) {
-        _pausiertSek += DateTime.now().difference(_pausiertSeit!).inSeconds;
+        _pausiertSek += clock.now().difference(_pausiertSeit!).inSeconds;
         _pausiertSeit = null;
       }
       _laeuft = true;
@@ -142,9 +143,9 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
     );
     await db.into(db.cardioActivities).insert(CardioActivitiesCompanion.insert(
           clientId:
-              'c-${DateTime.now().millisecondsSinceEpoch}-${DateTime.now().microsecondsSinceEpoch % 100000}',
+              'c-${clock.now().millisecondsSinceEpoch}-${clock.now().microsecondsSinceEpoch % 100000}',
           typ: widget.typ,
-          startedAt: _gestartet ?? DateTime.now(),
+          startedAt: _gestartet ?? clock.now(),
           dauerS: dauer,
           distanzM: distanz,
           kcal: Value(kcal.round()),
@@ -202,7 +203,8 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
                 ),
                 children: [
                   TileLayer(
-                    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    urlTemplate:
+                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                     userAgentPackageName: 'com.sarkei.vrtx_tracker',
                   ),
                   if (_punkte.length > 1)
@@ -263,10 +265,12 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
                                 label: const Text('Pause'),
                               )
                             : FilledButton.icon(
-                                onPressed: _gestartet == null ? _start : _fortsetzen,
+                                onPressed:
+                                    _gestartet == null ? _start : _fortsetzen,
                                 icon: const Icon(Icons.play_arrow),
-                                label: Text(
-                                    _gestartet == null ? 'Start' : 'Fortsetzen'),
+                                label: Text(_gestartet == null
+                                    ? 'Start'
+                                    : 'Fortsetzen'),
                               ),
                       ),
                       const SizedBox(width: 12),
@@ -276,9 +280,8 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
                             backgroundColor: VrtxFarben.akzent,
                             foregroundColor: Colors.white,
                           ),
-                          onPressed: _gestartet == null
-                              ? null
-                              : _speichernUndBeenden,
+                          onPressed:
+                              _gestartet == null ? null : _speichernUndBeenden,
                           icon: const Icon(Icons.stop),
                           label: const Text('Speichern'),
                         ),

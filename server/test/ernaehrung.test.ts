@@ -15,6 +15,9 @@ test('OFF: Normalisierung liest kcal und Makros je 100 g', () => {
       proteins_100g: 13.5,
       carbohydrates_100g: 58.7,
       fat_100g: 7.1,
+      fiber_100g: 10.2,
+      sugars_100g: 1.1,
+      salt_100g: 0.02,
     },
   });
   assert.ok(produkt);
@@ -22,6 +25,9 @@ test('OFF: Normalisierung liest kcal und Makros je 100 g', () => {
   assert.equal(produkt?.kcal100, 372);
   assert.equal(produkt?.marke, 'Seitenbacher');
   assert.equal(produkt?.portionG, 50);
+  assert.equal(produkt?.ballaststoffe100, 10.2);
+  assert.equal(produkt?.zucker100, 1.1);
+  assert.equal(produkt?.salz100, 0.02);
 });
 
 test('OFF: Kilojoules werden in kcal umgerechnet', () => {

@@ -1,138 +1,244 @@
 import 'package:flutter/material.dart';
 
-/// VRTX-Farbmarke: Akzent #1E7A4D (Grün), Hell ist Startzustand,
-/// Dunkel über Einstellungen (Dauervorgabe).
+/// Dark Lab: Graphit, Voltgrün und kompakte, gut lesbare Arbeitsdaten.
 class VrtxFarben {
-  static const akzent = Color(0xFF1E7A4D);
-  static const akzentDunkel = Color(0xFF57B887);
-  static const flaecheHell = Color(0xFFF3F4F6);
-  static const fensterDunkel = Color(0xFF0D1210);
-  static const text = Color(0xFF161B18);
+  static const akzent = Color(0xFF385000);
+  static const akzentDunkel = Color(0xFFC7F464);
+  static const flaecheHell = Color(0xFFE9ECE7);
+  static const karteHell = Color(0xFFF7F8F4);
+  static const fensterDunkel = Color(0xFF0B0D0C);
+  static const karteDunkel = Color(0xFF141816);
+  static const text = Color(0xFF151814);
+  static const textDunkel = Color(0xFFF1F5EC);
+  static const sekundaer = Color(0xFF4B5348);
+  static const sekundaerDunkel = Color(0xFFA8B3A4);
+  static const linieHell = Color(0xFFCBD1C7);
+  static const linieDunkel = Color(0xFF303830);
+  static const volt = Color(0xFFC7F464);
+  static const warnung = Color(0xFFFFB86B);
 }
 
-ThemeData vrtxThemeLight() {
-  const farbe = ColorScheme(
-    brightness: Brightness.light,
-    primary: VrtxFarben.akzent,
-    onPrimary: Colors.white,
-    secondary: VrtxFarben.akzentDunkel,
-    onSecondary: Colors.white,
-    error: Color(0xFFB3261E),
-    onError: Colors.white,
-    surface: Colors.white,
-    onSurface: VrtxFarben.text,
-    surfaceContainerHighest: VrtxFarben.flaecheHell,
-    onSurfaceVariant: Color(0xFF4A524D),
+ThemeData vrtxThemeLight() => _theme(_lightScheme);
+ThemeData vrtxThemeDark() => _theme(_darkScheme);
+
+const _lightScheme = ColorScheme(
+  brightness: Brightness.light,
+  primary: VrtxFarben.akzent,
+  onPrimary: Colors.white,
+  primaryContainer: Color(0xFFDCE8C8),
+  onPrimaryContainer: Color(0xFF1E2B00),
+  secondary: Color(0xFF4B5348),
+  onSecondary: Colors.white,
+  secondaryContainer: Color(0xFFDDE3D8),
+  onSecondaryContainer: Color(0xFF252B22),
+  error: Color(0xFF9C2F24),
+  onError: Colors.white,
+  errorContainer: Color(0xFFF9DED8),
+  onErrorContainer: Color(0xFF57160F),
+  surface: VrtxFarben.karteHell,
+  onSurface: VrtxFarben.text,
+  surfaceContainerLowest: Color(0xFFFCFDF9),
+  surfaceContainerLow: VrtxFarben.karteHell,
+  surfaceContainer: VrtxFarben.flaecheHell,
+  surfaceContainerHigh: Color(0xFFE1E5DD),
+  surfaceContainerHighest: Color(0xFFD7DCD2),
+  onSurfaceVariant: VrtxFarben.sekundaer,
+  outline: Color(0xFF66705F),
+  outlineVariant: VrtxFarben.linieHell,
+);
+
+const _darkScheme = ColorScheme(
+  brightness: Brightness.dark,
+  primary: VrtxFarben.akzentDunkel,
+  onPrimary: Color(0xFF11170A),
+  primaryContainer: Color(0xFF2A351D),
+  onPrimaryContainer: Color(0xFFE5FFB8),
+  secondary: Color(0xFFA8B3A4),
+  onSecondary: Color(0xFF141816),
+  secondaryContainer: Color(0xFF293229),
+  onSecondaryContainer: Color(0xFFE1E9DC),
+  error: Color(0xFFFFB4AB),
+  onError: Color(0xFF561E17),
+  errorContainer: Color(0xFF561E17),
+  onErrorContainer: Color(0xFFFFDAD5),
+  surface: VrtxFarben.karteDunkel,
+  onSurface: VrtxFarben.textDunkel,
+  surfaceContainerLowest: Color(0xFF070908),
+  surfaceContainerLow: Color(0xFF101411),
+  surfaceContainer: VrtxFarben.fensterDunkel,
+  surfaceContainerHigh: Color(0xFF1C231D),
+  surfaceContainerHighest: Color(0xFF273027),
+  onSurfaceVariant: VrtxFarben.sekundaerDunkel,
+  outline: Color(0xFF7F8B7B),
+  outlineVariant: VrtxFarben.linieDunkel,
+);
+
+ThemeData _theme(ColorScheme scheme) {
+  final dunkel = scheme.brightness == Brightness.dark;
+  final basis = ThemeData(useMaterial3: true, colorScheme: scheme);
+  final textTheme = basis.textTheme.apply(
+    fontFamily: 'IBMPlexSans',
+    bodyColor: scheme.onSurface,
+    displayColor: scheme.onSurface,
   );
-  return ThemeData(
-    useMaterial3: true,
-    colorScheme: farbe,
-    scaffoldBackgroundColor: VrtxFarben.flaecheHell,
-    appBarTheme: const AppBarTheme(
-      backgroundColor: VrtxFarben.flaecheHell,
-      foregroundColor: VrtxFarben.text,
+  return basis.copyWith(
+    textTheme: textTheme.copyWith(
+      headlineLarge: textTheme.headlineLarge?.copyWith(
+        fontSize: 34,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -1.0,
+        height: 1.1,
+      ),
+      headlineMedium: textTheme.headlineMedium?.copyWith(
+        fontSize: 28,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.7,
+        height: 1.15,
+      ),
+      titleLarge: textTheme.titleLarge?.copyWith(
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        height: 1.25,
+      ),
+      titleMedium: textTheme.titleMedium?.copyWith(
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        height: 1.35,
+      ),
+      bodyLarge: textTheme.bodyLarge?.copyWith(fontSize: 16, height: 1.5),
+      bodyMedium: textTheme.bodyMedium?.copyWith(fontSize: 14, height: 1.5),
+      labelLarge: textTheme.labelLarge?.copyWith(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.1,
+      ),
+    ),
+    scaffoldBackgroundColor:
+        dunkel ? VrtxFarben.fensterDunkel : VrtxFarben.flaecheHell,
+    appBarTheme: AppBarTheme(
+      backgroundColor: dunkel ? VrtxFarben.fensterDunkel : VrtxFarben.flaecheHell,
+      foregroundColor: scheme.onSurface,
       elevation: 0,
+      scrolledUnderElevation: 0,
       centerTitle: false,
+      titleTextStyle: textTheme.titleLarge,
     ),
-    navigationBarTheme: const NavigationBarThemeData(
-      backgroundColor: Colors.white,
-      indicatorColor: VrtxFarben.akzent,
-    ),
-    cardTheme: const CardThemeData(
-      color: Colors.white,
+    cardTheme: CardThemeData(
+      color: scheme.surface,
+      surfaceTintColor: Colors.transparent,
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(16)),
-        side: BorderSide(color: Color(0xFFE4E8E5)),
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(color: scheme.outlineVariant),
       ),
+      clipBehavior: Clip.antiAlias,
     ),
+    dividerTheme: DividerThemeData(color: scheme.outlineVariant, thickness: 1),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(12)),
-        ),
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
+        minimumSize: const Size(48, 48),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        textStyle: textTheme.labelLarge,
+      ),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: scheme.surfaceContainerHigh,
+      selectedColor: scheme.primaryContainer,
+      labelStyle: textTheme.labelLarge?.copyWith(color: scheme.onSurface),
+      secondaryLabelStyle: textTheme.labelLarge?.copyWith(
+        color: scheme.onPrimaryContainer,
+      ),
+      side: BorderSide(color: scheme.outlineVariant),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: scheme.primary,
+      foregroundColor: scheme.onPrimary,
+      elevation: 0,
+      focusElevation: 0,
+      hoverElevation: 0,
+      highlightElevation: 0,
+      disabledElevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        side: BorderSide(color: scheme.outline),
+        textStyle: textTheme.labelLarge,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        textStyle: textTheme.labelLarge,
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFE4E8E5)),
+      fillColor: scheme.surfaceContainerLow,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      labelStyle: TextStyle(color: scheme.onSurfaceVariant),
+      floatingLabelStyle: TextStyle(color: scheme.primary),
+      border: _inputBorder(scheme.outlineVariant),
+      enabledBorder: _inputBorder(scheme.outlineVariant),
+      focusedBorder: _inputBorder(scheme.primary, 2),
+      errorBorder: _inputBorder(scheme.error),
+      focusedErrorBorder: _inputBorder(scheme.error, 2),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: scheme.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      height: 72,
+      indicatorColor: scheme.primaryContainer,
+      labelTextStyle: WidgetStatePropertyAll(
+        textTheme.labelMedium?.copyWith(fontFamily: 'IBMPlexSans'),
       ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFE4E8E5)),
+    ),
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: scheme.surface,
+      indicatorColor: scheme.primaryContainer,
+      selectedIconTheme: IconThemeData(color: scheme.primary),
+      unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
+      selectedLabelTextStyle: TextStyle(
+        color: scheme.primary,
+        fontFamily: 'IBMPlexSans',
+        fontWeight: FontWeight.w600,
       ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: VrtxFarben.akzent, width: 2),
+      unselectedLabelTextStyle: TextStyle(
+        color: scheme.onSurfaceVariant,
+        fontFamily: 'IBMPlexSans',
       ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: scheme.inverseSurface,
+      contentTextStyle: TextStyle(
+        color: scheme.onInverseSurface,
+        fontFamily: 'IBMPlexSans',
+      ),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: scheme.primary),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+        color: scheme.inverseSurface,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      textStyle: TextStyle(color: scheme.onInverseSurface),
     ),
   );
 }
 
-ThemeData vrtxThemeDark() {
-  const farbe = ColorScheme(
-    brightness: Brightness.dark,
-    primary: VrtxFarben.akzentDunkel,
-    onPrimary: Color(0xFF0D1210),
-    secondary: VrtxFarben.akzent,
-    onSecondary: Colors.white,
-    error: Color(0xFFF2B8B5),
-    onError: Color(0xFF601410),
-    surface: Color(0xFF141A16),
-    onSurface: Color(0xFFE6EAE7),
-    surfaceContainerHighest: Color(0xFF1B231E),
-    onSurfaceVariant: Color(0xFFAFB8B1),
-  );
-  return ThemeData(
-    useMaterial3: true,
-    colorScheme: farbe,
-    scaffoldBackgroundColor: VrtxFarben.fensterDunkel,
-    appBarTheme: const AppBarTheme(
-      backgroundColor: VrtxFarben.fensterDunkel,
-      foregroundColor: Color(0xFFE6EAE7),
-      elevation: 0,
-    ),
-    navigationBarTheme: const NavigationBarThemeData(
-      backgroundColor: Color(0xFF141A16),
-      indicatorColor: VrtxFarben.akzentDunkel,
-    ),
-    cardTheme: const CardThemeData(
-      color: Color(0xFF141A16),
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(16)),
-        side: BorderSide(color: Color(0xFF232B26)),
-      ),
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(12)),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      ),
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: const Color(0xFF1B231E),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFF2A332D)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFF2A332D)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: VrtxFarben.akzentDunkel, width: 2),
-      ),
-    ),
-  );
-}
+OutlineInputBorder _inputBorder(Color farbe, [double breite = 1]) =>
+    OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: BorderSide(color: farbe, width: breite),
+    );

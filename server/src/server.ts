@@ -6,24 +6,30 @@
  * erst beim echten Start Pool und Hintergrundtimer erzeugt.
  */
 import express, { type Request, type Response, type NextFunction } from 'express';
-import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { liesKonfig, type Konfig } from './config.js';
 import { migration, erstellePool, type DbClient } from './db.js';
-import { jwtSign, jwtVerify } from './jwt.js';
-import { verschluesseln, entschluesseln } from './krypto.js';
+import { jwtVerify } from './jwt.js';
 import {
-  anmelden,
-  bestaetigeMfa,
-  tokensGueltig,
-  tagVoll,
-  historieVoll,
-  aktivitaeten,
-  type LoginTag,
+  standardGarminDienste,
+  ymdVorTagen,
+  zahl,
+  type GarminDienste,
+  type GarminEndpunktReport,
 } from './garmin.js';
+import {
+  aktivitaetSpeichern,
+  schlafSpeichern,
+  syncStatusSpeichern,
+  tagSpeichern,
+  tokensLaden,
+  tokensSpeichern,
+} from './garmin-store.js';
+import { registriereAuthUndProfil } from './auth.js';
 import { offSuche, offBarcode } from './off.js';
 import { analysiereFoto } from './vision.js';
 import { starteHintergrundZeitplan } from './timer.js';
+import { registriereSyncV2 } from './sync-v2.js';
 
 type AuthRequest = Request & { userId?: number };
 
@@ -78,116 +84,13 @@ function authMiddleware(konfig: Konfig) {
   };
 }
 
-/* --------------------------------------------------------- Garmin-Speicher */
-
-async function tokensLaden(db: DbClient, userId: number, secret: string): Promise<string | null> {
-  const r = await db.query(
-    'SELECT tokens_enc FROM garmin_tokens WHERE user_id = $1',
-    [userId],
-  );
-  const enc = r.rows[0]?.tokens_enc;
-  if (typeof enc !== 'string') return null;
-  try {
-    return entschluesseln(enc, secret);
-  } catch {
-    return null;
-  }
-}
-
-async function tokensSpeichern(
-  db: DbClient,
-  userId: number,
-  tokens: string,
-  secret: string,
-): Promise<void> {
-  const enc = verschluesseln(tokens, secret);
-  await db.query(
-    `INSERT INTO garmin_tokens (user_id, tokens_enc, aktualisiert) VALUES ($1, $2, now())
-     ON CONFLICT (user_id) DO UPDATE SET tokens_enc = $2, aktualisiert = now()`,
-    [userId, enc],
-  );
-}
-
-async function tagSpeichern(db: DbClient, userId: number, tag: LoginTag): Promise<void> {
-  await db.query(
-    `INSERT INTO garmin_tage (
-       user_id, datum, daten_bis, schritte, distanz_m, etagen,
-       kcal_aktiv, kcal_gesamt, kcal_ruhe, hf_ruhe, hf_min, hf_max,
-       stress_avg, stress_max, body_battery_max, body_battery_min,
-       spo2_tag, atem_tag, hrv, hrv_status, vo2max, fitness_alter,
-       readiness, readiness_level, training_status, fitness_trend, aktualisiert
-     ) VALUES (
-       $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
-       $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, now()
-     )
-     ON CONFLICT (user_id, datum) DO UPDATE SET (
-       daten_bis, schritte, distanz_m, etagen, kcal_aktiv, kcal_gesamt, kcal_ruhe,
-       hf_ruhe, hf_min, hf_max, stress_avg, stress_max, body_battery_max, body_battery_min,
-       spo2_tag, atem_tag, hrv, hrv_status, vo2max, fitness_alter,
-       readiness, readiness_level, training_status, fitness_trend, aktualisiert
-     ) = (
-       EXCLUDED.daten_bis, EXCLUDED.schritte, EXCLUDED.distanz_m, EXCLUDED.etagen,
-       EXCLUDED.kcal_aktiv, EXCLUDED.kcal_gesamt, EXCLUDED.kcal_ruhe,
-       EXCLUDED.hf_ruhe, EXCLUDED.hf_min, EXCLUDED.hf_max,
-       EXCLUDED.stress_avg, EXCLUDED.stress_max, EXCLUDED.body_battery_max, EXCLUDED.body_battery_min,
-       EXCLUDED.spo2_tag, EXCLUDED.atem_tag, EXCLUDED.hrv, EXCLUDED.hrv_status,
-       EXCLUDED.vo2max, EXCLUDED.fitness_alter,
-       EXCLUDED.readiness, EXCLUDED.readiness_level, EXCLUDED.training_status,
-       EXCLUDED.fitness_trend, now()
-     )`,
-    [
-      userId, tag.date, tag.datenBis ?? null, tag.steps ?? null, tag.distanceMeters ?? null,
-      tag.floors ?? null, tag.activeCalories ?? null, tag.totalCalories ?? null,
-      tag.restingCalories ?? null, tag.restingHr ?? null, tag.minHr ?? null, tag.maxHr ?? null,
-      tag.stressAvg ?? null, tag.stressMax ?? null, tag.bodyBatteryMax ?? null,
-      tag.bodyBatteryMin ?? null, tag.spo2Avg ?? null, tag.respiration ?? null,
-      tag.hrv ?? null, tag.hrvStatus ?? null, tag.vo2max ?? null, tag.fitnessAge ?? null,
-      tag.readiness ?? null, tag.readinessLevel ?? null, tag.trainingStatus ?? null,
-      tag.fitnessTrend ?? null,
-    ],
-  );
-}
-
-async function schlafSpeichern(db: DbClient, userId: number, tag: LoginTag): Promise<void> {
-  await db.query(
-    `INSERT INTO garmin_schlaf (
-       user_id, datum, dauer_s, score, qualitaet, tief_s, leicht_s, rem_s, wach_s,
-       schlaf_stress, schlaf_hf, spo2_nacht, atem_nacht, aktualisiert
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, now())
-     ON CONFLICT (user_id, datum) DO UPDATE SET (
-       dauer_s, score, qualitaet, tief_s, leicht_s, rem_s, wach_s,
-       schlaf_stress, schlaf_hf, spo2_nacht, atem_nacht, aktualisiert
-     ) = (
-       EXCLUDED.dauer_s, EXCLUDED.score, EXCLUDED.qualitaet, EXCLUDED.tief_s,
-       EXCLUDED.leicht_s, EXCLUDED.rem_s, EXCLUDED.wach_s, EXCLUDED.schlaf_stress,
-       EXCLUDED.schlaf_hf, EXCLUDED.spo2_nacht, EXCLUDED.atem_nacht, now()
-     )`,
-    [
-      userId, tag.date, tag.sleepSecs ?? null, tag.sleepScore ?? null, tag.sleepQuality ?? null,
-      tag.deepSecs ?? null, tag.lightSecs ?? null, tag.remSecs ?? null, tag.awakeSecs ?? null,
-      tag.sleepStress ?? null, tag.sleepHr ?? null, tag.spo2Night ?? null,
-      tag.respirationNight ?? null,
-    ],
-  );
-}
-
-export async function tagAktualisieren(
-  db: DbClient,
-  userId: number,
-  tokens: string,
-  datum: string,
-  secret: string,
-  leicht = false,
-): Promise<LoginTag> {
-  const tag = await tagVoll(tokens, datum, { leicht });
-  await tagSpeichern(db, userId, tag);
-  await schlafSpeichern(db, userId, tag);
-  return tag;
-}
-
 /* ------------------------------------------------------------------- App */
 
-export function erstelleApp(konfig: Konfig, db: DbClient): express.Express {
+export function erstelleApp(
+  konfig: Konfig,
+  db: DbClient,
+  garmin: GarminDienste = standardGarminDienste,
+): express.Express {
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
@@ -201,162 +104,167 @@ export function erstelleApp(konfig: Konfig, db: DbClient): express.Express {
     senden(res, 200, { ok: true, version: konfig.version, sha: konfig.sha });
   });
 
-  /* -------------------------------------------------------------- Auth */
-
-  const registerSchema = z.object({
-    email: z.string().email().max(200),
-    passwort: z.string().min(8).max(200),
-  });
-
-  app.post('/api/auth/register', authLimit, async (req, res) => {
-    const geparst = registerSchema.safeParse(req.body);
-    if (!geparst.success) {
-      fehler(res, 'E-Mail und ein Passwort mit mindestens acht Zeichen sind nötig.');
-      return;
-    }
-    const { email, passwort } = geparst.data;
-    const hash = await bcrypt.hash(passwort, 10);
-    try {
-      const r = await db.query(
-        'INSERT INTO users (email, passwort_hash) VALUES ($1, $2) RETURNING id',
-        [email.toLowerCase(), hash],
-      );
-      const id = r.rows[0]?.id;
-      if (typeof id !== 'number') throw new Error('ohne ID');
-      senden(res, 201, { token: jwtSign(id, konfig.jwtSecret) });
-    } catch (e) {
-      if (String((e as { code?: string }).code) === '23505') {
-        fehler(res, 'Diese E-Mail ist bereits registriert.', 409);
-        return;
-      }
-      throw e;
-    }
-  });
-
-  app.post('/api/auth/login', authLimit, async (req, res) => {
-    const geparst = registerSchema.safeParse(req.body);
-    if (!geparst.success) {
-      fehler(res, 'E-Mail und Passwort fehlen oder sind unvollständig.');
-      return;
-    }
-    const r = await db.query('SELECT id, passwort_hash FROM users WHERE email = $1', [
-      geparst.data.email.toLowerCase(),
-    ]);
-    const zeile = r.rows[0] as { id: number; passwort_hash: string } | undefined;
-    const ok = zeile
-      ? await bcrypt.compare(geparst.data.passwort, zeile.passwort_hash)
-      : false;
-    if (!zeile || !ok) {
-      fehler(res, 'E-Mail oder Passwort ist falsch.', 401);
-      return;
-    }
-    senden(res, 200, { token: jwtSign(zeile.id, konfig.jwtSecret) });
+  registriereAuthUndProfil({
+    app,
+    konfig,
+    db,
+    auth,
+    authLimit,
+    schreibLimit,
+    garmin,
   });
 
   /* ------------------------------------------------------------ Garmin */
 
-  app.post('/api/garmin/login', auth, schreibLimit, async (req: AuthRequest, res) => {
-    const schema = z.object({ email: z.string().email(), passwort: z.string().min(1) });
-    const geparst = schema.safeParse(req.body);
-    if (!geparst.success) {
-      fehler(res, 'Garmin-E-Mail und Passwort sind nötig.');
-      return;
-    }
-    const ergebnis = await anmelden(
-      req.userId ?? 0,
-      geparst.data.email,
-      geparst.data.passwort,
-    );
-    if (ergebnis.status === 'ok') {
-      await tokensSpeichern(db, req.userId ?? 0, ergebnis.tokens, konfig.jwtSecret);
-      senden(res, 200, { status: 'ok' });
-      return;
-    }
-    senden(res, 200, ergebnis);
-  });
-
-  app.post('/api/garmin/mfa', auth, schreibLimit, async (req: AuthRequest, res) => {
-    const schema = z.object({ code: z.string().min(4).max(10) });
-    const geparst = schema.safeParse(req.body);
-    if (!geparst.success) {
-      fehler(res, 'Bestätigungscode fehlt.');
-      return;
-    }
-    const ergebnis = await bestaetigeMfa(req.userId ?? 0, geparst.data.code);
-    if (ergebnis.status === 'ok') {
-      await tokensSpeichern(db, req.userId ?? 0, ergebnis.tokens, konfig.jwtSecret);
-      senden(res, 200, { status: 'ok' });
-      return;
-    }
-    senden(res, 200, ergebnis);
-  });
-
   app.post('/api/garmin/abmelden', auth, async (req: AuthRequest, res) => {
     await db.query('DELETE FROM garmin_tokens WHERE user_id = $1', [req.userId]);
+    await db.query('DELETE FROM garmin_sync_status WHERE user_id = $1', [req.userId]);
     senden(res, 200, { ok: true });
   });
 
   app.get('/api/garmin/status', auth, async (req: AuthRequest, res) => {
-    const tokens = await tokensLaden(db, req.userId ?? 0, konfig.jwtSecret);
+    const userId = req.userId ?? 0;
+    const tokens = await tokensLaden(db, userId, konfig.jwtSecret);
     if (!tokens) {
       senden(res, 200, { verbunden: false });
       return;
     }
-    const heute = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+    const heute = ymdVorTagen(0);
     const r = await db.query(
       'SELECT daten_bis, aktualisiert FROM garmin_tage WHERE user_id = $1 AND datum = $2',
-      [req.userId, heute],
+      [userId, heute],
     );
+    const status = await db.query(
+      `SELECT last_run, last_success, report, fehler
+       FROM garmin_sync_status WHERE user_id = $1`,
+      [userId],
+    );
+    const sync = status.rows[0];
     senden(res, 200, {
       verbunden: true,
       datenBis: r.rows[0]?.daten_bis ?? null,
       letzteAktualisierung: r.rows[0]?.aktualisiert ?? null,
+      letzterSync: sync?.last_run ?? null,
+      letzterErfolg: sync?.last_success ?? null,
+      bericht: Array.isArray(sync?.report) ? sync.report : [],
+      syncFehler: sync?.fehler ?? null,
     });
   });
 
   app.post('/api/garmin/sync', auth, schreibLimit, async (req: AuthRequest, res) => {
-    const tokens = await tokensLaden(db, req.userId ?? 0, konfig.jwtSecret);
+    const userId = req.userId ?? 0;
+    const schema = z.object({ tage: z.number().int().min(1).max(90).optional() });
+    const geparst = schema.safeParse(req.body ?? {});
+    if (!geparst.success) {
+      fehler(res, 'tage muss eine ganze Zahl zwischen 1 und 90 sein.');
+      return;
+    }
+    const tage = geparst.data.tage ?? 7;
+    let tokens = await tokensLaden(db, userId, konfig.jwtSecret);
     if (!tokens) {
       fehler(res, 'Garmin ist nicht verbunden.', 409);
       return;
     }
-    const gueltig = await tokensGueltig(tokens);
+    const refreshSpeichern = async (neu: string): Promise<void> => {
+      tokens = neu;
+      await tokensSpeichern(db, userId, neu, konfig.jwtSecret);
+    };
+    const gueltig = await garmin.tokensGueltig(tokens, refreshSpeichern);
     if (!gueltig) {
+      await syncStatusSpeichern(db, userId, [{
+        endpunkt: 'Garmin-Sitzung',
+        ok: false,
+        fehler: 'Sitzung abgelaufen. Bitte Garmin neu anmelden.',
+      }], 'Garmin-Sitzung abgelaufen.');
       fehler(res, 'Die Garmin-Sitzung ist abgelaufen. Bitte neu anmelden.', 401);
       return;
     }
-    const schema = z.object({ tage: z.number().int().min(1).max(90).optional() });
-    const geparst = schema.safeParse(req.body ?? {});
-    const tage = geparst.success ? geparst.data.tage ?? 7 : 7;
-    const reihe = await historieVoll(tokens, tage);
+
+    const berichte: GarminEndpunktReport[] = [];
+    const heute = ymdVorTagen(0);
+    const aufgrund = new Set<string>();
+    for (let i = 0; i < tage; i += 1) aufgrund.add(ymdVorTagen(i));
+    const bestand = await db.query(
+      `SELECT to_char(datum, 'YYYY-MM-DD') AS datum, aktualisiert
+       FROM garmin_tage
+       WHERE user_id = $1 AND datum BETWEEN $2 AND $3`,
+      [userId, ymdVorTagen(tage - 1), heute],
+    );
+    for (const zeile of bestand.rows) {
+      const datum = String(zeile.datum ?? '').slice(0, 10);
+      const zeit = Date.parse(String(zeile.aktualisiert ?? ''));
+      if (datum !== heute && Number.isFinite(zeit) && Date.now() - zeit < 24 * 60 * 60_000) {
+        aufgrund.delete(datum);
+      }
+    }
+
+    const angefragteTage = aufgrund.size;
+    const reihe = await garmin.historieVoll(tokens, tage, refreshSpeichern, aufgrund);
     for (const tag of reihe) {
-      await tagSpeichern(db, req.userId ?? 0, tag);
-      await schlafSpeichern(db, req.userId ?? 0, tag);
+      await tagSpeichern(db, userId, tag);
+      await schlafSpeichern(db, userId, tag);
+      for (const bericht of tag.berichte ?? []) {
+        berichte.push({ ...bericht, datum: bericht.datum ?? tag.date });
+      }
     }
-    const acts = await aktivitaeten(tokens, tage);
-    for (const a of acts) {
-      const typObj = a.activityType as { typeKey?: unknown } | undefined;
-      await db.query(
-        `INSERT INTO garmin_aktivitaeten (
-           user_id, garmin_id, name, typ, start_ts, dauer_s, distanz_m, kcal
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-         ON CONFLICT (user_id, garmin_id) DO UPDATE SET (
-           name, typ, start_ts, dauer_s, distanz_m, kcal
-         ) = (EXCLUDED.name, EXCLUDED.typ, EXCLUDED.start_ts, EXCLUDED.dauer_s,
-              EXCLUDED.distanz_m, EXCLUDED.kcal)`,
-        [
-          req.userId,
-          String(a.activityId ?? a.id ?? a.uuid ?? ''),
-          typeof a.activityName === 'string' ? a.activityName : null,
-          typeof typObj?.typeKey === 'string' ? typObj.typeKey : null,
-          typeof a.startTimeLocal === 'string' ? a.startTimeLocal : null,
-          typeof a.duration === 'number' ? Math.round(a.duration) : null,
-          typeof a.distance === 'number' ? Math.round(a.distance) : null,
-          typeof a.calories === 'number' ? Math.round(a.calories) : null,
-        ],
-      );
+
+    const aktionsErgebnis = await garmin.aktivitaeten(tokens, tage, refreshSpeichern);
+    berichte.push(...aktionsErgebnis.berichte);
+    const mitDetails = await db.query(
+      `SELECT garmin_id FROM garmin_aktivitaeten
+       WHERE user_id = $1 AND details IS NOT NULL`,
+      [userId],
+    );
+    const vorhandeneDetails = new Set(mitDetails.rows.map((zeile) => String(zeile.garmin_id)));
+    let detailBudget = 5;
+    let gespeicherteAktivitaeten = 0;
+    for (const a of aktionsErgebnis.aktivitaeten) {
+      const id = String(a.activityId ?? a.id ?? a.uuid ?? '').trim();
+      if (!id) continue;
+      let details: Record<string, unknown> | null = null;
+      if (!vorhandeneDetails.has(id) && detailBudget > 0) {
+        detailBudget -= 1;
+        const detailErgebnis = await garmin.aktivitaetDetails(tokens, id, refreshSpeichern);
+        details = detailErgebnis.details;
+        berichte.push(detailErgebnis.bericht);
+      }
+      const summary = (a.summaryDTO ?? {}) as Record<string, unknown>;
+      const typObj = (a.activityType ?? a.activityTypeDTO ?? {}) as { typeKey?: unknown };
+      const hfAvg = zahl(a.averageHeartRate) ?? zahl(summary.averageHeartRate);
+      const hfMax = zahl(a.maxHeartRate) ?? zahl(summary.maxHeartRate);
+      const dauer = zahl(a.duration) ?? zahl(summary.duration);
+      const distanz = zahl(a.distance) ?? zahl(summary.distance);
+      const kcal = zahl(a.calories) ?? zahl(summary.calories);
+      await aktivitaetSpeichern(db, userId, {
+        id,
+        name: typeof a.activityName === 'string' ? a.activityName : null,
+        typ: typeof typObj.typeKey === 'string' ? typObj.typeKey : null,
+        startTs: typeof a.startTimeGMT === 'string'
+          ? a.startTimeGMT
+          : typeof a.startTimeLocal === 'string' ? a.startTimeLocal : null,
+        dauerS: dauer == null ? null : Math.round(dauer),
+        distanzM: distanz == null ? null : Math.round(distanz),
+        kcal: kcal == null ? null : Math.round(kcal),
+        hfAvg: hfAvg == null ? null : Math.round(hfAvg),
+        hfMax: hfMax == null ? null : Math.round(hfMax),
+        details,
+      });
+      gespeicherteAktivitaeten += 1;
     }
-    senden(res, 200, { tage: reihe.length, aktivitaeten: acts.length });
+
+    const fehlerhafte = berichte.filter((bericht) => !bericht.ok);
+    const syncFehler = fehlerhafte.length > 0
+      ? fehlerhafte.length + ' Garmin-Endpunkte waren nicht erreichbar. Vorhandene Werte blieben erhalten.'
+      : null;
+    await syncStatusSpeichern(db, userId, berichte, syncFehler);
+    senden(res, 200, {
+      ok: fehlerhafte.length === 0,
+      tage: reihe.length,
+      uebersprungen: Math.max(0, tage - angefragteTage),
+      aktivitaeten: gespeicherteAktivitaeten,
+      fehler: fehlerhafte.length,
+      berichte,
+    });
   });
 
   app.get('/api/garmin/tag/:datum', auth, async (req: AuthRequest, res) => {
@@ -398,8 +306,9 @@ export function erstelleApp(konfig: Konfig, db: DbClient): express.Express {
     const tage = Math.min(365, Math.max(1, Number(req.query.tage ?? 30)));
     const r = await db.query(
       `SELECT * FROM garmin_aktivitaeten WHERE user_id = $1
+       AND start_ts >= CURRENT_DATE - $2
        ORDER BY start_ts DESC LIMIT 200`,
-      [req.userId],
+      [req.userId, tage],
     );
     senden(res, 200, { aktivitaeten: r.rows, fensterTage: tage });
   });
@@ -414,7 +323,7 @@ export function erstelleApp(konfig: Konfig, db: DbClient): express.Express {
     }
     const eigene = await db.query(
       `SELECT * FROM eigene_lebensmittel
-       WHERE user_id = $1 AND name ILIKE '%' || $2 || '%'
+       WHERE user_id = $1 AND deleted_at IS NULL AND name ILIKE '%' || $2 || '%'
        ORDER BY name LIMIT 10`,
       [req.userId, q],
     );
@@ -487,7 +396,11 @@ export function erstelleApp(konfig: Konfig, db: DbClient): express.Express {
     eiweiss100: z.number().min(0).max(200).optional(),
     kohlen100: z.number().min(0).max(200).optional(),
     fett100: z.number().min(0).max(200).optional(),
+    ballaststoffe100: z.number().min(0).max(200).optional(),
+    zucker100: z.number().min(0).max(200).optional(),
+    salz100: z.number().min(0).max(200).optional(),
     portionG: z.number().min(0).max(5000).optional(),
+    portionLabel: z.string().max(80).optional(),
   });
 
   app.post('/api/ernaehrung/lebensmittel', auth, async (req: AuthRequest, res) => {
@@ -499,11 +412,14 @@ export function erstelleApp(konfig: Konfig, db: DbClient): express.Express {
     const d = geparst.data;
     const r = await db.query(
       `INSERT INTO eigene_lebensmittel (
-         user_id, name, marke, barcode, kcal100, eiweiss100, kohlen100, fett100, portion_g
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+         user_id, name, marke, barcode, kcal100, eiweiss100, kohlen100, fett100,
+         ballaststoffe100, zucker100, salz100, portion_g, portion_label
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
       [
         req.userId, d.name, d.marke ?? null, d.barcode ?? null, d.kcal100,
-        d.eiweiss100 ?? null, d.kohlen100 ?? null, d.fett100 ?? null, d.portionG ?? null,
+        d.eiweiss100 ?? null, d.kohlen100 ?? null, d.fett100 ?? null,
+        d.ballaststoffe100 ?? null, d.zucker100 ?? null, d.salz100 ?? null,
+        d.portionG ?? null, d.portionLabel ?? null,
       ],
     );
     senden(res, 201, { lebensmittel: r.rows[0] });
@@ -511,7 +427,7 @@ export function erstelleApp(konfig: Konfig, db: DbClient): express.Express {
 
   app.get('/api/ernaehrung/lebensmittel', auth, async (req: AuthRequest, res) => {
     const r = await db.query(
-      'SELECT * FROM eigene_lebensmittel WHERE user_id = $1 ORDER BY name LIMIT 200',
+      'SELECT * FROM eigene_lebensmittel WHERE user_id = $1 AND deleted_at IS NULL ORDER BY name LIMIT 200',
       [req.userId],
     );
     senden(res, 200, { lebensmittel: r.rows });
@@ -520,32 +436,31 @@ export function erstelleApp(konfig: Konfig, db: DbClient): express.Express {
   /* -------------------------------------------------------------- Sync */
 
   const trainingsSchema = z.object({
-    sessions: z
-      .array(
-        z.object({
-          clientId: z.string().min(6).max(80),
-          name: z.string().min(1).max(200),
-          planTag: z.string().max(60).optional(),
-          startIso: z.string(),
-          endIso: z.string().optional(),
-          dauerS: z.number().int().min(0).optional(),
-          notizen: z.string().max(4000).optional(),
-          saetze: z
-            .array(
-              z.object({
-                uebung: z.string().min(1).max(200),
-                satzNr: z.number().int().min(1),
-                wiederholungen: z.number().int().min(0).optional(),
-                gewichtKg: z.number().min(0).optional(),
-                rpe: z.number().min(0).max(10).optional(),
-                dauerS: z.number().int().min(0).optional(),
-                erledigt: z.boolean().optional(),
-              }),
-            )
-            .max(400),
-        }),
-      )
-      .max(20),
+    sessions: z.array(z.object({
+      clientId: z.string().min(6).max(80),
+      name: z.string().min(1).max(200),
+      planTag: z.string().max(60).optional(),
+      startIso: z.string(),
+      endIso: z.string().optional(),
+      dauerS: z.number().int().min(0).optional(),
+      notizen: z.string().max(4000).optional(),
+      feedbackJson: z.string().max(20000).optional(),
+      updatedIso: z.string().max(80).optional(),
+      saetze: z.array(z.object({
+        clientId: z.string().min(6).max(80).optional(),
+        uebung: z.string().min(1).max(200),
+        satzNr: z.number().int().min(1),
+        wiederholungen: z.number().int().min(0).optional(),
+        gewichtKg: z.number().min(0).optional(),
+        rpe: z.number().min(0).max(10).optional(),
+        dauerS: z.number().int().min(0).optional(),
+        erledigt: z.boolean().optional(),
+        templateExerciseId: z.number().int().positive().optional(),
+        restSec: z.number().int().min(0).max(3600).optional(),
+        notes: z.string().max(4000).optional(),
+        updatedIso: z.string().max(80).optional(),
+      })).max(400),
+    })).max(20),
   });
 
   app.post('/api/sync/training', auth, schreibLimit, async (req: AuthRequest, res) => {
@@ -558,33 +473,35 @@ export function erstelleApp(konfig: Konfig, db: DbClient): express.Express {
     for (const s of geparst.data.sessions) {
       const r = await db.query(
         `INSERT INTO trainings_sess (
-           user_id, client_id, name, plan_tag, start_ts, end_ts, dauer_s, notizen
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-         ON CONFLICT (client_id) DO UPDATE SET (
-           name, plan_tag, end_ts, dauer_s, notizen
-         ) = (EXCLUDED.name, EXCLUDED.plan_tag, EXCLUDED.end_ts, EXCLUDED.dauer_s, EXCLUDED.notizen)
-         RETURNING id`,
-        [
-          req.userId, s.clientId, s.name, s.planTag ?? null, s.startIso,
+           user_id, client_id, name, plan_tag, start_ts, end_ts, dauer_s, notizen,
+           feedback_json, updated_at, deleted_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,COALESCE($10, now()),NULL)
+         ON CONFLICT (user_id, client_id) DO UPDATE SET (
+           name, plan_tag, start_ts, end_ts, dauer_s, notizen,
+           feedback_json, updated_at, deleted_at
+         ) = (
+           EXCLUDED.name, EXCLUDED.plan_tag, EXCLUDED.start_ts, EXCLUDED.end_ts,
+           EXCLUDED.dauer_s, EXCLUDED.notizen, EXCLUDED.feedback_json,
+           EXCLUDED.updated_at, NULL
+         ) RETURNING id`,
+        [req.userId, s.clientId, s.name, s.planTag ?? null, s.startIso,
           s.endIso ?? null, s.dauerS ?? null, s.notizen ?? null,
-        ],
+          s.feedbackJson ?? null, s.updatedIso ?? null],
       );
       const sessId = r.rows[0]?.id;
       if (typeof sessId !== 'number') continue;
-      if (s.saetze.length) {
-        await db.query('DELETE FROM trainings_saetze WHERE sess_id = $1', [sessId]);
-        for (const satz of s.saetze) {
-          await db.query(
-            `INSERT INTO trainings_saetze (
-               sess_id, uebung, satz_nr, wiederholungen, gewicht_kg, rpe, dauer_s, erledigt
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-            [
-              sessId, satz.uebung, satz.satzNr, satz.wiederholungen ?? null,
-              satz.gewichtKg ?? null, satz.rpe ?? null, satz.dauerS ?? null,
-              satz.erledigt ?? null,
-            ],
-          );
-        }
+      await db.query('DELETE FROM trainings_saetze WHERE sess_id = $1', [sessId]);
+      for (const satz of s.saetze) {
+        await db.query(
+          `INSERT INTO trainings_saetze (
+             sess_id, client_id, uebung, satz_nr, wiederholungen, gewicht_kg, rpe,
+             dauer_s, erledigt, template_exercise_id, rest_sec, notes, updated_at
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,COALESCE($13, now()))`,
+          [sessId, satz.clientId ?? null, satz.uebung, satz.satzNr,
+            satz.wiederholungen ?? null, satz.gewichtKg ?? null, satz.rpe ?? null,
+            satz.dauerS ?? null, satz.erledigt ?? null, satz.templateExerciseId ?? null,
+            satz.restSec ?? 90, satz.notes ?? null, satz.updatedIso ?? null],
+        );
       }
       gespeichert += 1;
     }
@@ -592,22 +509,19 @@ export function erstelleApp(konfig: Konfig, db: DbClient): express.Express {
   });
 
   const cardioSchema = z.object({
-    aktivitaeten: z
-      .array(
-        z.object({
-          clientId: z.string().min(6).max(80),
-          typ: z.enum(['laufen', 'radfahren', 'wandern', 'sonstiges']),
-          startIso: z.string(),
-          dauerS: z.number().int().min(0),
-          distanzM: z.number().min(0),
-          kcal: z.number().int().min(0).optional(),
-          hfAvg: z.number().int().min(0).optional(),
-          hfMax: z.number().int().min(0).optional(),
-          notizen: z.string().max(4000).optional(),
-          track: z.array(z.tuple([z.number(), z.number(), z.number().optional()])).max(20000),
-        }),
-      )
-      .max(20),
+    aktivitaeten: z.array(z.object({
+      clientId: z.string().min(6).max(80),
+      typ: z.enum(['laufen', 'radfahren', 'wandern', 'sonstiges']),
+      startIso: z.string(),
+      dauerS: z.number().int().min(0),
+      distanzM: z.number().min(0),
+      kcal: z.number().int().min(0).optional(),
+      hfAvg: z.number().int().min(0).optional(),
+      hfMax: z.number().int().min(0).optional(),
+      notizen: z.string().max(4000).optional(),
+      updatedIso: z.string().max(80).optional(),
+      track: z.array(z.tuple([z.number(), z.number(), z.number().optional()])).max(20000),
+    })).max(20),
   });
 
   app.post('/api/sync/cardio', auth, schreibLimit, async (req: AuthRequest, res) => {
@@ -620,17 +534,20 @@ export function erstelleApp(konfig: Konfig, db: DbClient): express.Express {
     for (const a of geparst.data.aktivitaeten) {
       await db.query(
         `INSERT INTO cardio_aktivitaeten (
-           user_id, client_id, typ, start_ts, dauer_s, distanz_m, kcal, hf_avg, hf_max, notizen, track
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-         ON CONFLICT (client_id) DO UPDATE SET (
-           typ, dauer_s, distanz_m, kcal, hf_avg, hf_max, notizen, track
-         ) = (EXCLUDED.typ, EXCLUDED.dauer_s, EXCLUDED.distanz_m, EXCLUDED.kcal,
-              EXCLUDED.hf_avg, EXCLUDED.hf_max, EXCLUDED.notizen, EXCLUDED.track)`,
-        [
-          req.userId, a.clientId, a.typ, a.startIso, a.dauerS, a.distanzM,
+           user_id, client_id, typ, start_ts, dauer_s, distanz_m, kcal, hf_avg, hf_max,
+           notizen, track, updated_at, deleted_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,COALESCE($12, now()),NULL)
+         ON CONFLICT (user_id, client_id) DO UPDATE SET (
+           typ, start_ts, dauer_s, distanz_m, kcal, hf_avg, hf_max, notizen, track,
+           updated_at, deleted_at
+         ) = (
+           EXCLUDED.typ, EXCLUDED.start_ts, EXCLUDED.dauer_s, EXCLUDED.distanz_m,
+           EXCLUDED.kcal, EXCLUDED.hf_avg, EXCLUDED.hf_max, EXCLUDED.notizen,
+           EXCLUDED.track, EXCLUDED.updated_at, NULL
+         )`,
+        [req.userId, a.clientId, a.typ, a.startIso, a.dauerS, a.distanzM,
           a.kcal ?? null, a.hfAvg ?? null, a.hfMax ?? null, a.notizen ?? null,
-          JSON.stringify(a.track),
-        ],
+          JSON.stringify(a.track), a.updatedIso ?? null],
       );
       gespeichert += 1;
     }
@@ -638,21 +555,24 @@ export function erstelleApp(konfig: Konfig, db: DbClient): express.Express {
   });
 
   const ernahrungSchema = z.object({
-    eintraege: z
-      .array(
-        z.object({
-          clientId: z.string().min(6).max(80),
-          datum: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-          mahlzeit: z.enum(['fruehstueck', 'mittag', 'abend', 'snack']),
-          name: z.string().min(1).max(200),
-          gramm: z.number().min(0).optional(),
-          kcal: z.number().min(0),
-          eiweiss: z.number().min(0).optional(),
-          kohlenhydrate: z.number().min(0).optional(),
-          fett: z.number().min(0).optional(),
-        }),
-      )
-      .max(100),
+    eintraege: z.array(z.object({
+      clientId: z.string().min(6).max(80),
+      datum: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      mahlzeit: z.enum(['fruehstueck', 'mittag', 'abend', 'snack']),
+      name: z.string().min(1).max(200),
+      gramm: z.number().min(0).optional(),
+      kcal: z.number().min(0),
+      eiweiss: z.number().min(0).optional(),
+      kohlenhydrate: z.number().min(0).optional(),
+      fett: z.number().min(0).optional(),
+      foodId: z.number().int().positive().optional(),
+      portionAmount: z.number().min(0).optional(),
+      portionUnit: z.string().max(30).optional(),
+      ballaststoffe: z.number().min(0).optional(),
+      zucker: z.number().min(0).optional(),
+      salz: z.number().min(0).optional(),
+      updatedIso: z.string().max(80).optional(),
+    })).max(100),
   });
 
   app.post('/api/sync/ernaehrung', auth, schreibLimit, async (req: AuthRequest, res) => {
@@ -665,15 +585,27 @@ export function erstelleApp(konfig: Konfig, db: DbClient): express.Express {
     for (const e of geparst.data.eintraege) {
       await db.query(
         `INSERT INTO tagebuch (
-           user_id, client_id, datum, mahlzeit, name, gramm, kcal, eiweiss, kohlenhydrate, fett
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-         ON CONFLICT (client_id) DO UPDATE SET (
-           gramm, kcal, eiweiss, kohlenhydrate, fett
-         ) = (EXCLUDED.gramm, EXCLUDED.kcal, EXCLUDED.eiweiss, EXCLUDED.kohlenhydrate, EXCLUDED.fett)`,
-        [
-          req.userId, e.clientId, e.datum, e.mahlzeit, e.name, e.gramm ?? null,
+           user_id, client_id, datum, mahlzeit, name, gramm, kcal, eiweiss,
+           kohlenhydrate, fett, food_id, portion_amount, portion_unit,
+           ballaststoffe, zucker, salz, updated_at, deleted_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,
+                   COALESCE($17, now()),NULL)
+         ON CONFLICT (user_id, client_id) DO UPDATE SET (
+           datum, mahlzeit, name, gramm, kcal, eiweiss, kohlenhydrate, fett,
+           food_id, portion_amount, portion_unit, ballaststoffe, zucker, salz,
+           updated_at, deleted_at
+         ) = (
+           EXCLUDED.datum, EXCLUDED.mahlzeit, EXCLUDED.name, EXCLUDED.gramm,
+           EXCLUDED.kcal, EXCLUDED.eiweiss, EXCLUDED.kohlenhydrate, EXCLUDED.fett,
+           EXCLUDED.food_id, EXCLUDED.portion_amount, EXCLUDED.portion_unit,
+           EXCLUDED.ballaststoffe, EXCLUDED.zucker, EXCLUDED.salz,
+           EXCLUDED.updated_at, NULL
+         )`,
+        [req.userId, e.clientId, e.datum, e.mahlzeit, e.name, e.gramm ?? null,
           e.kcal, e.eiweiss ?? null, e.kohlenhydrate ?? null, e.fett ?? null,
-        ],
+          e.foodId ?? null, e.portionAmount ?? null, e.portionUnit ?? null,
+          e.ballaststoffe ?? null, e.zucker ?? null, e.salz ?? null,
+          e.updatedIso ?? null],
       );
       gespeichert += 1;
     }
@@ -688,7 +620,7 @@ export function erstelleApp(konfig: Konfig, db: DbClient): express.Express {
 
   app.post('/api/koerper', auth, schreibLimit, async (req: AuthRequest, res) => {
     const geparst = koerperSchema.safeParse(req.body);
-    if (!geparst.success || (!geparst.data.gewichtKg && !geparst.data.wasserMl)) {
+    if (!geparst.success || [geparst.data.gewichtKg, geparst.data.wasserMl].every((wert) => wert === undefined)) {
       fehler(res, 'Gewicht oder Wasser fehlt.');
       return;
     }
@@ -706,6 +638,8 @@ export function erstelleApp(konfig: Konfig, db: DbClient): express.Express {
     );
     senden(res, 200, { ok: true });
   });
+
+  registriereSyncV2({ app, db, auth, schreibLimit });
 
   /* ------------------------------------------------- Fehlerbehandlung */
 

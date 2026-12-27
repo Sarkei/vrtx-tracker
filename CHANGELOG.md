@@ -3,6 +3,83 @@
 Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 Format nach Keep a Changelog, Versionierung nach SemVer.
 
+## [1.1.0] - 2026-12-27
+
+### Hinzugefügt
+- Zentraler App-Einstieg mit Garmin-Anmeldung inklusive MFA und der Alternative
+  „Ohne Garmin fortfahren“.
+- VRTX-Registrierung und -Anmeldung mit validierter Adresse des eigenen
+  Backends sowie rein lokale Nutzung ohne Konto und Server.
+- Vierstufiges Onboarding für Anzeigename, Hauptziel, Training, Körperdaten und
+  Kalorienziel.
+- Personalisierte lokale Start-, Gesundheits-, Trainings-, Cardio- und
+  Ernährungsseiten; Garmin-Daten sind ein optionaler Zusatzbereich.
+- Trainingsbibliothek, wiederverwendbare Vorlagen, regelbasierter Plangenerator,
+  persistente Trainingseinheiten, Resume und aktive Trainingsleiste.
+- Adaptive Trainingsempfehlungen mit Progressive Overload, Deload und
+  nachvollziehbarer Begründung auf Basis des erfassten Trainingsfeedbacks.
+- Ernährungs-Schnellerfassung mit deterministischem Mengenparser, Portionen,
+  Mikro-Nährstoffen und Mahlzeitenvorlagen.
+- Garmin-Endpunktberichte, inkrementelle Historie, begrenzte Aktivitätsdetails,
+  Status- und Aktivitätskarten mit Herzfrequenz und gefilterten Details.
+- Dark-Lab-Farbsystem mit Graphit und Voltgrün #C7F464.
+- Wiederherstellung von Garmin-only-Konten über ein separat festlegbares
+  VRTX-Passwort.
+
+### Geändert
+- VRTX-Konto, Synchronisation, Server und Garmin sind in den Einstellungen
+  verständlich getrennt.
+- Lokale Datenbanken sind nach Identität getrennt. Bestehende Installationen
+  behalten ihre Daten; ein späteres Konto übernimmt lokale Daten nicht still.
+- Drift-Schema 1 wird daten-erhaltend auf 2 migriert; Postgres wird additiv bis
+  Version 3 migriert. Sync unterstützt Updates, Löschungen und Tombstones.
+- Garmin-Hintergrundabruf erfolgt im 30-Minuten-Takt mit vollem Abruf alle sechs
+  Stunden; frische Historie wird übersprungen und Aktivitätsdetails begrenzt.
+- Buttons, Chips, Karten, Abstände und maximale Inhaltsbreiten sind zwischen
+  den Seiten und Farbschemata vereinheitlicht.
+- App-Version 1.1.0+110 und Server-Version 1.1.0.
+
+### Behoben
+- Garmin ist keine Voraussetzung mehr für Onboarding oder lokale Funktionen.
+- Technischer Sync-Abbruch, fachlicher Teilausfall und vollständiger Erfolg
+  werden getrennt gemeldet; erfolgreiche Garmin-Bestandswerte bleiben erhalten.
+- Offene Satzänderungen werden vor dem Trainingsfeedback gespeichert; Resume
+  erzeugt keine doppelte Session.
+- Ernährungsdialoge und Garmin-/Schlafkarten bleiben bei 320 px ohne Overflow.
+- Async-Kontextzugriffe nach dem Verwerfen von Widgets sind durch mounted-Prüfungen
+  abgesichert; die statische Flutter-Analyse ist ohne Befund.
+- Legacy-Zielwerte wie `muskelaufbau` werden zu `muskeln` migriert; unbekannte
+  Werte fallen auf eine definierte Standardwahl zurück.
+- „Konto hinzufügen“ öffnete fälschlich den Abmeldedialog. Beide zugehörigen
+  Aktionen erklären jetzt den Konto-Wechsel und die nicht automatische
+  Datenübernahme.
+- Restkalorien zeigen Betrag, Einheit und Bedeutung; Cardio-Aktivitäten
+  verwenden korrekten Singular und Plural.
+- Der Hilfetext zur Server-Adresse wird auf schmalen Displays vollständig
+  umgebrochen.
+
+### Sicherheit
+- JWT-Migration aus SharedPreferences in den plattformsicheren Schlüsselspeicher.
+- Dedizierter Android-Release-Schlüssel außerhalb des Repositories; APK und App
+  Bundle verwenden denselben Schlüssel, fehlende Signing-Konfiguration bricht
+  den Build ab.
+- Additive Postgres-Migration für Garmin-only-Konten, Profile und Onboarding.
+- Kurzlebige, einmalig verwendbare MFA-Flows und persistierte Garmin-Token-
+  Erneuerung ohne Protokollierung von Zugangsdaten.
+- Garmin-Persistenz überschreibt vorhandene Werte nicht mit leeren Teildaten.
+
+### Verifikation am 27.12.2026
+- Flutter-Analyse ohne Befund, 82 von 82 Flutter-Tests sowie TypeScript-Check,
+  Backend-Build und 50 von 50 Backend-Tests erfolgreich.
+- Visuelle Suite mit 72 von 72 Tests und 88 hash-identischen Goldens; zwei
+  dokumentierte Reviewrunden über 24 Kontaktabzüge ohne offenen visuellen Befund.
+- Android Release-APK und App Bundle lokal mit dem dedizierten Schlüssel erzeugt;
+  Signaturen, Paketmetadaten, Zipalign und 16-KB-Ausrichtung statisch geprüft.
+- Actionlint ohne Befund für sämtliche Workflows.
+- Nicht ausgeführt: native Laufzeittests auf physischem Android und unter
+  Windows sowie ein echter Garmin-Livetest. Play-Store-Veröffentlichung und
+  Produktions-Deploy sind nicht Bestandteil dieses Releases.
+
 ## [1.0.1] - 2026-12-24
 
 ### Behoben

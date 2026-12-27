@@ -1,0 +1,24 @@
+
+// VRTX Release-Signing. import java.util.Properties muss am Dateianfang stehen.
+val vrtxKeystoreProperties = Properties()
+val vrtxKeystorePropertiesFile = rootProject.file("key.properties")
+if (!vrtxKeystorePropertiesFile.exists()) {
+    throw GradleException("VRTX Release-Signing: android/key.properties fehlt")
+}
+vrtxKeystoreProperties.load(vrtxKeystorePropertiesFile.inputStream())
+
+android {
+    signingConfigs {
+        create("vrtxRelease") {
+            keyAlias = vrtxKeystoreProperties.getProperty("keyAlias")
+            keyPassword = vrtxKeystoreProperties.getProperty("keyPassword")
+            storeFile = file(vrtxKeystoreProperties.getProperty("storeFile"))
+            storePassword = vrtxKeystoreProperties.getProperty("storePassword")
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.getByName("vrtxRelease")
+        }
+    }
+}

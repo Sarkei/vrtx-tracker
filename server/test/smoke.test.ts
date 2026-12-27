@@ -5,41 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { erstelleApp } from '../src/server.ts';
-import type { DbClient } from '../src/db.ts';
 import type { Konfig } from '../src/config.ts';
-
-interface FakeZeile {
-  [spalte: string]: unknown;
-}
-
-class FakeDb implements DbClient {
-  users = new Map<string, FakeZeile>();
-  inserts: string[] = [];
-
-  async query(text: string, _params?: unknown[]): Promise<{ rows: FakeZeile[]; rowCount: number }> {
-    const sql = text.trim();
-    this.inserts.push(sql.slice(0, 60));
-    if (sql.startsWith('INSERT INTO users')) {
-      const email = String(_params?.[0] ?? '');
-      this.users.set(email, { id: 1, email, passwort_hash: _params?.[1] });
-      return { rows: [{ id: 1 }], rowCount: 1 };
-    }
-    if (sql.startsWith('SELECT id, passwort_hash FROM users')) {
-      const zeile = this.users.get(String(_params?.[0] ?? ''));
-      return { rows: zeile ? [zeile] : [], rowCount: zeile ? 1 : 0 };
-    }
-    if (sql.startsWith('SELECT tokens_enc FROM garmin_tokens')) {
-      return { rows: [], rowCount: 0 };
-    }
-    if (sql.startsWith('INSERT INTO trainings_sess')) {
-      return { rows: [{ id: 7 }], rowCount: 1 };
-    }
-    if (sql.startsWith('SELECT') && sql.includes('eigene_lebensmittel')) {
-      return { rows: [], rowCount: 0 };
-    }
-    return { rows: [], rowCount: 0 };
-  }
-}
+import { FakeDb } from './fake-db.ts';
 
 const konfig: Konfig = {
   port: 0,

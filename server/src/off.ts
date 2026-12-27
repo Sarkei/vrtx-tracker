@@ -11,6 +11,9 @@ export interface OffLebensmittel {
   eiweiss100: number | null;
   kohlen100: number | null;
   fett100: number | null;
+  ballaststoffe100: number | null;
+  zucker100: number | null;
+  salz100: number | null;
   portionG: number | null;
 }
 
@@ -52,6 +55,9 @@ export function normalisiere(p: Record<string, unknown>): OffLebensmittel | null
     eiweiss100: zahl(nutriments['proteins_100g']),
     kohlen100: zahl(nutriments['carbohydrates_100g']),
     fett100: zahl(nutriments['fat_100g']),
+    ballaststoffe100: zahl(nutriments['fiber_100g']),
+    zucker100: zahl(nutriments['sugars_100g']),
+    salz100: zahl(nutriments['salt_100g']),
     portionG: portionG != null && portionG > 0 ? portionG : null,
   };
 }

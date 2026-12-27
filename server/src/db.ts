@@ -1,14 +1,10 @@
 /**
- * Postgres-Zugriff und Migration. Alle Aufrufer arbeiten gegen das schmale
- * DbClient-Interface, damit Tests einen Fake-Pool einschleusen können.
+ * Postgres-Zugriff und versionierte Migrationen. Alle Aufrufer arbeiten gegen
+ * das schmale DbClient-Interface, damit Tests einen Fake-Pool einschleusen können.
  */
 import { Pool } from 'pg';
 import { liesKonfig } from './config.js';
 
-/**
- * Schmaler Ergebnistyp statt pg.QueryResult, damit Test-Fakes ohne die
- * pg-eigenen Pflichtfelder (command, oid, fields) zuweisbar bleiben.
- */
 export type AbfrageErgebnis = { rows: any[]; rowCount: number };
 
 export type DbClient = {
@@ -27,14 +23,17 @@ export function erstellePool(): Pool {
   });
 }
 
-const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 3;
 
-export async function migration(db: DbClient): Promise<void> {
-  await db.query(`CREATE TABLE IF NOT EXISTS meta (schluessel text primary key, wert text)`);
-  const hat = await db.query(`SELECT wert FROM meta WHERE schluessel = 'schema_version'`);
-  const aktuell = Number(hat.rows[0]?.wert ?? 0);
-  if (aktuell >= SCHEMA_VERSION) return;
+async function versionSetzen(db: DbClient, version: number): Promise<void> {
+  await db.query(
+    `INSERT INTO meta (schluessel, wert) VALUES ('schema_version', $1)
+     ON CONFLICT (schluessel) DO UPDATE SET wert = $1`,
+    [String(version)],
+  );
+}
 
+async function basisSchema(db: DbClient): Promise<void> {
   await db.query(`
     CREATE TABLE IF NOT EXISTS users (
       id serial primary key,
@@ -131,9 +130,141 @@ export async function migration(db: DbClient): Promise<void> {
       primary key (user_id, datum)
     );
   `);
-  await db.query(
-    `INSERT INTO meta (schluessel, wert) VALUES ('schema_version', $1)
-     ON CONFLICT (schluessel) DO UPDATE SET wert = $1`,
-    [String(SCHEMA_VERSION)],
-  );
+}
+
+/**
+ * Migration 2 ist additiv und erhält alle Bestandskonten und Trainingsdaten.
+ * Frischinstallationen durchlaufen bewusst denselben Pfad wie Bestandsysteme.
+ */
+export async function migration(db: DbClient): Promise<void> {
+  await db.query(`CREATE TABLE IF NOT EXISTS meta (schluessel text primary key, wert text)`);
+  const hat = await db.query(`SELECT wert FROM meta WHERE schluessel = 'schema_version'`);
+  let aktuell = Number(hat.rows[0]?.wert ?? 0);
+
+  if (aktuell === 0) {
+    await basisSchema(db);
+    await versionSetzen(db, 1);
+    aktuell = 1;
+  }
+
+  if (aktuell < 2) {
+    await db.query('ALTER TABLE users ALTER COLUMN passwort_hash DROP NOT NULL');
+    await db.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_provider text not null default 'password'`);
+    await db.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name text not null default ''`);
+    await db.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS onboarding_completed boolean not null default false');
+    await db.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS onboarding_version integer not null default 0');
+    await db.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_json jsonb not null default '{}'::jsonb`);
+    await db.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS garmin_email text');
+    await db.query(`CREATE UNIQUE INDEX IF NOT EXISTS users_garmin_email_eindeutig
+      ON users (garmin_email) WHERE garmin_email IS NOT NULL`);
+    await versionSetzen(db, 2);
+  }
+
+  if (aktuell < 3) {
+    await db.query(`
+      ALTER TABLE trainings_sess ADD COLUMN IF NOT EXISTS feedback_json jsonb;
+      ALTER TABLE trainings_sess ADD COLUMN IF NOT EXISTS updated_at timestamptz;
+      ALTER TABLE trainings_sess ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+      ALTER TABLE trainings_saetze ADD COLUMN IF NOT EXISTS client_id text;
+      ALTER TABLE trainings_saetze ADD COLUMN IF NOT EXISTS template_exercise_id integer;
+      ALTER TABLE trainings_saetze ADD COLUMN IF NOT EXISTS rest_sec integer not null default 90;
+      ALTER TABLE trainings_saetze ADD COLUMN IF NOT EXISTS notes text;
+      ALTER TABLE trainings_saetze ADD COLUMN IF NOT EXISTS updated_at timestamptz;
+      ALTER TABLE cardio_aktivitaeten ADD COLUMN IF NOT EXISTS updated_at timestamptz;
+      ALTER TABLE cardio_aktivitaeten ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+      ALTER TABLE tagebuch ADD COLUMN IF NOT EXISTS food_id integer;
+      ALTER TABLE tagebuch ADD COLUMN IF NOT EXISTS portion_amount numeric;
+      ALTER TABLE tagebuch ADD COLUMN IF NOT EXISTS portion_unit text;
+      ALTER TABLE tagebuch ADD COLUMN IF NOT EXISTS ballaststoffe numeric;
+      ALTER TABLE tagebuch ADD COLUMN IF NOT EXISTS zucker numeric;
+      ALTER TABLE tagebuch ADD COLUMN IF NOT EXISTS salz numeric;
+      ALTER TABLE tagebuch ADD COLUMN IF NOT EXISTS updated_at timestamptz;
+      ALTER TABLE tagebuch ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+      ALTER TABLE eigene_lebensmittel ADD COLUMN IF NOT EXISTS ballaststoffe100 numeric;
+      ALTER TABLE eigene_lebensmittel ADD COLUMN IF NOT EXISTS zucker100 numeric;
+      ALTER TABLE eigene_lebensmittel ADD COLUMN IF NOT EXISTS salz100 numeric;
+      ALTER TABLE eigene_lebensmittel ADD COLUMN IF NOT EXISTS portion_label text;
+      ALTER TABLE eigene_lebensmittel ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+      ALTER TABLE garmin_aktivitaeten ADD COLUMN IF NOT EXISTS hf_avg integer;
+      ALTER TABLE garmin_aktivitaeten ADD COLUMN IF NOT EXISTS hf_max integer;
+      ALTER TABLE garmin_aktivitaeten ADD COLUMN IF NOT EXISTS details jsonb;
+      ALTER TABLE garmin_aktivitaeten ADD COLUMN IF NOT EXISTS updated_at timestamptz not null default now();
+      ALTER TABLE trainings_sess DROP CONSTRAINT IF EXISTS trainings_sess_client_id_key;
+      ALTER TABLE cardio_aktivitaeten DROP CONSTRAINT IF EXISTS cardio_aktivitaeten_client_id_key;
+      ALTER TABLE tagebuch DROP CONSTRAINT IF EXISTS tagebuch_client_id_key;
+      CREATE UNIQUE INDEX IF NOT EXISTS trainings_sess_user_client ON trainings_sess(user_id, client_id);
+      CREATE UNIQUE INDEX IF NOT EXISTS cardio_user_client ON cardio_aktivitaeten(user_id, client_id);
+      CREATE UNIQUE INDEX IF NOT EXISTS tagebuch_user_client ON tagebuch(user_id, client_id);
+      CREATE TABLE IF NOT EXISTS training_vorlagen (
+        id serial primary key,
+        user_id integer not null references users(id) on delete cascade,
+        client_id text not null,
+        name text not null,
+        description text,
+        focus text,
+        estimated_minutes integer not null default 45,
+        created_at timestamptz not null default now(),
+        updated_at timestamptz not null default now(),
+        deleted_at timestamptz,
+        unique(user_id, client_id)
+      );
+      CREATE TABLE IF NOT EXISTS training_vorlagen_uebungen (
+        id serial primary key,
+        vorlage_id integer not null references training_vorlagen(id) on delete cascade,
+        name text not null,
+        muscle_group text,
+        sort_index integer not null default 0,
+        target_sets integer not null default 3,
+        reps_min integer not null default 8,
+        reps_max integer not null default 12,
+        weight_kg numeric,
+        rpe numeric,
+        rest_sec integer not null default 90,
+        notes text
+      );
+      CREATE TABLE IF NOT EXISTS mahlzeiten_vorlagen (
+        id serial primary key,
+        user_id integer not null references users(id) on delete cascade,
+        client_id text not null,
+        name text not null,
+        mahlzeit text not null,
+        created_at timestamptz not null default now(),
+        updated_at timestamptz not null default now(),
+        deleted_at timestamptz,
+        unique(user_id, client_id)
+      );
+      CREATE TABLE IF NOT EXISTS mahlzeiten_vorlagen_items (
+        id serial primary key,
+        vorlage_id integer not null references mahlzeiten_vorlagen(id) on delete cascade,
+        food_id integer,
+        name text not null,
+        gramm numeric,
+        portion_amount numeric,
+        portion_unit text,
+        kcal numeric not null,
+        eiweiss numeric,
+        kohlenhydrate numeric,
+        fett numeric,
+        ballaststoffe numeric,
+        zucker numeric,
+        salz numeric,
+        sort_index integer not null default 0
+      );
+      CREATE TABLE IF NOT EXISTS sync_tombstones (
+        user_id integer not null references users(id) on delete cascade,
+        entity_type text not null,
+        entity_id text not null,
+        deleted_at timestamptz not null default now(),
+        primary key(user_id, entity_type, entity_id)
+      );
+      CREATE TABLE IF NOT EXISTS garmin_sync_status (
+        user_id integer primary key references users(id) on delete cascade,
+        last_run timestamptz not null default now(),
+        last_success timestamptz,
+        report jsonb not null default '[]'::jsonb,
+        fehler text
+      );
+    `);
+    await versionSetzen(db, 3);
+  }
 }

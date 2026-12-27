@@ -1,10 +1,9 @@
 name: Android-APK
 
-# Baut bei jedem Tag v* eine installierbare APK und hängt sie ans Release.
-# Das Android-Gerüst wird je Lauf frisch erzeugt (flutter create) und danach
-# mit den eingecheckten Overlays (Manifest, Widgets, Farben) überlagert.
-# Signiert wird mit dem Debug-Schlüssel: für Selbsthosting ausreichend,
-# für den Play Store wäre ein eigener Keystore zu hinterlegen.
+# Baut bei jedem Tag v* eine installierbare APK und ein App Bundle und haengt
+# beide ans Release. Das Android-Geruest wird je Lauf frisch erzeugt und danach
+# mit den eingecheckten Overlays ueberlagert. Release-Builds verwenden
+# ausschliesslich den dedizierten VRTX-Keystore aus den Actions-Secrets.
 
 on:
   push:
@@ -17,7 +16,7 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
 
@@ -31,14 +30,12 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Android-Gerüst erzeugen und überlagern
+      - name: Android-Geruest erzeugen und ueberlagern
         run: |
           set -euo pipefail
           flutter create --platforms=android --org com.sarkei --project-name vrtx_tracker .
           cp -r platform-overlays/android/. android/
-          # Core Library Desugaring ist Pflicht fuer flutter_local_notifications;
-          # das frisch erzeugte Gradle-Geruest kennt es nicht, daher anhaengen.
-          # Beide DSL-Varianten abdecken, je nach Flutter-Template.
+          rm -f test/widget_test.dart
           if [ -f android/app/build.gradle ]; then
             echo '
             // Core Library Desugaring (flutter_local_notifications)
@@ -68,6 +65,35 @@ jobs:
             exit 1
           fi
 
+      - name: Release-Signing konfigurieren
+        env:
+          KEYSTORE_BASE64: ${{ secrets.VRTX_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.VRTX_ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.VRTX_ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.VRTX_ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_BASE64:?VRTX_ANDROID_KEYSTORE_BASE64 fehlt}"
+          : "${KEYSTORE_PASSWORD:?VRTX_ANDROID_KEYSTORE_PASSWORD fehlt}"
+          : "${KEY_PASSWORD:?VRTX_ANDROID_KEY_PASSWORD fehlt}"
+          : "${KEY_ALIAS:?VRTX_ANDROID_KEY_ALIAS fehlt}"
+          if [ ! -f android/app/build.gradle.kts ]; then
+            echo "Release-Signing erfordert das Kotlin-Gradle-Buildscript" >&2
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=${KEYSTORE_PASSWORD}
+          keyPassword=${KEY_PASSWORD}
+          keyAlias=${KEY_ALIAS}
+          storeFile=upload-keystore.jks
+          EOF
+          if ! grep -q '^import java.util.Properties$' android/app/build.gradle.kts; then
+            sed -i '1i import java.util.Properties' android/app/build.gradle.kts
+          fi
+          cat platform-overlays/android/release-signing.gradle.kts.snippet >> android/app/build.gradle.kts
+
       - name: Version setzen
         id: version
         run: |
@@ -75,14 +101,21 @@ jobs:
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             VERSION="${GITHUB_REF_NAME#v}"
           else
-            VERSION="0.0.0"
+            VERSION=$(grep -m 1 '^version: ' pubspec.yaml)
+            VERSION=${VERSION#version: }
+            VERSION=${VERSION%%+*}
           fi
           CODE=$(echo "$VERSION" | tr -d '.')
+          if [ -z "$VERSION" ] || [ -z "$CODE" ] || [ "$CODE" = "0" ]; then
+            echo "Version oder Version-Code konnte nicht bestimmt werden" >&2
+            exit 1
+          fi
           sed -i "s/^version: .*/version: ${VERSION}+${CODE}/" pubspec.yaml
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "Baue VRTX Tracker $VERSION"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "Baue VRTX Tracker $VERSION+$CODE"
 
-      - name: Abhängigkeiten
+      - name: Abhaengigkeiten
         run: |
           set -euo pipefail
           flutter pub get
@@ -94,7 +127,7 @@ jobs:
           set -euo pipefail
           if [ -f android/build.gradle ]; then
             echo "
-            // MLKit und CameraX mit 16-KB-Seitenausrichtung erzwingen (Pixel-10-Geraete)
+            // MLKit und CameraX mit 16-KB-Seitenausrichtung erzwingen
             subprojects {
                 configurations.all {
                     resolutionStrategy {
@@ -109,7 +142,7 @@ jobs:
             " >> android/build.gradle
           elif [ -f android/build.gradle.kts ]; then
             echo '
-            // MLKit und CameraX mit 16-KB-Seitenausrichtung erzwingen (Pixel-10-Geraete)
+            // MLKit und CameraX mit 16-KB-Seitenausrichtung erzwingen
             subprojects {
                 configurations.all {
                     resolutionStrategy {
@@ -127,25 +160,68 @@ jobs:
             exit 1
           fi
 
-      - name: APK bauen
-        run: flutter build apk --release
-
-      - name: Benennen
+      - name: APK und App Bundle bauen
         run: |
           set -euo pipefail
-          V="${{ steps.version.outputs.version }}"
-          mv build/app/outputs/flutter-apk/app-release.apk "VRTX-Tracker-${V}.apk"
-          ls -la "VRTX-Tracker-${V}.apk"
+          flutter build apk --release
+          flutter build appbundle --release
 
-      - name: Ans Release hängen
+      - name: Artefakte verifizieren
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: |
+          set -euo pipefail
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          APKSIGNER=$(find "$SDK_ROOT/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          AAPT=$(find "$SDK_ROOT/build-tools" -name aapt -type f | sort -V | tail -n 1)
+          ZIPALIGN=$(find "$SDK_ROOT/build-tools" -name zipalign -type f | sort -V | tail -n 1)
+          python3 tool/verify_android_artifacts.py "$APK" "$AAB"
+          "$APKSIGNER" verify --verbose --min-sdk-version 24 "$APK" > apk-signature.txt
+          cat apk-signature.txt
+          grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true' apk-signature.txt
+          "$ZIPALIGN" -c -P 16 4 "$APK"
+          "$AAPT" dump badging "$APK" > apk-badging.txt
+          grep -q "package: name='com.sarkei.vrtx_tracker' versionCode='${VERSION_CODE}' versionName='${VERSION}'" apk-badging.txt
+          grep -q "launchable-activity: name='com.sarkei.vrtx_tracker.MainActivity'" apk-badging.txt
+          jarsigner -verify "$AAB" > aab-jarsigner.txt 2>&1
+          cat aab-jarsigner.txt
+          grep -q 'jar verified' aab-jarsigner.txt
+          echo "Android-Artefakte erfolgreich verifiziert"
+
+      - name: Signing-Dateien entfernen
+        if: always()
+        run: |
+          rm -f android/app/upload-keystore.jks android/key.properties apk-badging.txt apk-signature.txt aab-jarsigner.txt
+
+      - name: Artefakte benennen und hashen
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          mv build/app/outputs/flutter-apk/app-release.apk "VRTX-Tracker-${VERSION}.apk"
+          mv build/app/outputs/bundle/release/app-release.aab "VRTX-Tracker-${VERSION}.aab"
+          sha256sum "VRTX-Tracker-${VERSION}.apk" "VRTX-Tracker-${VERSION}.aab" > SHA256SUMS.txt
+          ls -lh "VRTX-Tracker-${VERSION}.apk" "VRTX-Tracker-${VERSION}.aab" SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Ans Release haengen
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v3.1.1
         with:
-          files: VRTX-Tracker-*.apk
+          files: |
+            VRTX-Tracker-*.apk
+            VRTX-Tracker-*.aab
+            SHA256SUMS.txt
 
-      - name: Artefakt (manuelle Läufe)
+      - name: Artefakte bei manuellen Laeufen
         if: "!startsWith(github.ref, 'refs/tags/v')"
         uses: actions/upload-artifact@v4
         with:
-          name: vrtx-apk
-          path: VRTX-Tracker-*.apk
+          name: vrtx-android-release
+          path: |
+            VRTX-Tracker-*.apk
+            VRTX-Tracker-*.aab
+            SHA256SUMS.txt

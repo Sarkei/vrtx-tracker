@@ -1,0 +1,408 @@
+import 'dart:async';
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:clock/clock.dart';
+import '../../data/db.dart';
+import '../../state/app_state.dart';
+import '../cardio/cardio_screen.dart';
+import '../common.dart';
+import 'plan_generator_dialog.dart';
+import 'session_screen.dart';
+import 'template_editor_screen.dart';
+import 'training_screen.dart' show PlanEditorScreen;
+
+/// Dark-Lab-Trainingszentrale: aktive Einheit, Vorlagen, Pläne und Verlauf.
+class TrainingHubScreen extends ConsumerWidget {
+  const TrainingHubScreen({super.key});
+  static const _wochentage = [
+    'Montag',
+    'Dienstag',
+    'Mittwoch',
+    'Donnerstag',
+    'Freitag',
+    'Samstag',
+    'Sonntag'
+  ];
+
+  void _open(BuildContext context, Widget page) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+  }
+
+  Future<void> _generator(BuildContext context) async {
+    await showDialog<bool>(
+        context: context, builder: (_) => const PlanGeneratorDialog());
+  }
+
+  Future<void> _neuerManuellerPlan(BuildContext context, WidgetRef ref) async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Neuer manueller Trainingsplan'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            labelText: 'Planname',
+            hintText: 'z. B. Push/Pull/Beine',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Anlegen'),
+          ),
+        ],
+      ),
+    );
+    unawaited(Future<void>.delayed(
+        const Duration(milliseconds: 300), controller.dispose));
+    if (name == null || name.isEmpty || !context.mounted) return;
+    final db = ref.read(dbProvider);
+    final id =
+        await db.into(db.workoutPlans).insert(WorkoutPlansCompanion.insert(
+              name: name,
+              adaptive: const Value(false),
+            ));
+    if (!context.mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => PlanEditorScreen(planId: id, planName: name),
+    ));
+  }
+
+  Future<void> _deleteTemplate(
+      BuildContext context, WidgetRef ref, VorlageMitUebungen v) async {
+    final bestaetigt = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Trainingsvorlage löschen?'),
+        content: Text(
+            '„${v.vorlage.name}“ wird entfernt. Absolvierte Einheiten bleiben erhalten.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Abbrechen')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Löschen')),
+        ],
+      ),
+    );
+    if (bestaetigt != true || !context.mounted) return;
+    final db = ref.read(dbProvider);
+    final jetzt = clock.now();
+    await db.transaction(() async {
+      await (db.update(db.workoutTemplates)
+            ..where((t) => t.id.equals(v.vorlage.id)))
+          .write(
+        WorkoutTemplatesCompanion(
+            deletedAt: Value(jetzt),
+            updatedAt: Value(jetzt),
+            synced: const Value(false)),
+      );
+      await (db.delete(db.templateExercises)
+            ..where((t) => t.templateId.equals(v.vorlage.id)))
+          .go();
+      await db.tombstone('training_template', v.vorlage.clientId);
+    });
+    unawaited(pushUngesichert(ref));
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final aktiv = ref.watch(aktiveSessionProvider);
+    final vorlagen = ref.watch(trainingsVorlagenProvider);
+    final plaene = ref.watch(plaeneProvider);
+    final verlauf = ref.watch(sessionsVerlaufProvider);
+    final syncStatus = ref.watch(syncStatusProvider);
+    final aktiveSession = aktiv.valueOrNull;
+
+    return Scaffold(
+      body: SafeArea(
+        child: VrtxPage(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+          children: [
+            VrtxSeitenKopf(
+              titel: 'Training',
+              beschreibung:
+                  'Trainiere frei, nach Vorlage oder mit einem adaptiven Wochenplan. Deine aktive Einheit bleibt gespeichert.',
+              aktion: IconButton.filledTonal(
+                tooltip: 'Cardio öffnen',
+                onPressed: () => _open(context, const CardioScreen()),
+                icon: const Icon(Icons.directions_run),
+              ),
+            ),
+            if (aktiveSession != null)
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primaryContainer,
+                  border:
+                      Border.all(color: Theme.of(context).colorScheme.primary),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('AKTIVE EINHEIT',
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                            color: Theme.of(context).colorScheme.primary)),
+                    const SizedBox(height: 8),
+                    Text(aktiveSession.name,
+                        style: Theme.of(context).textTheme.headlineMedium),
+                    const SizedBox(height: 8),
+                    Text(
+                        'Gestartet ${aktiveSession.startedAt.toIso8601String().substring(0, 16).replaceAll('T', ' ')} Uhr. Alle bisher erfassten Sätze sind gespeichert.'),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: () => _open(
+                          context, SessionScreen(sessionId: aktiveSession.id)),
+                      icon: const Icon(Icons.play_arrow),
+                      label: const Text('Training fortsetzen'),
+                    ),
+                  ],
+                ),
+              )
+            else
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surface,
+                  border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Bereit für die nächste Einheit',
+                        style: Theme.of(context).textTheme.headlineMedium),
+                    const SizedBox(height: 8),
+                    const Text(
+                        'Starte ohne Planung oder wähle eine deiner Vorlagen. Du kannst jederzeit pausieren und später fortsetzen.'),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: () => _open(context,
+                              const SessionScreen(freeName: 'Freies Workout')),
+                          icon: const Icon(Icons.play_arrow),
+                          label: const Text('Freies Workout'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () =>
+                              _open(context, const TemplateEditorScreen()),
+                          icon: const Icon(Icons.add),
+                          label: const Text('Neue Vorlage'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => _generator(context),
+                          icon: const Icon(Icons.auto_awesome_outlined),
+                          label: const Text('Plan erzeugen'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            const VrtxAbschnitt('Deine Vorlagen',
+                beschreibung:
+                    'Wiederverwendbare Workouts mit Sätzen, Wiederholungsbereichen und Pausen.'),
+            vorlagen.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, s) => const VrtxStatusBand(
+                  art: VrtxStatusArt.fehler,
+                  text: 'Vorlagen konnten nicht geladen werden.'),
+              data: (liste) => Column(
+                children: [
+                  if (liste.isEmpty)
+                    VrtxLeerZustand(
+                      icon: Icons.fitness_center_outlined,
+                      titel: 'Noch keine Trainingsvorlage',
+                      text:
+                          'Erstelle eine eigene Routine oder erzeuge einen Plan mit direkt verwendbaren Vorlagen.',
+                      aktionsText: 'Erste Vorlage erstellen',
+                      onPressed: () =>
+                          _open(context, const TemplateEditorScreen()),
+                    ),
+                  for (final v in liste)
+                    Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                    child: Text(v.vorlage.name,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleLarge)),
+                                IconButton(
+                                    tooltip: 'Bearbeiten',
+                                    onPressed: () => _open(
+                                        context,
+                                        TemplateEditorScreen(
+                                            templateId: v.vorlage.id)),
+                                    icon: const Icon(Icons.edit_outlined)),
+                                IconButton(
+                                    tooltip: 'Löschen',
+                                    onPressed: () =>
+                                        _deleteTemplate(context, ref, v),
+                                    icon: const Icon(Icons.delete_outline)),
+                              ],
+                            ),
+                            Text((v.vorlage.focus?.isNotEmpty ?? false)
+                                ? v.vorlage.focus!
+                                : '${v.uebungen.length} Übungen  ·  ca. ${v.vorlage.estimatedMinutes} min'),
+                            const SizedBox(height: 8),
+                            Text(v.uebungen
+                                    .take(4)
+                                    .map((u) => u.name)
+                                    .join('  ·  ') +
+                                (v.uebungen.length > 4 ? '  ·  …' : '')),
+                            const SizedBox(height: 12),
+                            FilledButton.tonalIcon(
+                              onPressed: v.uebungen.isEmpty
+                                  ? null
+                                  : () => _open(context,
+                                      SessionScreen(templateId: v.vorlage.id)),
+                              icon: const Icon(Icons.play_arrow),
+                              label: const Text('Vorlage starten'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            VrtxAbschnitt(
+              'Wochenpläne',
+              beschreibung:
+                  'Generierte Pläne sind adaptiv. Manuelle Pläne bleiben frei editierbar.',
+              trailing: TextButton.icon(
+                onPressed: () => _neuerManuellerPlan(context, ref),
+                icon: const Icon(Icons.add),
+                label: const Text('Manueller Plan'),
+              ),
+            ),
+            plaene.when(
+              loading: () => const LinearProgressIndicator(),
+              error: (e, s) =>
+                  const Text('Pläne konnten nicht geladen werden.'),
+              data: (liste) => Column(
+                children: [
+                  if (liste.isEmpty)
+                    VrtxLeerZustand(
+                      icon: Icons.calendar_month_outlined,
+                      titel: 'Noch kein Wochenplan vorhanden',
+                      text:
+                          'Erzeuge einen adaptiven Plan oder lege einen manuellen Plan mit eigenen Wochentagen an.',
+                      aktionsText: 'Ersten manuellen Plan anlegen',
+                      onPressed: () => _neuerManuellerPlan(context, ref),
+                    ),
+                  for (final p in liste)
+                    Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    title: Text(p.plan.name),
+                                    subtitle: Text(p.plan.adaptive
+                                        ? 'Adaptiv  ·  ${p.tage.length} Tage'
+                                        : '${p.tage.length} Trainingstage'),
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Plan bearbeiten',
+                                  onPressed: () => _open(context,
+                                      PlanEditorScreen(planMitTagen: p)),
+                                  icon: const Icon(Icons.edit_outlined),
+                                ),
+                              ],
+                            ),
+                            for (final tag in p.tage)
+                              ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                title: Text(tag.label ??
+                                    _wochentage[(tag.weekday - 1).clamp(0, 6)]),
+                                subtitle: Text(
+                                    _wochentage[(tag.weekday - 1).clamp(0, 6)]),
+                                trailing: IconButton.filledTonal(
+                                  tooltip: 'Einheit starten',
+                                  onPressed: () => _open(
+                                      context,
+                                      SessionScreen(
+                                          planId: p.plan.id, tag: tag)),
+                                  icon: const Icon(Icons.play_arrow),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const VrtxAbschnitt('Verlauf',
+                beschreibung:
+                    'Abgeschlossene Einheiten lassen sich öffnen und nachbearbeiten.'),
+            verlauf.when(
+              loading: () => const LinearProgressIndicator(),
+              error: (e, s) =>
+                  const Text('Verlauf konnte nicht geladen werden.'),
+              data: (liste) {
+                final abgeschlossen = liste
+                    .where((s) => s.endedAt != null && s.deletedAt == null)
+                    .take(10)
+                    .toList();
+                if (abgeschlossen.isEmpty) {
+                  return const Text('Noch keine abgeschlossene Einheit.');
+                }
+                return Column(
+                  children: [
+                    for (final s in abgeschlossen)
+                      Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          title: Text(s.name),
+                          subtitle: Text(
+                              '${s.startedAt.toIso8601String().substring(0, 10)}  ·  ${s.endedAt!.difference(s.startedAt).inMinutes} min'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () =>
+                              _open(context, SessionScreen(sessionId: s.id)),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+            if (syncStatus.isNotEmpty)
+              Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: Text(syncStatus,
+                      style: Theme.of(context).textTheme.bodySmall)),
+          ],
+        ),
+      ),
+    );
+  }
+}
