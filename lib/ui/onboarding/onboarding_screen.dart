@@ -167,12 +167,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               _fehler = 'Bitte prüfe deine Angaben in den vorherigen Schritten.');
           return;
         }
-        double? messung;
-        try {
-          messung = await ref.read(umsatzMessungProvider.future);
-        } catch (_) {
-          messung = null;
-        }
+        final messung = ref.read(umsatzMessungProvider).valueOrNull;
         _kalorien.text =
             '${kalorienZielVorschlag(profil, gemessenerUmsatz: messung)}';
       }

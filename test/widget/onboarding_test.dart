@@ -263,12 +263,16 @@ void main() {
       groesse: const Size(375, 812),
     );
 
+    expect(
+      find.text('Vorschlag aus Garmin. Bitte bestätigen oder ändern.'),
+      findsOneWidget,
+    );
     await _oeffneKoerperSeite(tester);
     expect(_controller(tester, 'Größe').text, '184');
     expect(_controller(tester, 'Alter').text, isNotEmpty);
     expect(
       find.text('Vorschlag aus Garmin. Bitte bestätigen oder ändern.'),
-      findsNWidgets(2),
+      findsOneWidget,
     );
     expect(
       find.text(
