@@ -4,13 +4,12 @@ Datum: 27.12.2026.
 
 ## Version und Freigabe
 
-- App: 1.1.0+110.
-- Server: 1.1.0.
-- Status: freigegebener Release-Stand für das GitHub Release `v1.1.0`.
+- App: 1.1.1+111 für den Tag v1.1.1.
+- Server: 1.1.0, fachlich und produktiv unverändert.
 - Android-APK und App Bundle verwenden einen dedizierten privaten
   Release-Schlüssel. Schlüsseldaten sind nicht Bestandteil des Repositories.
-- Produktions-Deploy und Downloads-Hub-Eingriffe sind nicht freigegeben. Das
-  produktive System wurde durch diesen Arbeitsstand nicht verändert.
+- Ein Produktions-Deploy des Backends ist nicht Bestandteil dieses Standes. Das
+  Downloads-Hub-Listungssymbol wird separat in Downloads-Hub 1.2.4 aktualisiert.
 
 ## Umgesetzt
 
@@ -35,28 +34,45 @@ Datum: 27.12.2026.
   bestehende Werte bleiben bei Teilausfällen sichtbar.
 - Dark-Lab-Farbsystem mit Graphit und Voltgrün #C7F464 sowie responsiver
   Navigation und aktiver Trainingsleiste.
+- Zusammenhängende Hantel als App-, Launcher-, Splash-, Windows- und
+  Benachrichtigungssymbol. Eine kompakte Variante erhält die Lesbarkeit in
+  kleinen Darstellungen. Adaptive Icons bleiben innerhalb der Safe Zone.
+- Die Benachrichtigungsressource ic_stat_vrtx bleibt durch eine Keep-Regel im
+  Release erhalten. Der Android-Workflow prüft ihre Registrierung in APK und AAB.
+- Unbekannte Cardio-Arten verwenden das neutrale Symbol Icons.more_horiz statt
+  einer fachlich falschen Sportart. Der Windows-Setup verwendet die App-ICO.
 
 ## Verifikation am 27.12.2026
 
-- Flutter 3.50.4: `flutter analyze --no-fatal-infos` ohne Errors oder Warnings;
-  34 Info-Befunde `deprecated_member_use` (Material-Import und
-  `GlobalMaterialLocalizations`).
-- Flutter: 82 von 82 Tests bestanden.
+- Flutter 3.50.4: flutter analyze --no-fatal-infos ohne Errors oder Warnings;
+  35 Info-Befunde deprecated_member_use (Material-Import und
+  GlobalMaterialLocalizations).
+- Flutter: 83 von 83 Tests bestanden, einschließlich der neuen Cardio-Regression.
 - Backend: TypeScript-Check und Build erfolgreich, 50 von 50 Tests bestanden.
-- Visuelle Suite: 72 von 72 Tests und 88 hash-identische Goldens im
-  Wiederholungslauf. Der Toolchain-Vergleich prüfte 88 Paare metrisch und in
-  zehn Kontaktabzügen sichtbar; 16 waren byteidentisch, bei 72 zeigten sich
-  ausschließlich geringfügige Rasterungsdifferenzen ohne Layout-, Inhalts-
-  oder Farbänderung.
-  Maximal 0,16913 Prozent veränderte Pixel je Bild, kein Kanalabstand über 50.
-- Die Tests umfassen unter anderem die echte V1-zu-V2-Migration, Training und
-  Resume, Save-Flush vor Feedback, Ernährung bei 320 px, Garmin-Parser,
-  Garmin-Teilausfälle, Historien-Skip und bestandsschonende Persistenz.
-- Android: Release-APK und App Bundle mit dem dedizierten Schlüssel erzeugt.
+- Visuelle Suite: 72 von 72 Tests bestanden. Im Wiederholungslauf blieben alle
+  88 Golden-Dateien hash-identisch. Gegenüber dem Ausgangsstand änderten sich
+  ausschließlich die acht erwarteten Cardio-Goldens mit je 128 Pixeln in der
+  Symbolfläche für „Sonstiges“.
+- Generator-Selbsttests und Idempotenz bestanden. Die erzeugten Grafiken sind
+  hash-identisch mit den Projektdateien.
+- Android: Signierte Release-APK und App Bundle in einer isolierten Kopie erzeugt.
   APK-v2-Signatur, AAB-Signatur, Paketmetadaten, Zipalign und 16-KB-Ausrichtung
-  der arm64-Bibliotheken sind statisch geprüft.
-- Actionlint meldet für sämtliche Workflows keine Befunde; `git diff --check`
-  ist sauber.
+  sind statisch geprüft. ic_stat_vrtx ist erreichbar und in APK und AAB
+  registriert.
+- Alle 20 geprüften APK-Launcher-, Foreground-, Splash- und
+  Benachrichtigungsgrafiken entsprechen auf drei Hintergründen pixelgleich den
+  Quellen. APK und AAB enthalten 88 Glyphen; alle 76 aktiven Referenzsymbole
+  sind vorhanden. more_horiz ist enthalten, sports_handball entfernt.
+- Android-Emulator: Die Benachrichtigung „VRTX Test“ erscheint mit dem Kanal
+  vrtx_sonst und der Ressource drawable/ic_stat_vrtx. Die
+  Benachrichtigungszentrale zeigt Titel, Text und Hantel; der Startbildschirm
+  zeigt das Hantel-Small-Icon in der Statusleiste. Kein FATAL EXCEPTION.
+- Der neue Regressionstest ist format-sauber. Die Bestandsdatei
+  cardio_screen.dart hat bereits in HEAD eine Formatter-Abweichung. Der
+  Vergleich der formatierten Alt- und Neuversion zeigt ausschließlich den
+  beabsichtigten Symbolwechsel; eine großflächige Umformatierung unterbleibt.
+- Actionlint und git diff --check ohne Befund. Gitleaks ohne Befund für 245
+  Working-Tree-Dateien und die gesamte Git-Historie.
 
 ## Installation und Update-Grenze
 
@@ -73,11 +89,11 @@ Datum: 27.12.2026.
   einschließlich des Updatepfads ab künftigen gleich signierten Builds.
 - Nativer Windows-Laufzeittest für diesen genauen Stand.
 - Echter Garmin-Livetest mit freiwillig bereitgestellten Zugangsdaten durch Tim.
-- Restliche fachliche Abnahme aus PLAN-2.0. Release 1.1.0 ist kein abgeschlossener
+- Restliche fachliche Abnahme aus PLAN-2.0. Release 1.1.1 ist kein abgeschlossener
   2.0-Release.
 - Vor einem Produktions-Deploy: Postgres-Backup, Bestandsinstallations-Test und
   Rollback-Image-Tag sowie eine separate ausdrückliche Freigabe.
-- Downloads-Hub-Symbolabgleich und ein etwaiges Hub-Deployment benötigen eine
-  eigene Freigabe.
 - Fachlich weiterhin offen: Strava-Export, vollständiger mehrgeräteübergreifender
   Pull und Konfliktlösung, Play-Store-Freigabe und Apple-Plattform.
+- Die Klassifizierung des portablen VRTX-ZIP im Downloads-Hub bleibt ein
+  separater Auftrag.

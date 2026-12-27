@@ -2,6 +2,7 @@
 """Erzeugt alle VRTX-Icons aus einer Quelle. Voraussetzung: Pillow."""
 from pathlib import Path
 from math import sqrt
+import struct
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,6 +13,7 @@ GRAPHIT = '#0B0D0C'
 VOLT = '#C7F464'
 LINIE = '#303830'
 WEISS = '#FFFFFF'
+ICO_GROESSEN = [(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
 
 
 def rgb(wert):
@@ -37,16 +39,24 @@ def skalierte_box(box, faktor):
     return tuple(round((BASE / 2 + (v - BASE / 2) * faktor) * S) for v in (x0, y0, x1, y1))
 
 
-def hantel(farbe=VOLT, faktor=1.0):
+def hantel(farbe=VOLT, faktor=1.0, kompakt=False):
+    """Zeichnet eine zusammenhaengende Hantel, optional mit gröberer Kompaktform."""
     bild = Image.new('RGBA', (CANVAS, CANVAS), (0, 0, 0, 0))
     draw = ImageDraw.Draw(bild)
-    formen = [
-        ((352, 472, 672, 552), 28),
-        ((296, 382, 360, 642), 20),
-        ((664, 382, 728, 642), 20),
-        ((220, 422, 284, 602), 18),
-        ((740, 422, 804, 602), 18),
-    ]
+    if kompakt:
+        formen = [
+            ((280, 464, 744, 560), 32),
+            ((216, 376, 352, 648), 36),
+            ((672, 376, 808, 648), 36),
+        ]
+    else:
+        formen = [
+            ((336, 472, 688, 552), 28),
+            ((296, 382, 364, 642), 20),
+            ((660, 382, 728, 642), 20),
+            ((216, 422, 304, 602), 18),
+            ((720, 422, 808, 602), 18),
+        ]
     for box, radius in formen:
         draw.rounded_rectangle(
             skalierte_box(box, faktor),
@@ -56,7 +66,7 @@ def hantel(farbe=VOLT, faktor=1.0):
     return bild
 
 
-def master(abgerundet):
+def master(abgerundet, kompakt=False):
     bild = Image.new('RGBA', (CANVAS, CANVAS), (0, 0, 0, 0))
     draw = ImageDraw.Draw(bild)
     if abgerundet:
@@ -69,8 +79,26 @@ def master(abgerundet):
         )
     else:
         draw.rectangle((0, 0, CANVAS - 1, CANVAS - 1), fill=GRAPHIT)
-    return Image.alpha_composite(bild, hantel()).resize(
-        (BASE, BASE), Image.Resampling.LANCZOS
+    return Image.alpha_composite(
+        bild, hantel(kompakt=kompakt)
+    ).resize((BASE, BASE), Image.Resampling.LANCZOS)
+
+
+def benachrichtigung(groesse):
+    """Erzeugt eine kompakte weisse Silhouette mit optischem Abstand zum Rand."""
+    quelle = hantel(WEISS, kompakt=True)
+    bbox = quelle.getbbox()
+    assert bbox is not None
+    ausschnitt = quelle.crop(bbox)
+    breite = max(1, round(groesse * 0.80))
+    hoehe = max(1, round(ausschnitt.height * breite / ausschnitt.width))
+    klein = ausschnitt.resize((breite, hoehe), Image.Resampling.LANCZOS)
+    alpha = klein.getchannel('A').point(lambda wert: 0 if wert <= 2 else wert)
+    klein.putalpha(alpha)
+    ebene = Image.new('RGBA', (groesse, groesse), (0, 0, 0, 0))
+    ebene.paste(klein, ((groesse - breite) // 2, (groesse - hoehe) // 2))
+    return Image.alpha_composite(
+        Image.new('RGBA', (groesse, groesse), (0, 0, 0, 0)), ebene
     )
 
 
@@ -80,6 +108,84 @@ def speichern(bild, relativ, groesse=None):
     if groesse is not None:
         bild = bild.resize((groesse, groesse), Image.Resampling.LANCZOS)
     bild.save(ziel)
+
+
+def komponentenzahl(bild, groesse=128, schwelle=128):
+    """Zählt vierfach zusammenhaengende Alpha-Komponenten auf einem Prüfbild."""
+    if bild.size != (groesse, groesse):
+        bild = bild.resize((groesse, groesse), Image.Resampling.LANCZOS)
+    alpha = bild.getchannel('A')
+    pixel = alpha.load()
+    assert pixel is not None
+    gesehen = set()
+    anzahl = 0
+    for y in range(groesse):
+        for x in range(groesse):
+            if pixel[x, y] < schwelle or (x, y) in gesehen:
+                continue
+            anzahl += 1
+            stapel = [(x, y)]
+            gesehen.add((x, y))
+            while stapel:
+                px, py = stapel.pop()
+                for nx, ny in ((px - 1, py), (px + 1, py), (px, py - 1), (px, py + 1)):
+                    if not (0 <= nx < groesse and 0 <= ny < groesse):
+                        continue
+                    if (nx, ny) in gesehen or pixel[nx, ny] < schwelle:
+                        continue
+                    gesehen.add((nx, ny))
+                    stapel.append((nx, ny))
+    return anzahl
+
+
+def pruefe_formen(standard, kompakt):
+    for name, bild in (('Standard', standard), ('Kompakt', kompakt)):
+        for groesse in (16, 24, 32, 48, 64, 128, 192):
+            anzahl = komponentenzahl(bild, groesse=groesse)
+            assert anzahl == 1, (name, groesse, anzahl)
+        print(f'{name}: durchgehend zusammenhaengend von 16 bis 192 px')
+
+
+def pruefe_safe_zone(*bilder):
+    for name, bild in bilder:
+        bbox = bild.getbbox()
+        assert bbox is not None
+        for x in (bbox[0], bbox[2]):
+            for y in (bbox[1], bbox[3]):
+                assert sqrt((x - BASE / 2) ** 2 + (y - BASE / 2) ** 2) <= 338, (name, bbox)
+        print(f'{name}: Safe Zone eingehalten, bbox={bbox}')
+
+
+def pruefe_benachrichtigungen():
+    for groesse in (24, 36, 48, 72, 96):
+        bild = benachrichtigung(groesse)
+        alpha = bild.getchannel('A')
+        raender = [
+            (0, 0, groesse, 1),
+            (0, groesse - 1, groesse, groesse),
+            (0, 0, 1, groesse),
+            (groesse - 1, 0, groesse, groesse),
+        ]
+        for box in raender:
+            assert alpha.crop(box).getextrema()[1] == 0, (groesse, box)
+        sichtbar = alpha.point(lambda wert: 255 if wert >= 8 else 0)
+        bbox = sichtbar.getbbox()
+        assert bbox is not None
+        assert bbox[0] >= 2 and bbox[1] >= 2, (groesse, bbox)
+        assert bbox[2] <= groesse - 2 and bbox[3] <= groesse - 2, (groesse, bbox)
+        assert komponentenzahl(bild, groesse=groesse, schwelle=8) == 1, groesse
+        print(f'Benachrichtigung {groesse}px: Rand frei, bbox={bbox}')
+
+
+def ico_groessen(pfad):
+    daten = pfad.read_bytes()
+    reserviert, typ, anzahl = struct.unpack_from('<HHH', daten, 0)
+    assert reserviert == 0 and typ == 1 and anzahl > 0
+    groessen = []
+    for index in range(anzahl):
+        breite, hoehe = struct.unpack_from('<BB', daten, 6 + index * 16)
+        groessen.append((breite or 256, hoehe or 256))
+    return groessen
 
 
 def pruefe_kontraste():
@@ -104,16 +210,16 @@ def main():
     pruefe_kontraste()
     quadrat = master(False)
     rund = master(True)
+    kompakt_rund = master(True, kompakt=True)
     foreground = hantel().resize((BASE, BASE), Image.Resampling.LANCZOS)
-    bbox = foreground.getbbox()
-    assert bbox is not None
-    for x in (bbox[0], bbox[2]):
-        for y in (bbox[1], bbox[3]):
-            assert sqrt((x - BASE / 2) ** 2 + (y - BASE / 2) ** 2) <= 338, bbox
+    kompakt_foreground = hantel(kompakt=True).resize((BASE, BASE), Image.Resampling.LANCZOS)
+    pruefe_formen(foreground, kompakt_foreground)
+    pruefe_safe_zone(('Standard', foreground), ('Kompakt', kompakt_foreground))
+    pruefe_benachrichtigungen()
 
     speichern(quadrat, 'assets/icon/app_icon.png')
     speichern(foreground, 'assets/icon/app_icon_fg.png')
-    speichern(rund, 'public/icon-192.png', 192)
+    speichern(kompakt_rund, 'public/icon-192.png', 192)
 
     densities = {
         'mdpi': (48, 108, 96, 24),
@@ -123,15 +229,18 @@ def main():
         'xxxhdpi': (192, 432, 384, 96),
     }
     for density, (launcher, fg, launch, notification) in densities.items():
-        speichern(rund, f'platform-overlays/android/app/src/main/res/mipmap-{density}/ic_launcher.png', launcher)
+        launcher_bild = kompakt_rund if launcher <= 96 else rund
+        speichern(launcher_bild, f'platform-overlays/android/app/src/main/res/mipmap-{density}/ic_launcher.png', launcher)
         speichern(rund, f'platform-overlays/android/app/src/main/res/mipmap-{density}/launch_image.png', launch)
         speichern(foreground, f'platform-overlays/android/app/src/main/res/drawable-{density}/ic_launcher_foreground.png', fg)
-        speichern(hantel(WEISS, 1.35), f'platform-overlays/android/app/src/main/res/drawable-{density}/ic_stat_vrtx.png', notification)
+        speichern(benachrichtigung(notification), f'platform-overlays/android/app/src/main/res/drawable-{density}/ic_stat_vrtx.png')
 
     ico = ROOT / 'platform-overlays/windows/runner/resources/app_icon.ico'
     ico.parent.mkdir(parents=True, exist_ok=True)
-    rund.save(ico, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
-    print('Icons erfolgreich erzeugt und Safe Zone sowie Kontraste geprüft.')
+    kompakt_rund.save(ico, sizes=ICO_GROESSEN)
+    assert ico_groessen(ico) == ICO_GROESSEN, ico_groessen(ico)
+    print(f'Windows-ICO: {ICO_GROESSEN}')
+    print('Icons erfolgreich erzeugt; Komponenten, Safe Zone, Kontraste, Benachrichtigungsränder und ICO-Grössen geprüft.')
 
 
 if __name__ == '__main__':

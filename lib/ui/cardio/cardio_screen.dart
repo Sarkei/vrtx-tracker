@@ -138,7 +138,7 @@ class CardioScreen extends ConsumerWidget {
       case 'wandern':
         return Icons.hiking;
       default:
-        return Icons.sports_handball;
+        return Icons.more_horiz;
     }
   }
 }

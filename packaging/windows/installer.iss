@@ -20,6 +20,7 @@ AppPublisher=Tim Nagraszus
 DefaultDirName={autopf}\VRTX Tracker
 DefaultGroupName=VRTX Tracker
 UninstallDisplayIcon={app}\vrtx_tracker.exe
+SetupIconFile={#BaseDir}\platform-overlays\windows\runner\resources\app_icon.ico
 OutputDir=dist
 OutputBaseFilename=VRTX-Tracker-Setup-{#AppVersion}
 Compression=lzma2

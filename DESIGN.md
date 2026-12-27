@@ -99,6 +99,21 @@ Profil, VRTX-Konto und Synchronisation, Garmin, Erinnerungen und Darstellung
 sind getrennt benannt. Erfolg, Teilausfall und technischer Abbruch erzeugen
 unterschiedliche Meldungen.
 
+## App-Symbole und Benachrichtigung
+
+- tool/icons-bauen.py ist die einzige Quelle der App-Grafiken. Die große Variante
+  ist eine zusammenhängende, fünfteilige Hantel. Die kompakte Variante verwendet
+  drei kräftige, überlappende Formen. Außenliegende, getrennte Scheiben sind nicht
+  zulässig, weil sie in kleinen Größen wie ein „H“ wirken.
+- Adaptive Vordergründe bleiben innerhalb der Safe Zone. Benachrichtigungen nutzen
+  eine weiße, kompakte Silhouette mit optischem Padding und alpha-freien Rändern.
+- ic_stat_vrtx wird zur Laufzeit über ihren Ressourcennamen aufgelöst. Die
+  Keep-Regel und die APK-/AAB-Prüfung im Android-Workflow sind deshalb verbindlich.
+- Unbekannte Cardio-Arten erhalten Icons.more_horiz. Eine konkrete Sportart wird
+  nicht ohne fachliche Grundlage vorgespiegelt.
+- Windows-App und Setup verwenden dieselbe ICO-Quelle mit den Größen 16, 24, 32,
+  48, 64, 128 und 256 Pixel.
+
 ## Prüfregeln und Finish-Status
 
 Jede Surface ist mit realen Widget-Inhalten in mobilen und breiten Viewports

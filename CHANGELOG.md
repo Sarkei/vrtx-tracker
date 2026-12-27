@@ -3,6 +3,39 @@
 Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 Format nach Keep a Changelog, Versionierung nach SemVer.
 
+## [1.1.1], 27.12.2026
+
+### Geändert
+- App-, Launcher-, Splash-, Windows- und Benachrichtigungssymbole verwenden eine
+  zusammenhängende Hantel. Eine kompakte Variante sichert die Lesbarkeit in
+  kleinen Darstellungen. Die Adaptive-Icon-Safe-Zone bleibt eingehalten.
+- Unbekannte Cardio-Arten verwenden das neutrale Symbol Icons.more_horiz.
+- Der Windows-Setup verwendet über SetupIconFile dieselbe App-ICO wie die
+  installierte Anwendung.
+- App-Version 1.1.1+111. Die Server-Version bleibt 1.1.0.
+
+### Behoben
+- Die Release-Optimierung entfernt ic_stat_vrtx nicht mehr. Eine Keep-Regel und
+  verbindliche Ressourcenprüfungen in APK und AAB verhindern ein stilles
+  Verschwinden der dynamisch aufgelösten Benachrichtigungsgrafik.
+- Benachrichtigungsränder sind alpha-frei; die kompakte Silhouette bleibt in der
+  Statusleiste und in der Benachrichtigungszentrale erkennbar.
+
+### Verifikation am 27.12.2026
+- Flutter-Analyse ohne Errors oder Warnings, 35 Deprecation-Infos; 83 von 83
+  App-Tests und 72 von 72 visuelle Tests erfolgreich. Alle 88 Goldens blieben im
+  Wiederholungslauf hash-identisch.
+- Backend-Check und Build sowie 50 von 50 Backend-Tests erfolgreich.
+- Generator-Selbsttests und Idempotenz bestanden. Signierte APK und AAB bestehen
+  die statischen Signatur-, Paket-, Zipalign-, 16-KB-, Ressourcen-, Pixel- und
+  Schriftprüfungen.
+- Android-Emulator: Benachrichtigungszentrale und Statusleiste sichtbar geprüft;
+  Titel, Kanal und ic_stat_vrtx zusätzlich über dumpsys bestätigt.
+- Actionlint, Gitleaks und git diff --check ohne Befund.
+- Nicht ausgeführt: native Laufzeittests auf physischem Android und unter
+  Windows sowie ein echter Garmin-Livetest. Ein Backend-Produktivdeploy und die
+  Play-Store-Veröffentlichung sind nicht Bestandteil dieses Releases.
+
 ## [1.1.0] - 2026-12-27
 
 ### Hinzugefügt
