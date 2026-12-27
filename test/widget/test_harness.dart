@@ -9,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vrtx_tracker/core/theme.dart';
 import 'package:vrtx_tracker/data/api.dart';
+import 'package:vrtx_tracker/state/settings.dart';
 
 const MethodChannel secureChannel =
     MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
@@ -79,7 +80,14 @@ Future<void> pumpMitEinstellungen(
         theme: vrtxThemeLight(),
         darkTheme: vrtxThemeDark(),
         themeMode: dunkel ? ThemeMode.dark : ThemeMode.light,
-        home: home,
+        home: Consumer(
+          builder: (context, ref, _) {
+            if (!ref.watch(einstellungenProvider).initialisiert) {
+              return const SizedBox.shrink();
+            }
+            return home;
+          },
+        ),
       ),
     ),
   );

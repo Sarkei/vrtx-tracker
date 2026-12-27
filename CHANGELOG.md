@@ -3,6 +3,51 @@
 Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 Format nach Keep a Changelog, Versionierung nach SemVer.
 
+## [Unreleased]
+
+## [1.2.0], 27.12.2026
+
+### Hinzugefügt
+- Authentifizierter Endpunkt `GET /api/garmin/profil-vorschau` für einen
+  validierten Garmin-Namen und die späteste plausible Einzel-Wiegung.
+- Editierbare Garmin-Vorschläge im Onboarding mit sichtbarer Herkunft und
+  Wiegedatum. Fehlende Werte bleiben Pflichtfelder; es gibt keinen automatischen
+  Onboarding-Abschluss.
+- Additiver JSON-Snapshot des Lokalprofils einschließlich Onboarding-Status und
+  lokaler Datenbankdatei.
+- Methodenabhängiger Hinweis im Garmin-MFA-Schritt bei der Anmeldung und beim
+  Verknüpfen in den Einstellungen. Bei E-Mail werden die hinterlegte Adresse
+  und das Postfach ausdrücklich genannt; SMS und Authenticator erhalten eigene
+  Texte. Alte oder unvollständige API-Antworten verwenden einen neutralen
+  Fallback ohne geratenen Übertragungsweg.
+
+### Behoben
+- Ein Lokalprofil kann durch einen Garmin-Kontowechsel nicht mehr überschrieben
+  werden. Eine erste lokale Nutzung nach einem Konto erbt dessen Profil nicht.
+- Ein Fehler der Profilvorschau verwirft den bereits erfolgreichen Garmin-Login
+  nicht. Profil- und Gewichtsabruf melden Teilausfälle getrennt.
+
+### Verifikation am 27.12.2026
+- Flutter 3.50.4: Analyse ohne Errors oder Warnings, 37 Deprecation-Infos;
+  102 von 102 App-Tests und 112 von 112 visuelle Tests bestanden. Alle 164
+  Goldens blieben im Lauf ohne Update-Modus hash-identisch.
+- Backend mit frischem `npm ci`: TypeScript-Check und Build erfolgreich,
+  56 von 56 Tests bestanden. `npm audit` meldet 0 Schwachstellen.
+- Die Profilvorschau wurde in zwei dokumentierten Sichtprüfungsrunden mit 23
+  tatsächlich geöffneten Repräsentanten geprüft. Für den MFA-Hinweis folgten
+  zwei weitere Runden mit jeweils zehn tatsächlich geöffneten Bildern. Die
+  320-px-Prüfungen bestätigen das letzte Ziel und den vollständigen E-Mail-Hinweis
+  ohne Überdeckung durch die Aktionsleiste.
+- Ein Regressionstest hält die sichtbare App-Version synchron zu `pubspec.yaml`.
+- Actionlint und `git diff --check` ohne Befund. Gitleaks ohne Befund für den
+  pristinen Quellstand und den isolierten gebauten Stand. Zwei Treffer im
+  kanonischen Gesamtordner betreffen ausschließlich die lokale, ignorierte und
+  nicht versionierte `android/key.properties` mit Modus 600.
+- Main-CI, Tag-CI, native Workflows sowie Backend- und Hub-Deploy sind Bestandteil
+  der gesonderten Release-Abnahme.
+- Nicht ausgeführt: physische Gerätetests und echter Garmin-Livetest. Die
+  Play-Store-Veröffentlichung ist nicht Bestandteil dieses Releases.
+
 ## [1.1.2], 27.12.2026
 
 ### Behoben

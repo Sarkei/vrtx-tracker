@@ -136,10 +136,41 @@ function mfaAufraeumen(): void {
   }
 }
 
+export type MfaMethode = 'email' | 'sms' | 'authenticator' | 'unbekannt';
+
 export type LoginErgebnis =
   | { status: 'ok'; tokens: string; email: string }
-  | { status: 'mfa'; flowId: string; hinweis: string }
+  | { status: 'mfa'; flowId: string; hinweis: string; mfaMethode: MfaMethode }
   | { status: 'fehler'; meldung: string };
+
+export function mfaMethodeUndHinweis(mfaState: unknown): {
+  methode: MfaMethode;
+  hinweis: string;
+} {
+  const roh =
+    typeof mfaState === 'object' && mfaState !== null && 'mfaMethod' in mfaState
+      ? (mfaState as { mfaMethod?: unknown }).mfaMethod
+      : undefined;
+  const wert = typeof roh === 'string' ? roh.trim().toLowerCase() : '';
+  let methode: MfaMethode = 'unbekannt';
+  if (wert === 'email') methode = 'email';
+  else if (wert === 'sms') methode = 'sms';
+  else if (wert.includes('authenticator') || wert === 'totp') {
+    methode = 'authenticator';
+  }
+
+  const hinweise: Record<MfaMethode, string> = {
+    email:
+      'Garmin sendet den Code per E-Mail an deine hinterlegte Adresse. Öffne dein Postfach und gib ihn hier ein.',
+    sms:
+      'Garmin sendet den Code per SMS. Öffne die Nachrichten auf deinem Telefon und gib ihn hier ein.',
+    authenticator:
+      'Öffne deine Authenticator-App und gib den dort angezeigten Code hier ein.',
+    unbekannt:
+      'Garmin verlangt einen Bestätigungscode. Bitte verwende die in Garmin angezeigte Bestätigungsmethode.',
+  };
+  return { methode, hinweis: hinweise[methode] };
+}
 
 export function loginFehlerText(e: unknown): string {
   const name = (e as { name?: string })?.name ?? '';
@@ -175,11 +206,12 @@ export async function anmelden(
         email,
         versuche: 0,
       });
+      const mfa = mfaMethodeUndHinweis(ergebnis.mfaState);
       return {
         status: 'mfa',
         flowId,
-        hinweis:
-          'Garmin verlangt einen Bestätigungscode. Der Code kommt per SMS oder aus der Authenticator-App.',
+        hinweis: mfa.hinweis,
+        mfaMethode: mfa.methode,
       };
     }
     const tokens = client.getTokens();
@@ -233,6 +265,163 @@ export async function tokensGueltig(
     return true;
   } catch {
     return false;
+  } finally {
+    await tokensAktualisieren(client, tokensJson, speichern);
+  }
+}
+
+
+/* ------------------------------------------------------ Profilvorschau */
+
+export type GarminProfilVorschlag = {
+  displayName?: string;
+  gewichtKg?: number;
+  gewichtDatum?: string;
+};
+
+export type ProfilVorschauErgebnis = {
+  vorschlag: GarminProfilVorschlag;
+  berichte: GarminEndpunktReport[];
+};
+
+function textWert(wert: unknown): string | undefined {
+  if (typeof wert !== 'string') return undefined;
+  const text = wert.trim();
+  return text.length > 0 && text.length <= 80 ? text : undefined;
+}
+
+function profilName(profil: Record<string, unknown>): string | undefined {
+  for (const schluessel of ['fullName', 'displayName', 'userName']) {
+    const name = textWert(profil[schluessel]);
+    if (name) return name;
+  }
+  return undefined;
+}
+
+function datumsWert(wert: unknown): string | undefined {
+  if (typeof wert !== 'string' && typeof wert !== 'number') return undefined;
+  const datum = String(wert).slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(datum) ? datum : undefined;
+}
+
+function zeitWert(wert: unknown): number {
+  if (typeof wert === 'number' && Number.isFinite(wert)) return wert;
+  if (typeof wert === 'string' && wert.trim() !== '') {
+    const numerisch = Number(wert);
+    if (Number.isFinite(numerisch)) return numerisch;
+    const parsed = Date.parse(wert);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return 0;
+}
+
+function objekt(wert: unknown): Record<string, unknown> | null {
+  return wert && typeof wert === 'object' && !Array.isArray(wert)
+    ? wert as Record<string, unknown>
+    : null;
+}
+
+type WiegeKandidat = {
+  gewichtKg: number;
+  datum: string;
+  zeit: number;
+};
+
+/** Latester valider Einzelwert, niemals der Durchschnitt des Zeitraums. */
+export function neuestenWiegeWert(
+  roh: Record<string, unknown> | null,
+): { gewichtKg: number; gewichtDatum: string } | null {
+  const summaries = roh?.dailyWeightSummaries;
+  if (!Array.isArray(summaries)) return null;
+  let bester: WiegeKandidat | null = null;
+
+  for (const summaryRoh of summaries) {
+    const summary = objekt(summaryRoh);
+    if (!summary) continue;
+    const summaryDatum = datumsWert(summary.summaryDate);
+    const eintraege: Record<string, unknown>[] = [];
+    const latest = objekt(summary.latestWeight);
+    if (latest) eintraege.push(latest);
+    if (Array.isArray(summary.allWeightMetrics)) {
+      for (const eintrag of summary.allWeightMetrics) {
+        const objektEintrag = objekt(eintrag);
+        if (objektEintrag) eintraege.push(objektEintrag);
+      }
+    }
+
+    for (const eintrag of eintraege) {
+      const gramm = zahl(eintrag.weight);
+      if (gramm == null) continue;
+      const gewichtKg = Math.round(gramm / 100) / 10;
+      if (gewichtKg < 30 || gewichtKg > 300) continue;
+
+      const zeitRoh = zeitWert(eintrag.timestampGMT);
+      let datum = datumsWert(eintrag.calendarDate)
+        ?? datumsWert(eintrag.date)
+        ?? summaryDatum;
+      if (!datum && zeitRoh > 0) {
+        datum = new Date(zeitRoh).toISOString().slice(0, 10);
+      }
+      if (!datum) continue;
+      const zeit = zeitRoh > 0
+        ? zeitRoh
+        : Date.parse(`${datum}T00:00:00.000Z`);
+      if (!Number.isFinite(zeit)) continue;
+
+      if (
+        !bester || zeit > bester.zeit ||
+        (zeit === bester.zeit && datum > bester.datum)
+      ) {
+        bester = { gewichtKg, datum, zeit };
+      }
+    }
+  }
+
+  return bester
+    ? { gewichtKg: bester.gewichtKg, gewichtDatum: bester.datum }
+    : null;
+}
+
+function ymdMinusTage(ymd: string, tage: number): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) throw new Error('Ungültiges Datum.');
+  const datum = new Date(`${ymd}T00:00:00.000Z`);
+  datum.setUTCDate(datum.getUTCDate() - tage);
+  return datum.toISOString().slice(0, 10);
+}
+
+/**
+ * Partiale Onboarding-Werte. Ein fachlicher Teilausfall wird berichtet und
+ * verwirft weder den Login noch die erfolgreich gelesenen anderen Werte.
+ */
+export async function profilVorschau(
+  tokensJson: string,
+  speichern?: TokenSpeicher,
+  heuteYmd = ymdVorTagen(0),
+): Promise<ProfilVorschauErgebnis> {
+  const client = clientAusTokens(tokensJson);
+  const garmin = new Garmin(client);
+  const berichte: GarminEndpunktReport[] = [];
+  const vorschlag: GarminProfilVorschlag = {};
+  try {
+    const profil = await endpunktAbruf(
+      'Garmin-Profil',
+      () => garmin.getUserProfile(),
+      berichte,
+    );
+    const displayName = profilName(profil ?? {});
+    if (displayName) vorschlag.displayName = displayName;
+
+    const wiegeDaten = await endpunktAbruf(
+      'Garmin-Wiegedaten',
+      () => garmin.getWeighIns(ymdMinusTage(heuteYmd, 3650), heuteYmd),
+      berichte,
+    );
+    const gewicht = neuestenWiegeWert(wiegeDaten);
+    if (gewicht) {
+      vorschlag.gewichtKg = gewicht.gewichtKg;
+      vorschlag.gewichtDatum = gewicht.gewichtDatum;
+    }
+    return { vorschlag, berichte };
   } finally {
     await tokensAktualisieren(client, tokensJson, speichern);
   }
@@ -544,6 +733,7 @@ export async function aktivitaetDetails(
 export interface GarminDienste {
   anmelden: typeof anmelden;
   bestaetigeMfa: typeof bestaetigeMfa;
+  profilVorschau: typeof profilVorschau;
   tokensGueltig: typeof tokensGueltig;
   tagVoll: typeof tagVoll;
   historieVoll: typeof historieVoll;
@@ -554,6 +744,7 @@ export interface GarminDienste {
 export const standardGarminDienste: GarminDienste = {
   anmelden,
   bestaetigeMfa,
+  profilVorschau,
   tokensGueltig,
   tagVoll,
   historieVoll,

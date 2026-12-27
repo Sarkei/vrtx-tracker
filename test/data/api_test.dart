@@ -20,30 +20,70 @@ void main() {
     });
   });
 
-  test('Garmin-App-Login und MFA verwenden die neuen Routen und Flow-ID', () async {
-    final anfragen = <http.Request>[];
-    final client = ApiClient(
-      client: MockClient((request) async {
-        anfragen.add(request);
-        if (request.url.path.endsWith('/mfa')) {
-          return http.Response(jsonEncode({'status': 'ok'}), 200);
-        }
-        return http.Response(jsonEncode({'status': 'mfa', 'flowId': 'flow-123'}), 200);
-      }),
-    );
-    client.konfiguriere(url: 'https://vrtx.example.de/', token: '');
+  group('Garmin-MFA-Hinweis', () {
+    test('übernimmt den Hinweis einer vollständigen Serverantwort', () {
+      expect(
+        garminMfaHinweis({
+          'mfaMethode': 'email',
+          'hinweis': 'Garmin sendet den Code per E-Mail.',
+        }),
+        'Garmin sendet den Code per E-Mail.',
+      );
+    });
 
-    final login = await client.garminAppLogin('test@example.invalid', 'geheim');
-    expect(login['flowId'], 'flow-123');
-    await client.garminAppMfa('flow-123', '123456');
-
-    expect(anfragen[0].url.toString(), 'https://vrtx.example.de/api/auth/garmin');
-    expect(jsonDecode(anfragen[0].body)['email'], 'test@example.invalid');
-    expect(anfragen[1].url.path, '/api/auth/garmin/mfa');
-    expect(jsonDecode(anfragen[1].body), {'flowId': 'flow-123', 'code': '123456'});
-    expect(anfragen[0].headers['Authorization'], isNull);
-    client.dispose();
+    test('altes oder fehlerhaftes Backend erhält einen neutralen Fallback', () {
+      for (final antwort in [
+        <String, dynamic>{'status': 'mfa', 'flowId': 'alt'},
+        <String, dynamic>{'mfaMethode': 'email'},
+        <String, dynamic>{'mfaMethode': 'email', 'hinweis': ' '},
+        <String, dynamic>{'mfaMethode': 'email', 'hinweis': 42},
+      ]) {
+        expect(garminMfaHinweis(antwort), garminMfaStandardHinweis);
+        expect(garminMfaHinweis(antwort), isNot(contains('per E-Mail')));
+        expect(garminMfaHinweis(antwort), isNot(contains('per SMS')));
+      }
+    });
   });
+
+  test(
+    'Garmin-App-Login und MFA verwenden die neuen Routen und Flow-ID',
+    () async {
+      final anfragen = <http.Request>[];
+      final client = ApiClient(
+        client: MockClient((request) async {
+          anfragen.add(request);
+          if (request.url.path.endsWith('/mfa')) {
+            return http.Response(jsonEncode({'status': 'ok'}), 200);
+          }
+          return http.Response(
+            jsonEncode({'status': 'mfa', 'flowId': 'flow-123'}),
+            200,
+          );
+        }),
+      );
+      client.konfiguriere(url: 'https://vrtx.example.de/', token: '');
+
+      final login = await client.garminAppLogin(
+        'test@example.invalid',
+        'geheim',
+      );
+      expect(login['flowId'], 'flow-123');
+      await client.garminAppMfa('flow-123', '123456');
+
+      expect(
+        anfragen[0].url.toString(),
+        'https://vrtx.example.de/api/auth/garmin',
+      );
+      expect(jsonDecode(anfragen[0].body)['email'], 'test@example.invalid');
+      expect(anfragen[1].url.path, '/api/auth/garmin/mfa');
+      expect(jsonDecode(anfragen[1].body), {
+        'flowId': 'flow-123',
+        'code': '123456',
+      });
+      expect(anfragen[0].headers['Authorization'], isNull);
+      client.dispose();
+    },
+  );
 
   test('Profil wird mit PUT und Bearer-Token gespeichert', () async {
     late http.Request anfrage;
@@ -62,22 +102,46 @@ void main() {
     client.dispose();
   });
 
-  test('Serverfehler bleiben als verständliche ApiException erhalten', () async {
-    final client = ApiClient(
-      client: MockClient((request) async => http.Response(
+  test(
+    'Serverfehler bleiben als verständliche ApiException erhalten',
+    () async {
+      final client = ApiClient(
+        client: MockClient(
+          (request) async => http.Response(
             jsonEncode({'fehler': 'Kontokonflikt', 'code': 'account_conflict'}),
             409,
-          )),
+          ),
+        ),
+      );
+      client.konfiguriere(url: 'https://vrtx.example.de', token: '');
+      try {
+        await client.login('test@example.invalid', 'geheim');
+        fail('Erwartete ApiException');
+      } on ApiException catch (fehler) {
+        expect(fehler.meldung, 'Kontokonflikt');
+        expect(fehler.status, 409);
+        expect(fehler.code, 'account_conflict');
+      }
+      client.dispose();
+    },
+  );
+
+  test('Garmin-Profilvorschau verwendet GET und Bearer-Token', () async {
+    late http.Request anfrage;
+    final client = ApiClient(
+      client: MockClient((request) async {
+        anfrage = request;
+        return http.Response(
+          jsonEncode({'status': 'ok', 'vorschlag': {}, 'berichte': []}),
+          200,
+        );
+      }),
     );
-    client.konfiguriere(url: 'https://vrtx.example.de', token: '');
-    try {
-      await client.login('test@example.invalid', 'geheim');
-      fail('Erwartete ApiException');
-    } on ApiException catch (fehler) {
-      expect(fehler.meldung, 'Kontokonflikt');
-      expect(fehler.status, 409);
-      expect(fehler.code, 'account_conflict');
-    }
+    client.konfiguriere(url: 'https://vrtx.example.de', token: 'jwt-test');
+    await client.garminProfilVorschau();
+    expect(anfrage.method, 'GET');
+    expect(anfrage.url.path, '/api/garmin/profil-vorschau');
+    expect(anfrage.headers['Authorization'], 'Bearer jwt-test');
     client.dispose();
   });
 }

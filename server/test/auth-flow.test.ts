@@ -28,6 +28,7 @@ function garminFake(override: Partial<GarminDienste> = {}): GarminDienste {
       status: 'fehler',
       meldung: 'Unerwarteter MFA-Aufruf',
     }),
+    profilVorschau: async () => ({ vorschlag: {}, berichte: [] }),
     tokensGueltig: async () => true,
     tagVoll: async (_tokens: string, datum: string): Promise<LoginTag> => ({ date: datum }),
     historieVoll: async (_tokens: string, _tage: number) => [],
@@ -141,7 +142,7 @@ test('Garmin-MFA verwendet Flow-ID und Code und liefert danach ein VRTX-JWT', as
   let gepruefterCode = '';
   const garmin = garminFake({
     anmelden: async () => ({
-      status: 'mfa', flowId, hinweis: 'Code erforderlich',
+      status: 'mfa', flowId, hinweis: 'Code per E-Mail', mfaMethode: 'email',
     }),
     bestaetigeMfa: async (flow: string, code: string): Promise<LoginErgebnis> => {
       assert.equal(flow, flowId);
@@ -159,6 +160,8 @@ test('Garmin-MFA verwendet Flow-ID und Code und liefert danach ein VRTX-JWT', as
     assert.equal(start.status, 200);
     assert.equal(start.daten.status, 'mfa');
     assert.equal(start.daten.flowId, flowId);
+    assert.equal(start.daten.hinweis, 'Code per E-Mail');
+    assert.equal(start.daten.mfaMethode, 'email');
     assert.equal(start.daten.token, undefined);
 
     const ende = await anfrage(basis, 'POST', '/api/auth/garmin/mfa', {
@@ -311,5 +314,56 @@ test('Garmin-Sync meldet Endpunkt-Teilausfälle und speichert erfolgreiche Tages
     assert.ok(statusInsert);
     assert.equal(statusInsert.params[1], false);
     assert.match(String(statusInsert.params[3]), /Vorhandene Werte blieben erhalten/);
+  });
+});
+
+
+test('Profilvorschau ist authentifiziert und liefert partielle Garmin-Werte', async () => {
+  const db = new FakeDb();
+  const garmin = garminFake({
+    profilVorschau: async () => ({
+      vorschlag: { displayName: 'Tim', gewichtKg: 82.5, gewichtDatum: '2026-12-26' },
+      berichte: [{ endpunkt: 'Garmin-Wiegedaten', ok: true }],
+    }),
+  });
+  await mitServer(db, garmin, async (basis) => {
+    const ohneToken = await anfrage(basis, 'GET', '/api/garmin/profil-vorschau');
+    assert.equal(ohneToken.status, 401);
+
+    const login = await anfrage(basis, 'POST', '/api/auth/garmin', {
+      email: 'vorschau@example.de', passwort: 'garmin-passwort',
+    });
+    const antwort = await anfrage(
+      basis, 'GET', '/api/garmin/profil-vorschau', undefined, login.daten.token,
+    );
+    assert.equal(antwort.status, 200);
+    assert.equal(antwort.daten.vorschlag.displayName, 'Tim');
+    assert.equal(antwort.daten.vorschlag.gewichtKg, 82.5);
+    assert.equal(antwort.daten.vorschlag.gewichtDatum, '2026-12-26');
+  });
+});
+
+test('Profilvorschau meldet fehlende Verbindung und abgelaufene Sitzung', async () => {
+  const db = new FakeDb();
+  await mitServer(db, garminFake(), async (basis) => {
+    const registriert = await anfrage(basis, 'POST', '/api/auth/register', {
+      email: 'ohne-garmin@example.de', passwort: 'sicheres-passwort',
+    });
+    const ohneVerbindung = await anfrage(
+      basis, 'GET', '/api/garmin/profil-vorschau', undefined, registriert.daten.token,
+    );
+    assert.equal(ohneVerbindung.status, 409);
+  });
+
+  const abgelaufenDb = new FakeDb();
+  const abgelaufen = garminFake({ tokensGueltig: async () => false });
+  await mitServer(abgelaufenDb, abgelaufen, async (basis) => {
+    const login = await anfrage(basis, 'POST', '/api/auth/garmin', {
+      email: 'abgelaufen@example.de', passwort: 'garmin-passwort',
+    });
+    const antwort = await anfrage(
+      basis, 'GET', '/api/garmin/profil-vorschau', undefined, login.daten.token,
+    );
+    assert.equal(antwort.status, 401);
   });
 });

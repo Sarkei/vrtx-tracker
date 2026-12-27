@@ -108,4 +108,38 @@ void main() {
     expect(profil.ziel, 'allgemein');
     expect(profil.kalorienZiel, 1200);
   });
+
+  group('Garmin-Profilvorschlag', () {
+    test('Übernimmt nur validierte partielle Werte und bleibt serialisierbar', () {
+      final vorschlag = GarminProfilVorschlag.fromJson({
+        'displayName': '  Tim  ',
+        'gewichtKg': 82.5,
+        'gewichtDatum': '2026-12-26',
+      });
+      expect(vorschlag.displayName, 'Tim');
+      expect(vorschlag.gewichtKg, 82.5);
+      expect(vorschlag.gewichtDatum, '2026-12-26');
+      expect(vorschlag.hatAngaben, isTrue);
+      final kopie = GarminProfilVorschlag.fromJson(vorschlag.toJson());
+      expect(kopie.displayName, 'Tim');
+      expect(kopie.gewichtKg, 82.5);
+      expect(kopie.gewichtDatum, '2026-12-26');
+    });
+
+    test('Verwirft unplausible Werte und ein Datum ohne Messwert', () {
+      final ungueltig = GarminProfilVorschlag.fromJson({
+        'displayName': 'x' * 81,
+        'gewichtKg': 500,
+        'gewichtDatum': 'gestern',
+      });
+      expect(ungueltig.displayName, isNull);
+      expect(ungueltig.gewichtKg, isNull);
+      expect(ungueltig.gewichtDatum, isNull);
+      expect(ungueltig.hatAngaben, isFalse);
+      final nurDatum = GarminProfilVorschlag.fromJson({
+        'gewichtDatum': '2026-12-26',
+      });
+      expect(nurDatum.hatAngaben, isFalse);
+    });
+  });
 }

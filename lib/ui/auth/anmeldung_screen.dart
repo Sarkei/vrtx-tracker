@@ -28,6 +28,7 @@ class _AnmeldungScreenState extends ConsumerState<AnmeldungScreen> {
   final _server = TextEditingController();
 
   String? _flowId;
+  String _mfaHinweis = garminMfaStandardHinweis;
   String? _fehler;
   bool _arbeit = false;
   bool _passwortSichtbar = false;
@@ -58,6 +59,7 @@ class _AnmeldungScreenState extends ConsumerState<AnmeldungScreen> {
       _seite = seite;
       _fehler = null;
       _flowId = null;
+      _mfaHinweis = garminMfaStandardHinweis;
       _mfaCode.clear();
       _garminPasswort.clear();
       _passwort.clear();
@@ -68,8 +70,9 @@ class _AnmeldungScreenState extends ConsumerState<AnmeldungScreen> {
     final email = _garminEmail.text.trim();
     final passwort = _garminPasswort.text;
     if (!email.contains('@') || passwort.isEmpty) {
-      setState(() =>
-          _fehler = 'Bitte gib deine Garmin-E-Mail und dein Passwort ein.');
+      setState(
+        () => _fehler = 'Bitte gib deine Garmin-E-Mail und dein Passwort ein.',
+      );
       return;
     }
     await _ausfuehren(() async {
@@ -81,8 +84,11 @@ class _AnmeldungScreenState extends ConsumerState<AnmeldungScreen> {
         _flowId = antwort['flowId'] as String?;
         if (_flowId == null) {
           throw const ApiException(
-              'Der Bestätigungscode konnte nicht gestartet werden.', 0);
+            'Der Bestätigungscode konnte nicht gestartet werden.',
+            0,
+          );
         }
+        _mfaHinweis = garminMfaHinweis(antwort);
         _garminPasswort.clear();
         setState(() => _fehler = null);
         return;
@@ -106,12 +112,14 @@ class _AnmeldungScreenState extends ConsumerState<AnmeldungScreen> {
     final code = _mfaCode.text.trim();
     if (flowId == null || code.isEmpty) {
       setState(
-          () => _fehler = 'Bitte gib den Bestätigungscode aus Garmin ein.');
+        () => _fehler = 'Bitte gib den Bestätigungscode aus Garmin ein.',
+      );
       return;
     }
     await _ausfuehren(() async {
-      final antwort =
-          await ref.read(apiClientProvider).garminAppMfa(flowId, code);
+      final antwort = await ref
+          .read(apiClientProvider)
+          .garminAppMfa(flowId, code);
       if (antwort['status'] != 'ok') {
         throw ApiException(
           antwort['meldung'] as String? ??
@@ -141,7 +149,8 @@ class _AnmeldungScreenState extends ConsumerState<AnmeldungScreen> {
     }
     if (passwort.length < 8) {
       setState(
-          () => _fehler = 'Das Passwort muss mindestens 8 Zeichen lang sein.');
+        () => _fehler = 'Das Passwort muss mindestens 8 Zeichen lang sein.',
+      );
       return;
     }
     await _ausfuehren(() async {
@@ -161,7 +170,8 @@ class _AnmeldungScreenState extends ConsumerState<AnmeldungScreen> {
 
   Future<void> _lokalStarten() async {
     await _ausfuehren(
-        () => ref.read(einstellungenProvider.notifier).lokalStarten());
+      () => ref.read(einstellungenProvider.notifier).lokalStarten(),
+    );
   }
 
   Future<void> _ausfuehren(Future<void> Function() aktion) async {
@@ -194,7 +204,9 @@ class _AnmeldungScreenState extends ConsumerState<AnmeldungScreen> {
           padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
           children: [
             const Align(
-                alignment: Alignment.centerLeft, child: VrtxWortmarke()),
+              alignment: Alignment.centerLeft,
+              child: VrtxWortmarke(),
+            ),
             const SizedBox(height: 24),
             if (_seite == _AuthSeite.garmin) _garminSeite(),
             if (_seite == _AuthSeite.ohneGarmin) _ohneGarminSeite(),
@@ -220,8 +232,8 @@ class _AnmeldungScreenState extends ConsumerState<AnmeldungScreen> {
               ? 'Garmin verlangt einen zusätzlichen Bestätigungscode. Der Code wird nur für diese Anmeldung verwendet.'
               : 'Melde dich mit deinem Garmin-Konto an, um Gesundheitsdaten zu synchronisieren. Danach richtest du dein persönliches Profil ein.',
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 24),
         if (!mfa) ...[
@@ -252,9 +264,9 @@ class _AnmeldungScreenState extends ConsumerState<AnmeldungScreen> {
                     : 'Passwort anzeigen',
                 onPressed: () =>
                     setState(() => _passwortSichtbar = !_passwortSichtbar),
-                icon: Icon(_passwortSichtbar
-                    ? Icons.visibility_off
-                    : Icons.visibility),
+                icon: Icon(
+                  _passwortSichtbar ? Icons.visibility_off : Icons.visibility,
+                ),
               ),
             ),
           ),
@@ -265,9 +277,11 @@ class _AnmeldungScreenState extends ConsumerState<AnmeldungScreen> {
             autofocus: true,
             keyboardType: TextInputType.number,
             onSubmitted: (_) => _mfaBestaetigen(),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Bestätigungscode',
-              prefixIcon: Icon(Icons.verified_user_outlined),
+              prefixIcon: const Icon(Icons.verified_user_outlined),
+              helperText: _mfaHinweis,
+              helperMaxLines: 4,
             ),
           ),
         ],
@@ -314,8 +328,8 @@ class _AnmeldungScreenState extends ConsumerState<AnmeldungScreen> {
           'Ohne Garmin kannst du Training, Cardio, Ernährung, Gewicht und Wasser vollständig lokal erfassen.',
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
     );
@@ -325,14 +339,16 @@ class _AnmeldungScreenState extends ConsumerState<AnmeldungScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Wie möchtest du VRTX nutzen?',
-            style: Theme.of(context).textTheme.headlineLarge),
+        Text(
+          'Wie möchtest du VRTX nutzen?',
+          style: Theme.of(context).textTheme.headlineLarge,
+        ),
         const SizedBox(height: 12),
         Text(
           'Beide Wege enthalten das vollständige Onboarding und alle lokalen Trainingsfunktionen.',
           style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 32),
         Card(
@@ -343,16 +359,19 @@ class _AnmeldungScreenState extends ConsumerState<AnmeldungScreen> {
               children: [
                 const Icon(Icons.cloud_outlined, size: 28),
                 const SizedBox(height: 16),
-                Text('Mit VRTX-Konto',
-                    style: Theme.of(context).textTheme.titleLarge),
+                Text(
+                  'Mit VRTX-Konto',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
                 const SizedBox(height: 8),
                 const Text(
                   'E-Mail und Passwort, Profil-Synchronisation und Sicherung auf deinem VRTX-Server. Garmin kann später verbunden werden.',
                 ),
                 const SizedBox(height: 16),
                 FilledButton.icon(
-                  onPressed:
-                      _arbeit ? null : () => _wechseln(_AuthSeite.vrtxKonto),
+                  onPressed: _arbeit
+                      ? null
+                      : () => _wechseln(_AuthSeite.vrtxKonto),
                   icon: const Icon(Icons.arrow_forward),
                   label: const Text('VRTX-Konto verwenden'),
                 ),
@@ -369,8 +388,10 @@ class _AnmeldungScreenState extends ConsumerState<AnmeldungScreen> {
               children: [
                 const Icon(Icons.phone_iphone, size: 28),
                 const SizedBox(height: 16),
-                Text('Nur auf diesem Gerät',
-                    style: Theme.of(context).textTheme.titleLarge),
+                Text(
+                  'Nur auf diesem Gerät',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
                 const SizedBox(height: 8),
                 const Text(
                   'Kein Konto und kein Server nötig. Deine Daten bleiben in der lokalen Datenbank dieses Geräts. Ein späterer Konto-Login überschreibt sie nicht.',
@@ -382,7 +403,8 @@ class _AnmeldungScreenState extends ConsumerState<AnmeldungScreen> {
                       ? const SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2))
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
                       : const Icon(Icons.arrow_forward),
                   label: const Text('Lokal fortfahren'),
                 ),
@@ -416,27 +438,31 @@ class _AnmeldungScreenState extends ConsumerState<AnmeldungScreen> {
         Text(
           'Dein Konto synchronisiert Profil und Sicherungen. Garmin ist dafür nicht erforderlich.',
           style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 24),
         SegmentedButton<bool>(
           segments: const [
             ButtonSegment(
-                value: false, label: Text('Anmelden'), icon: Icon(Icons.login)),
+              value: false,
+              label: Text('Anmelden'),
+              icon: Icon(Icons.login),
+            ),
             ButtonSegment(
-                value: true,
-                label: Text('Registrieren'),
-                icon: Icon(Icons.person_add_outlined)),
+              value: true,
+              label: Text('Registrieren'),
+              icon: Icon(Icons.person_add_outlined),
+            ),
           ],
           selected: {_registrieren},
           showSelectedIcon: false,
           onSelectionChanged: _arbeit
               ? null
               : (auswahl) => setState(() {
-                    _registrieren = auswahl.first;
-                    _fehler = null;
-                  }),
+                  _registrieren = auswahl.first;
+                  _fehler = null;
+                }),
         ),
         const SizedBox(height: 24),
         TextField(
@@ -471,7 +497,9 @@ class _AnmeldungScreenState extends ConsumerState<AnmeldungScreen> {
           enabled: !_arbeit,
           obscureText: !_passwortSichtbar,
           autofillHints: [
-            (_registrieren ? AutofillHints.newPassword : AutofillHints.password)
+            (_registrieren
+                ? AutofillHints.newPassword
+                : AutofillHints.password),
           ],
           onSubmitted: (_) => _vrtxAnmelden(),
           decoration: InputDecoration(
@@ -485,7 +513,8 @@ class _AnmeldungScreenState extends ConsumerState<AnmeldungScreen> {
               onPressed: () =>
                   setState(() => _passwortSichtbar = !_passwortSichtbar),
               icon: Icon(
-                  _passwortSichtbar ? Icons.visibility_off : Icons.visibility),
+                _passwortSichtbar ? Icons.visibility_off : Icons.visibility,
+              ),
             ),
           ),
         ),
@@ -500,7 +529,8 @@ class _AnmeldungScreenState extends ConsumerState<AnmeldungScreen> {
               ? const SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2))
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
               : Icon(_registrieren ? Icons.person_add_outlined : Icons.login),
           label: Text(_registrieren ? 'Konto erstellen' : 'Anmelden'),
         ),

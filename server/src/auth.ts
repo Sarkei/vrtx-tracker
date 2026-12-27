@@ -300,6 +300,7 @@ export function registriereAuthUndProfil({
         status: 'mfa',
         flowId: ergebnis.flowId,
         hinweis: ergebnis.hinweis,
+        mfaMethode: ergebnis.mfaMethode,
       });
       return;
     }

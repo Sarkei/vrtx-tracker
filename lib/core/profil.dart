@@ -30,6 +30,52 @@ const geschlechtNamen = <String, String>{
   'divers': 'Divers',
 };
 
+
+/// Partialer, noch nicht bestätigter Vorschlag aus dem Garmin-Konto.
+/// Fehlende oder unplausible Werte bleiben bewusst leer.
+class GarminProfilVorschlag {
+  final String? displayName;
+  final double? gewichtKg;
+  final String? gewichtDatum;
+
+  const GarminProfilVorschlag({
+    this.displayName,
+    this.gewichtKg,
+    this.gewichtDatum,
+  });
+
+  bool get hatAngaben => displayName != null || gewichtKg != null;
+
+  Map<String, dynamic> toJson() => {
+        if (displayName != null) 'displayName': displayName,
+        if (gewichtKg != null) 'gewichtKg': gewichtKg,
+        if (gewichtDatum != null) 'gewichtDatum': gewichtDatum,
+      };
+
+  factory GarminProfilVorschlag.fromJson(Object? json) {
+    final roh = json is Map<String, dynamic>
+        ? json
+        : const <String, dynamic>{};
+    final name = roh['displayName'];
+    final normalisierterName = name is String ? name.trim() : '';
+    final gewicht = _double(roh['gewichtKg']);
+    final datum = roh['gewichtDatum'];
+    return GarminProfilVorschlag(
+      displayName: normalisierterName.isNotEmpty &&
+              normalisierterName.length <= 80
+          ? normalisierterName
+          : null,
+      gewichtKg: gewicht != null && gewicht >= 30 && gewicht <= 300
+          ? gewicht
+          : null,
+      gewichtDatum: datum is String &&
+              RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(datum)
+          ? datum
+          : null,
+    );
+  }
+}
+
 /// Validiertes Personalisierungsprofil. Die Schlüssel entsprechen der Server-API.
 class ProfilDaten {
   final String displayName;

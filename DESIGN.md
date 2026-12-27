@@ -74,6 +74,15 @@ Symbole als Icons, keine Gradient-Texte und keine rein dekorative Bewegung.
 
 ## Surface-Regeln
 
+### Anmeldung und MFA
+
+Der Codeschritt erklärt den gemeldeten Übertragungsweg direkt am Eingabefeld.
+Bei E-Mail nennt er die hinterlegte Adresse und das Postfach, bei SMS die
+Nachrichten-App und bei Authenticator die Authenticator-App. Der Hilfetext
+darf bis zu vier Zeilen umbrechen und darf die primäre Aktion nicht überdecken.
+Ohne verwertbare Methodenangabe erscheint ein neutraler Text statt eines
+geratenen Kanals. Dieselbe Regel gilt für Anmeldung und Garmin-Verknüpfung.
+
 ### Training
 
 Aktive oder nächste Einheit und ihre primäre Aktion stehen im Zentrum. Sätze
@@ -124,15 +133,19 @@ sowie hell und dunkel zu prüfen: Kontrast, Überläufe, Abstände, Typografie,
 Fokus, Touch-Ziele sowie Lade-, Fehler-, Leer- und Aktivzustände. Widget-Tests
 ersetzen keine native Laufzeitprüfung.
 
-Für den Stand 27.12.2026 ist die visuelle Suite unter Flutter 3.50.4 mit 72
-Tests und 88 hash-identischen Goldens grün. Der Toolchain-Vergleich prüfte alle
-88 alten und neuen Paare metrisch sowie in zehn Kontaktabzügen sichtbar. Sechzehn
-Paare waren byteidentisch; bei 72 zeigten sich ausschließlich geringfügige
-Rasterungsdifferenzen ohne Layout-, Positions-, Inhalts- oder Farbänderung.
-Hell und Dunkel sowie 375, 768, 1024 und 1440 px sind abgedeckt. Einzelne
-Widget-Tests decken zusätzlich 320 px bei Ernährung und Garmin ab.
+Für den aktuellen Arbeitsstand am 27.12.2026 ist die visuelle Suite unter
+Flutter 3.50.4 mit 112 Tests und 164 hash-identischen Goldens ohne Update-Modus
+grün. Die Profilvorschau wurde in zwei dokumentierten Runden mit 23 tatsächlich
+geöffneten Repräsentanten geprüft. Für den MFA-Hinweis öffneten zwei weitere
+Runden jeweils alle zehn Bilder tatsächlich. Abgedeckt sind Vorschau, fehlende
+Werte, Teilausfall und der E-Mail-Hinweis in hell und dunkel bei 320, 375, 768,
+1024 und 1440 px. Die 320-px-Prüfungen zeigen das letzte Ziel sowie den
+vollständigen MFA-Hinweis ohne Überdeckung durch die Aktionsleiste. Obere
+Abrisskanten in gescrollten Zuständen wurden als normale Viewport-Kanten
+bewertet, nicht als Überdeckung.
 
-Die Flutter-Analyse meldet keine Errors oder Warnings, aber 35 Deprecation-Infos.
-83 Flutter-Tests und 50 Backend-Tests sind grün. Damit ist die visuelle
-Toolchain-Migration abgenommen. Native Android-/Windows-Laufzeittests auf
-physischer Hardware und der echte Garmin-Livetest bleiben ausdrücklich offen.
+Die Flutter-Analyse meldet keine Errors oder Warnings, aber 37 Deprecation-Infos.
+102 normale Flutter-Tests und 56 Backend-Tests sind grün. Native Android-/Windows-
+Tests auf physischer Hardware und die echte Garmin-Abnahme bleiben ausdrücklich
+offen. Die nativen Release-Artefakte für 1.2.0 wurden über die Tag-Workflows
+erzeugt und gegen die veröffentlichten Dateien geprüft.

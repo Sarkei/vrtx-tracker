@@ -151,6 +151,31 @@ export function erstelleApp(
     });
   });
 
+
+  app.get('/api/garmin/profil-vorschau', auth, schreibLimit, async (req: AuthRequest, res) => {
+    const userId = req.userId ?? 0;
+    try {
+      let tokens = await tokensLaden(db, userId, konfig.jwtSecret);
+      if (!tokens) {
+        fehler(res, 'Garmin ist nicht verbunden.', 409);
+        return;
+      }
+      const refreshSpeichern = async (neu: string): Promise<void> => {
+        tokens = neu;
+        await tokensSpeichern(db, userId, neu, konfig.jwtSecret);
+      };
+      const gueltig = await garmin.tokensGueltig(tokens, refreshSpeichern);
+      if (!gueltig) {
+        fehler(res, 'Die Garmin-Sitzung ist abgelaufen. Bitte neu anmelden.', 401);
+        return;
+      }
+      const ergebnis = await garmin.profilVorschau(tokens, refreshSpeichern);
+      senden(res, 200, { status: 'ok', ...ergebnis });
+    } catch {
+      fehler(res, 'Die Garmin-Profilvorschau ist derzeit nicht verfügbar.', 502);
+    }
+  });
+
   app.post('/api/garmin/sync', auth, schreibLimit, async (req: AuthRequest, res) => {
     const userId = req.userId ?? 0;
     const schema = z.object({ tage: z.number().int().min(1).max(90).optional() });

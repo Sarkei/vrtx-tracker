@@ -8,8 +8,10 @@ Anmelde- und Datenquelle, niemals eine Voraussetzung für die App.
 ## Drei Zugänge
 
 1. Mit Garmin: Garmin-E-Mail und Passwort direkt am Willkommensbildschirm,
-   einschließlich MFA. Ein vorhandenes Garmin-Konto wird gefunden oder ein
-   neues VRTX-Konto angelegt. Für die spätere Anmeldung ohne Garmin kann ein
+   einschließlich MFA. Der Codeschritt erklärt den gemeldeten Übertragungsweg;
+   bei E-Mail verweist er ausdrücklich auf die hinterlegte Adresse und das
+   Postfach. Ein vorhandenes Garmin-Konto wird gefunden oder ein neues
+   VRTX-Konto angelegt. Für die spätere Anmeldung ohne Garmin kann ein
    separates VRTX-Passwort hinterlegt werden.
 2. Mit VRTX-Konto: Über „Ohne Garmin fortfahren“ stehen Anmeldung und
    Registrierung mit E-Mail und Passwort bereit. Die Server-Adresse bezeichnet
@@ -21,6 +23,17 @@ Anmelde- und Datenquelle, niemals eine Voraussetzung für die App.
 Nach der Anmeldung führt ein vierstufiges Onboarding durch Profil und Hauptziel,
 Trainingserfahrung und Trainingstage, Körperdaten sowie Kalorienziel und
 modusspezifischen Abschluss. Das Onboarding lässt sich später wiederholen.
+
+Nach einem Garmin-Login werden ein zuverlässiger Name und die späteste
+plausible Wiegung als editierbare Vorschläge mit Herkunft und Wiegedatum
+angezeigt. Fehlende Angaben bleiben Pflichtfelder. Ein Vorschau-Fehler
+beendet den Login nicht. Lokale Profile werden durch einen additiven
+Snapshot bei Kontowechsel und Neustart von Kontoprofilen getrennt.
+
+Bei SMS und Authenticator zeigt der MFA-Schritt den jeweils passenden Hinweis.
+Fehlt eine verwertbare Methodenangabe oder ist das Backend älter, erscheint
+ein neutraler Text ohne geratenen Kanal. Dasselbe Verhalten gilt beim
+Verknüpfen von Garmin in den Einstellungen.
 
 ## Funktionen
 
@@ -70,26 +83,28 @@ Server (Node 20, TypeScript strict, Express, Postgres 16)
  └── OpenFoodFacts-Proxy und optionale Vision-Analyse
 ```
 
-## Qualitätsstand am 27.12.2026
+## Qualitätsstand von Release 1.2.0 am 27.12.2026
 
-- Flutter 3.50.4: `flutter analyze --no-fatal-infos` ohne Errors oder Warnings;
-  34 Info-Befunde `deprecated_member_use` (Material-Import und
-  `GlobalMaterialLocalizations`).
-- Flutter: 82 von 82 Tests bestanden.
-- Backend: TypeScript-Prüfung und Build erfolgreich, 50 von 50 Tests bestanden.
-- Visuelle Suite: 72 von 72 Tests und 88 hash-identische Goldens im
-  Wiederholungslauf. Der Toolchain-Vergleich prüfte 88 Paare metrisch und in
-  zehn Kontaktabzügen sichtbar; 16 waren byteidentisch, bei 72 zeigten sich
-  ausschließlich geringfügige Rasterungsdifferenzen ohne Layout-, Inhalts-
-  oder Farbänderung. Hell und Dunkel sowie 375, 768, 1024 und 1440 px
-  sind abgedeckt.
-- Android: Release-APK und App Bundle wurden mit dem dedizierten Schlüssel
-  erzeugt. Signatur, Paketmetadaten, Zipalign und die 16-KB-Ausrichtung der
-  arm64-Bibliotheken sind statisch geprüft.
-- Actionlint prüft sämtliche Workflows ohne Befund.
-- Nicht ausgeführt: native Laufzeittests auf einem physischen Android-Gerät und
-  unter Windows sowie ein Garmin-Livetest mit echten Zugangsdaten. Statische
-  Artefaktprüfungen und Widget-Tests ersetzen diese Prüfungen nicht.
+- Flutter 3.50.4: `flutter pub get --enforce-lockfile`, BuildRunner und
+  `flutter analyze --no-fatal-infos` erfolgreich. Keine Errors oder Warnings,
+  37 Deprecation-Infos.
+- Flutter: 102 von 102 normalen Tests bestanden.
+- Backend: frisches `npm ci`, TypeScript-Prüfung und Build erfolgreich,
+  56 von 56 Tests bestanden. `npm audit` meldet 0 Schwachstellen.
+- Visuelle Suite: 112 von 112 Tests ohne Update-Modus und 164 hash-identische
+  Goldens im Wiederholungslauf. Hell und Dunkel sowie 320, 375, 768, 1024 und
+  1440 px sind für die neuen Garmin-Zustände abgedeckt.
+- Für die Profilvorschau wurden in zwei Sichtprüfungsrunden 23 Bilder tatsächlich
+  geöffnet. Für den MFA-Hinweis folgten zwei weitere Runden mit jeweils zehn
+  Bildern. Die 320-px-Prüfungen bestätigen das letzte Ziel und den vollständigen
+  E-Mail-Hinweis ohne Überdeckung.
+- Actionlint und `git diff --check` ohne Befund. Gitleaks ohne Befund für Quelle
+  und isolierten Build. Lokale, ignorierte Signing-Daten sind davon getrennt
+  bewertet und nicht versioniert.
+- Die nativen Release-Artefakte und Live-Deploys werden gesondert gegen die
+  tatsächlich veröffentlichten Dateien und Endpunkte geprüft.
+- Nicht ausgeführt: native Laufzeittests auf physischer Hardware und echter
+  Garmin-Livetest. Widget-Tests und Goldens ersetzen diese Prüfungen nicht.
 
 ## Releases und Selbsthosting
 
@@ -97,14 +112,14 @@ APK, App Bundle sowie portable Windows-ZIP- und Setup-EXE-Pakete werden über
 GitHub Actions für Tags `v*` erzeugt. Selbsthosting und Pflichtvariablen sind in
 `SELFHOSTING.md` beschrieben.
 
-Der freigegebene Stand ist App 1.1.0+110 und Server 1.1.0. Android-APK und App
-Bundle verwenden denselben dedizierten privaten Release-Schlüssel. Die
-Schlüsseldaten liegen nicht im Repository. Produktion und Downloads-Hub sind
-nicht Bestandteil dieser Freigabe.
+Der aktuelle Release-Stand ist App 1.2.0+120 und Server 1.2.0.
+Android-APK und App Bundle verwenden denselben dedizierten privaten
+Release-Schlüssel. Über den Downloads-Hub werden APK, Windows-Setup und das
+portable Windows-ZIP angeboten.
 
 ### Android-Installation
 
-1. Die APK aus dem GitHub Release `v1.1.0` auf das Android-Gerät übertragen.
+1. Die APK aus dem GitHub Release `v1.2.0` auf das Android-Gerät übertragen.
 2. Für den verwendeten Browser oder Dateimanager die Installation aus
    unbekannten Quellen einmalig erlauben.
 3. Die APK öffnen und die Installation bestätigen.

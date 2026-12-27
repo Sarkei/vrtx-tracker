@@ -4,12 +4,15 @@ Datum: 27.12.2026.
 
 ## Version und Freigabe
 
-- App: 1.1.2+112 für den Tag v1.1.2.
-- Server: 1.1.0, fachlich und produktiv unverändert.
+- App: 1.2.0+120 für den Tag v1.2.0.
+- Server: 1.2.0. Der produktive Short-SHA ist im Release-Nachweis festgehalten.
+- Garmin-Profilvorschlag und methodenabhängiger MFA-Hinweis sind gemeinsam
+  freigegeben und veröffentlicht. Android-APK, App Bundle, portable Windows-ZIP
+  und Setup-EXE werden über die Tag-Workflows erzeugt.
 - Android-APK und App Bundle verwenden einen dedizierten privaten
   Release-Schlüssel. Schlüsseldaten sind nicht Bestandteil des Repositories.
-- Ein Produktions-Deploy des Backends ist nicht Bestandteil dieses Standes. Das
-  Downloads-Hub-Listungssymbol wird separat in Downloads-Hub 1.2.4 aktualisiert.
+- Commit, Push, Tag, Release, Backend-Deploy und die Aufnahme des portablen ZIP
+  in den Downloads-Hub wurden am 27.12.2026 ausdrücklich freigegeben.
 
 ## Umgesetzt
 
@@ -44,7 +47,53 @@ Datum: 27.12.2026.
 - Unbekannte Cardio-Arten verwenden das neutrale Symbol Icons.more_horiz statt
   einer fachlich falschen Sportart. Der Windows-Setup verwendet die App-ICO.
 
-## Verifikation am 27.12.2026
+## Release 1.2.0: Garmin-Profilvorschlag und MFA-Hinweis
+
+- Nach dem Garmin-Login liefert ein authentifizierter Endpunkt einen validierten
+  Namen und die späteste plausible Einzel-Wiegung. Namenspriorität und
+  Gramm-zu-kg-Mapping sind serverseitig getestet.
+- Das Onboarding zeigt vorhandene Werte als editierbare Vorschläge mit Herkunft
+  und Wiegedatum. Größe, Lebensalter, Geschlecht, Trainingsziel, Erfahrung und
+  Trainingstage werden nicht aus untypisierten Garmin-Feldern geraten.
+- Fehlende Angaben bleiben Pflichtfelder. Vorschau-Fehler und Teilausfälle
+  verwerfen weder Login noch vorhandene Werte.
+- Ein additiver Snapshot unter `lokal_profil_snapshot` erhält Lokalprofil,
+  Onboarding-Status und lokale Datenbankdatei über Kontowechsel und Neustart.
+  Die Settings-Version bleibt aus Migrationsgründen bei 2.
+- Der MFA-Schritt zeigt den von Garmin beziehungsweise der Garmin-Bibliothek
+  gemeldeten Übertragungsweg. Bei E-Mail nennt er die hinterlegte Adresse und
+  das Postfach; SMS und Authenticator erhalten eigene Texte.
+- Bei alten oder unvollständigen API-Antworten erscheint ein neutraler
+  Fallback ohne geratenen Kanal. Die Logik gilt bei der Anmeldung und beim
+  Verknüpfen in den Einstellungen einschließlich aller Reset-Pfade.
+
+## Verifikation von Release 1.2.0 am 27.12.2026
+
+- Frische isolierte Quelle: 323 Dateien hash-verifiziert. Flutter-Lockfile,
+  BuildRunner mit 118 Ausgaben und Analyse erfolgreich. Die Analyse meldet keine
+  Errors oder Warnings, aber 37 Deprecation-Infos.
+- Flutter: 102 von 102 normalen Tests bestanden, einschließlich des Versions-Regressionstests und der beiden
+  Identitäts-Regressionstests für Lokalprofil und Kontowechsel sowie der
+  MFA-Hinweis- und Reset-Tests.
+- Visuelle Suite: 112 von 112 Tests ohne Update-Modus bestanden. Alle 164
+  Golden-Hashes blieben vor und nach dem Lauf identisch.
+- Backend: frisches `npm ci`, TypeScript-Check, Build und 56 von 56 Tests
+  erfolgreich. `npm audit` meldet 0 Schwachstellen.
+- Die Profilvorschau wurde in zwei echten Sichtprüfungsrunden mit 17 beziehungsweise
+  sechs geöffneten Bildern geprüft. Für den MFA-Hinweis folgten zwei weitere
+  Runden mit jeweils zehn tatsächlich geöffneten Bildern. Bei 320 px sind das
+  letzte Ziel und der vollständige E-Mail-Hinweis ohne Überdeckung sichtbar.
+- Actionlint, `git diff --check` und `npm audit` erfolgreich. Gitleaks findet im
+  pristinen Quellstand und im isolierten gebauten Stand keine Geheimnisse. Die
+  zwei Treffer im kanonischen Gesamtordner betreffen nur die lokale, ignorierte,
+  nicht versionierte `android/key.properties` mit Modus 600. Der rohe Bericht
+  wurde gelöscht; die Datei selbst blieb unverändert.
+- Der Profilauftrag hat sieben nummerierte Prüfiterationen in seiner separaten
+  Evidence-Ablage. Der MFA-Auftrag verwendet eine eigene nummerierte
+  Prüfiteration und einen frischen Finallauf ohne Update-Modus; beide Stände
+  und ihre Nachweise werden nicht vermischt.
+
+## Release-Verifikation 1.1.2 am 27.12.2026
 
 - Flutter 3.50.4: flutter analyze --no-fatal-infos ohne Errors oder Warnings;
   35 Info-Befunde deprecated_member_use (Material-Import und
@@ -89,14 +138,11 @@ Datum: 27.12.2026.
 ## Offene Punkte
 
 - Installation und nativer Laufzeittest auf Tims physischem Android-Gerät,
-  einschließlich des Updatepfads ab künftigen gleich signierten Builds.
-- Nativer Windows-Laufzeittest für diesen genauen Stand.
-- Echter Garmin-Livetest mit freiwillig bereitgestellten Zugangsdaten durch Tim.
-- Restliche fachliche Abnahme aus PLAN-2.0. Release 1.1.2 ist kein abgeschlossener
+  einschließlich des Updatepfads ab gleich signierten Builds.
+- Nativer Windows-Laufzeittest für portables ZIP und Setup auf physischer Hardware.
+- Echter Garmin-Livetest und fachliche Abnahme mit freiwilliger Anmeldung durch Tim.
+- Formale Kontrast-, Fokus- und Tastaturprüfung sowie echte Netzwerkwiederholung.
+- Restliche fachliche Abnahme aus PLAN-2.0. Release 1.2.0 ist kein abgeschlossener
   2.0-Release.
-- Vor einem Produktions-Deploy: Postgres-Backup, Bestandsinstallations-Test und
-  Rollback-Image-Tag sowie eine separate ausdrückliche Freigabe.
 - Fachlich weiterhin offen: Strava-Export, vollständiger mehrgeräteübergreifender
   Pull und Konfliktlösung, Play-Store-Freigabe und Apple-Plattform.
-- Die Klassifizierung des portablen VRTX-ZIP im Downloads-Hub bleibt ein
-  separater Auftrag.

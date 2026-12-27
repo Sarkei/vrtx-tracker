@@ -13,6 +13,18 @@ class ApiException implements Exception {
   String toString() => meldung;
 }
 
+const garminMfaStandardHinweis =
+    'Garmin verlangt einen Bestätigungscode. Bitte verwende die in Garmin angezeigte Bestätigungsmethode.';
+
+/// Übernimmt den Methodenhinweis nur aus einer vollständigen neuen Antwort.
+/// Alte oder fehlerhafte Serverantworten führen nie zu einer geratenen Kanalangabe.
+String garminMfaHinweis(Map<String, dynamic> antwort) {
+  if (antwort['mfaMethode'] == null) return garminMfaStandardHinweis;
+  final hinweis = antwort['hinweis'];
+  if (hinweis is String && hinweis.trim().isNotEmpty) return hinweis;
+  return garminMfaStandardHinweis;
+}
+
 String? serverUrlFehler(String roh) {
   final wert = roh.trim();
   if (wert.isEmpty) return 'Bitte gib die Adresse deines VRTX-Servers ein.';
@@ -52,9 +64,9 @@ class ApiClient {
   bool get bereit => basis.isNotEmpty && token.isNotEmpty;
 
   Map<String, String> get _kopf => {
-        'Content-Type': 'application/json',
-        if (token.isNotEmpty) 'Authorization': 'Bearer $token',
-      };
+    'Content-Type': 'application/json',
+    if (token.isNotEmpty) 'Authorization': 'Bearer $token',
+  };
 
   Future<Map<String, dynamic>> _anfrage(
     String methode,
@@ -63,7 +75,9 @@ class ApiClient {
   }) async {
     if (!konfiguriert) {
       throw const ApiException(
-          'Bitte konfiguriere zuerst die Server-Adresse.', 0);
+        'Bitte konfiguriere zuerst die Server-Adresse.',
+        0,
+      );
     }
     late http.Response res;
     try {
@@ -103,29 +117,49 @@ class ApiClient {
   Future<Map<String, dynamic>> ping() => _anfrage('GET', '/api/ping');
 
   Future<Map<String, dynamic>> register(String email, String passwort) =>
-      _anfrage('POST', '/api/auth/register',
-          body: {'email': email, 'passwort': passwort});
+      _anfrage(
+        'POST',
+        '/api/auth/register',
+        body: {'email': email, 'passwort': passwort},
+      );
 
-  Future<Map<String, dynamic>> login(String email, String passwort) =>
-      _anfrage('POST', '/api/auth/login',
-          body: {'email': email, 'passwort': passwort});
+  Future<Map<String, dynamic>> login(String email, String passwort) => _anfrage(
+    'POST',
+    '/api/auth/login',
+    body: {'email': email, 'passwort': passwort},
+  );
 
   Future<Map<String, dynamic>> garminAppLogin(String email, String passwort) =>
-      _anfrage('POST', '/api/auth/garmin',
-          body: {'email': email, 'passwort': passwort});
+      _anfrage(
+        'POST',
+        '/api/auth/garmin',
+        body: {'email': email, 'passwort': passwort},
+      );
 
   Future<Map<String, dynamic>> garminAppMfa(String flowId, String code) =>
-      _anfrage('POST', '/api/auth/garmin/mfa',
-          body: {'flowId': flowId, 'code': code});
+      _anfrage(
+        'POST',
+        '/api/auth/garmin/mfa',
+        body: {'flowId': flowId, 'code': code},
+      );
+
+  Future<Map<String, dynamic>> garminProfilVorschau() =>
+      _anfrage('GET', '/api/garmin/profil-vorschau');
 
   /// Authentifizierter Link-Flow in den Einstellungen.
   Future<Map<String, dynamic>> garminLogin(String email, String passwort) =>
-      _anfrage('POST', '/api/garmin/login',
-          body: {'email': email, 'passwort': passwort});
+      _anfrage(
+        'POST',
+        '/api/garmin/login',
+        body: {'email': email, 'passwort': passwort},
+      );
 
   Future<Map<String, dynamic>> garminMfa(String flowId, String code) =>
-      _anfrage('POST', '/api/garmin/mfa',
-          body: {'flowId': flowId, 'code': code});
+      _anfrage(
+        'POST',
+        '/api/garmin/mfa',
+        body: {'flowId': flowId, 'code': code},
+      );
 
   Future<Map<String, dynamic>> garminStatus() =>
       _anfrage('GET', '/api/garmin/status');
@@ -147,39 +181,57 @@ class ApiClient {
       _anfrage('POST', '/api/auth/passwort', body: {'passwort': passwort});
 
   Future<Map<String, dynamic>> suche(String begriff) => _anfrage(
-      'GET', '/api/ernaehrung/suche?q=${Uri.encodeQueryComponent(begriff)}');
+    'GET',
+    '/api/ernaehrung/suche?q=${Uri.encodeQueryComponent(begriff)}',
+  );
   Future<Map<String, dynamic>> barcode(String code) =>
       _anfrage('GET', '/api/ernaehrung/barcode/$code');
   Future<Map<String, dynamic>> foto(String bildBase64, {String? hinweis}) =>
-      _anfrage('POST', '/api/ernaehrung/foto', body: {
-        'bildBase64': bildBase64,
-        if (hinweis != null) 'hinweis': hinweis
-      });
+      _anfrage(
+        'POST',
+        '/api/ernaehrung/foto',
+        body: {
+          'bildBase64': bildBase64,
+          if (hinweis != null) 'hinweis': hinweis,
+        },
+      );
   Future<Map<String, dynamic>> eigenesLebensmittel(Map<String, dynamic> lm) =>
       _anfrage('POST', '/api/ernaehrung/lebensmittel', body: lm);
 
   Future<Map<String, dynamic>> pushTraining(
-          List<Map<String, dynamic>> sessions) =>
-      _anfrage('POST', '/api/sync/training', body: {'sessions': sessions});
+    List<Map<String, dynamic>> sessions,
+  ) => _anfrage('POST', '/api/sync/training', body: {'sessions': sessions});
   Future<Map<String, dynamic>> pushCardio(
-          List<Map<String, dynamic>> aktivitaeten) =>
-      _anfrage('POST', '/api/sync/cardio',
-          body: {'aktivitaeten': aktivitaeten});
+    List<Map<String, dynamic>> aktivitaeten,
+  ) => _anfrage(
+    'POST',
+    '/api/sync/cardio',
+    body: {'aktivitaeten': aktivitaeten},
+  );
   Future<Map<String, dynamic>> pushErnaehrung(
-          List<Map<String, dynamic>> eintraege) =>
-      _anfrage('POST', '/api/sync/ernaehrung', body: {'eintraege': eintraege});
+    List<Map<String, dynamic>> eintraege,
+  ) => _anfrage('POST', '/api/sync/ernaehrung', body: {'eintraege': eintraege});
   Future<Map<String, dynamic>> pushTrainingsVorlagen(
-          List<Map<String, dynamic>> vorlagen) =>
-      _anfrage('POST', '/api/sync/trainingsvorlagen',
-          body: {'vorlagen': vorlagen});
+    List<Map<String, dynamic>> vorlagen,
+  ) => _anfrage(
+    'POST',
+    '/api/sync/trainingsvorlagen',
+    body: {'vorlagen': vorlagen},
+  );
   Future<Map<String, dynamic>> pushMahlzeitenVorlagen(
-          List<Map<String, dynamic>> vorlagen) =>
-      _anfrage('POST', '/api/sync/mahlzeitenvorlagen',
-          body: {'vorlagen': vorlagen});
+    List<Map<String, dynamic>> vorlagen,
+  ) => _anfrage(
+    'POST',
+    '/api/sync/mahlzeitenvorlagen',
+    body: {'vorlagen': vorlagen},
+  );
   Future<Map<String, dynamic>> pushSyncLoeschungen(
-          List<Map<String, dynamic>> loeschungen) =>
-      _anfrage('POST', '/api/sync/loeschungen',
-          body: {'loeschungen': loeschungen});
+    List<Map<String, dynamic>> loeschungen,
+  ) => _anfrage(
+    'POST',
+    '/api/sync/loeschungen',
+    body: {'loeschungen': loeschungen},
+  );
 
   Future<Map<String, dynamic>> pushKoerper(Map<String, dynamic> daten) =>
       _anfrage('POST', '/api/koerper', body: daten);

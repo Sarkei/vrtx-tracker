@@ -1,8 +1,40 @@
 # Produktvertrag: VRTX Tracker, Arbeitsstand 2.0
 
-Stand: 27.12.2026. Verbindlich für den freigegebenen Release-Stand 1.1.0.
-PLAN-2.0 beschreibt das Zielbild; dieser Vertrag hält den derzeitigen Umfang
-und die noch offene Abnahme fest.
+Stand: 27.12.2026. Der erste Abschnitt beschreibt den aktuellen, geprüften
+Arbeitsstand. Die späteren Abschnitte halten das Bestandsprodukt und historische
+Release-Abnahmen fest. PLAN-2.0 beschreibt das weitergehende Zielbild.
+
+## Aktueller Release-Stand: Garmin-Profilvorschlag und MFA-Hinweis
+
+Status: App 1.2.0+120 und Backend 1.2.0. Commit, Push, Tag, native
+Release-Builds, Backend-Deploy und die Erweiterung des Downloads-Hubs wurden am
+27.12.2026 ausdrücklich freigegeben. Die reale Garmin-Abnahme durch Tim bleibt
+offen.
+
+Nach Garmin-Login und optionalem MFA werden vorhandene, zuverlässige Werte als
+editierbare Vorschläge angezeigt. Der Name folgt der Priorität `fullName`,
+`displayName`, `userName`. Beim Gewicht wird der späteste plausible Einzel-Eintrag
+verwendet, nicht ein Perioden-Durchschnitt. Herkunft und Wiegedatum sind sichtbar.
+
+Fehlende Werte bleiben Pflichtfelder. Größe, Lebensalter und Geschlecht werden
+nicht aus untypisierten Garmin-Feldern abgeleitet. Trainingsziel, Erfahrung,
+Trainingstage und Geschlecht erfordern bei einem neuen Profil eine ausdrückliche
+Auswahl. Es gibt keine stillen Standardwerte und keinen automatischen Abschluss.
+
+Beim MFA-Schritt erklärt die App den von Garmin beziehungsweise der
+Garmin-Bibliothek gemeldeten Übertragungsweg. Bei E-Mail steht ausdrücklich,
+dass der Code an die hinterlegte Adresse gesendet wird und im Postfach zu
+finden ist. SMS und Authenticator erhalten eigene Hinweise. Fehlt eine
+verwertbare Methodenangabe in der API-Antwort oder verwendet die App ein
+älteres Backend, erscheint ein neutraler Hinweis ohne geratenen Kanal.
+Dieselbe Logik gilt beim Verknüpfen in den Einstellungen.
+
+Bestandsprofile und Konten werden nicht vermischt. Ein additiver lokaler Snapshot
+erhält das Lokalprofil über Kontowechsel und Neustart. Eine erste lokale Nutzung
+nach einem Konto beginnt ohne dessen Profil. Die Settings-Version bleibt 2.
+Ein Vorschau-Fehler verwirft den erfolgreichen Login nicht; Teilausfälle werden
+getrennt angezeigt. Echte Garmin-Zugangsdaten werden nicht angefordert oder
+protokolliert.
 
 ## Auftrag
 
@@ -17,7 +49,8 @@ nicht kopiert.
 ### Mit Garmin
 
 Garmin-E-Mail und Garmin-Passwort auf dem Willkommensbildschirm. Bei
-Zwei-Faktor-Authentifizierung erscheint ein eigener Codeschritt. Nach erfolgreicher
+Zwei-Faktor-Authentifizierung erscheint ein eigener Codeschritt, der den
+bekannten Übertragungsweg und den Ort des Codes erklärt. Nach erfolgreicher
 Anmeldung wird ein VRTX-Konto gefunden oder neu angelegt. Danach folgt das
 Onboarding, sofern das Konto noch keins abgeschlossen hat.
 
@@ -68,11 +101,11 @@ Training, Cardio, Ernährung, Körperdaten und Erinnerungen funktionieren lokal.
 - Kein vollständiger mehrgeräteübergreifender Pull und keine vollständige
   bidirektionale Konfliktlösung.
 - Adaptive Empfehlungen sind keine medizinische oder therapeutische Diagnose.
-- Commit, Push, Tag und GitHub Release `v1.1.0` sind ausdrücklich freigegeben.
-  Produktions-Deploy und Downloads-Hub-Eingriffe sind nicht freigegeben.
+- Historische Release-Freigaben sind in CHANGELOG.md und STAND.md dokumentiert.
+  Für Release 1.2.0 gilt die Freigabe im ersten Abschnitt.
 - Kein echter Garmin-Livetest ohne freiwillige Anmeldung durch Tim.
 
-## Abnahmeprotokoll am 27.12.2026
+## Historisches Abnahmeprotokoll Release 1.1.0 am 27.12.2026
 
 Flutter 3.50.4: `flutter analyze --no-fatal-infos` ohne Errors oder Warnings;
 34 Info-Befunde `deprecated_member_use` (Material-Import und

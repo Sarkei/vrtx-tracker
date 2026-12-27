@@ -18,7 +18,7 @@ Sicherung der App-Daten übernimmt.
    PGPASSWORD=<langer zufälliger Wert>
    PGUSER=vrtx
    PGDATABASE=vrtx
-   APP_VERSION=1.0.0
+   APP_VERSION=1.2.0
    GIT_SHA=<commit>
    VISION_API_URL=https://api.mistral.ai/v1/chat/completions
    VISION_API_KEY=<Schlüssel oder leer lassen>

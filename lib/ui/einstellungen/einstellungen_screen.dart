@@ -28,6 +28,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
   final _serverDialog = TextEditingController();
 
   String? _flowId;
+  String _mfaHinweis = garminMfaStandardHinweis;
   bool _arbeit = false;
   VrtxStatusArt? _statusArt;
   String? _status;
@@ -79,50 +80,52 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
   }
 
   Future<void> _sync() => _ausfuehren(() async {
-        final e = ref.read(einstellungenProvider);
-        final api = ref.read(apiClientProvider);
-        if (!e.authModus.istKonto || !api.bereit) {
-          throw const ApiException(
-              'Für die Synchronisation wird ein VRTX-Konto benötigt.', 0);
-        }
-        await pushUngesichert(ref);
-        if (e.profilSyncAusstehend) {
-          await api.profilSpeichern(e.profil.toJson());
-          await ref.read(einstellungenProvider.notifier).profilSyncErledigt();
-        }
-        const lokalErfolg = 'Lokale Daten und Profil wurden synchronisiert.';
-        if (!e.garminVerbunden) {
-          _zeigeStatus(VrtxStatusArt.erfolg, lokalErfolg);
-          return;
-        }
-        try {
-          final ergebnis = await garminSynchronisieren(ref);
-          _zeigeStatus(
-            ergebnis?.ok == true ? VrtxStatusArt.erfolg : VrtxStatusArt.info,
-            ergebnis == null
-                ? lokalErfolg
-                : '$lokalErfolg ${ergebnis.kurzmeldung}',
-          );
-        } catch (fehler) {
-          _zeigeStatus(
-            VrtxStatusArt.fehler,
-            '$lokalErfolg Die Garmin-Synchronisation ist technisch fehlgeschlagen: '
-            '${fehler is ApiException ? fehler.meldung : 'Server nicht erreichbar.'}',
-          );
-        }
-      });
+    final e = ref.read(einstellungenProvider);
+    final api = ref.read(apiClientProvider);
+    if (!e.authModus.istKonto || !api.bereit) {
+      throw const ApiException(
+        'Für die Synchronisation wird ein VRTX-Konto benötigt.',
+        0,
+      );
+    }
+    await pushUngesichert(ref);
+    if (e.profilSyncAusstehend) {
+      await api.profilSpeichern(e.profil.toJson());
+      await ref.read(einstellungenProvider.notifier).profilSyncErledigt();
+    }
+    const lokalErfolg = 'Lokale Daten und Profil wurden synchronisiert.';
+    if (!e.garminVerbunden) {
+      _zeigeStatus(VrtxStatusArt.erfolg, lokalErfolg);
+      return;
+    }
+    try {
+      final ergebnis = await garminSynchronisieren(ref);
+      _zeigeStatus(
+        ergebnis?.ok == true ? VrtxStatusArt.erfolg : VrtxStatusArt.info,
+        ergebnis == null ? lokalErfolg : '$lokalErfolg ${ergebnis.kurzmeldung}',
+      );
+    } catch (fehler) {
+      _zeigeStatus(
+        VrtxStatusArt.fehler,
+        '$lokalErfolg Die Garmin-Synchronisation ist technisch fehlgeschlagen: '
+        '${fehler is ApiException ? fehler.meldung : 'Server nicht erreichbar.'}',
+      );
+    }
+  });
 
   Future<void> _serverPruefen() => _ausfuehren(() async {
-        await ref.read(apiClientProvider).ping();
-      }, erfolg: 'Der konfigurierte VRTX-Server ist erreichbar.');
+    await ref.read(apiClientProvider).ping();
+  }, erfolg: 'Der konfigurierte VRTX-Server ist erreichbar.');
 
   Future<void> _nachGarminVerbindung() async {
     const verbunden = 'Garmin wurde verbunden.';
     try {
       final ergebnis = await garminSynchronisieren(ref);
       if (ergebnis == null) {
-        _zeigeStatus(VrtxStatusArt.info,
-            '$verbunden Die Synchronisation ist derzeit nicht verfügbar.');
+        _zeigeStatus(
+          VrtxStatusArt.info,
+          '$verbunden Die Synchronisation ist derzeit nicht verfügbar.',
+        );
         return;
       }
       _zeigeStatus(
@@ -141,56 +144,61 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
   }
 
   Future<void> _garminVerbinden() => _ausfuehren(() async {
-        final email = _garminEmail.text.trim();
-        final passwort = _garminPasswort.text;
-        if (!email.contains('@') || passwort.isEmpty) {
-          throw const ApiException(
-              'Bitte gib Garmin-E-Mail und Passwort ein.', 0);
-        }
-        final api = ref.read(apiClientProvider);
-        final antwort = await api.garminLogin(email, passwort);
-        if (antwort['status'] == 'mfa') {
-          _flowId = antwort['flowId'] as String?;
-          if (_flowId == null) {
-            throw const ApiException(
-                'Der Bestätigungscode konnte nicht gestartet werden.', 0);
-          }
-          _garminPasswort.clear();
-          _zeigeStatus(VrtxStatusArt.info,
-              'Bitte gib jetzt den Bestätigungscode aus Garmin ein.');
-          return;
-        }
-        if (antwort['status'] != 'ok') {
-          throw ApiException(
-              antwort['meldung'] as String? ?? 'Garmin-Anmeldung abgelehnt.',
-              0);
-        }
-        _garminPasswort.clear();
-        await ref
-            .read(einstellungenProvider.notifier)
-            .garminVerknuepfungUebernehmen(antwort);
-        await _nachGarminVerbindung();
-      });
+    final email = _garminEmail.text.trim();
+    final passwort = _garminPasswort.text;
+    if (!email.contains('@') || passwort.isEmpty) {
+      throw const ApiException('Bitte gib Garmin-E-Mail und Passwort ein.', 0);
+    }
+    final api = ref.read(apiClientProvider);
+    final antwort = await api.garminLogin(email, passwort);
+    if (antwort['status'] == 'mfa') {
+      _flowId = antwort['flowId'] as String?;
+      if (_flowId == null) {
+        throw const ApiException(
+          'Der Bestätigungscode konnte nicht gestartet werden.',
+          0,
+        );
+      }
+      _mfaHinweis = garminMfaHinweis(antwort);
+      _garminPasswort.clear();
+      _zeigeStatus(
+        VrtxStatusArt.info,
+        'Bitte gib jetzt den Bestätigungscode ein.',
+      );
+      return;
+    }
+    if (antwort['status'] != 'ok') {
+      throw ApiException(
+        antwort['meldung'] as String? ?? 'Garmin-Anmeldung abgelehnt.',
+        0,
+      );
+    }
+    _garminPasswort.clear();
+    await ref
+        .read(einstellungenProvider.notifier)
+        .garminVerknuepfungUebernehmen(antwort);
+    await _nachGarminVerbindung();
+  });
 
   Future<void> _mfaBestaetigen() => _ausfuehren(() async {
-        final flowId = _flowId;
-        if (flowId == null || _mfaCode.text.trim().isEmpty) {
-          throw const ApiException('Bitte gib den Bestätigungscode ein.', 0);
-        }
-        final antwort = await ref
-            .read(apiClientProvider)
-            .garminMfa(flowId, _mfaCode.text.trim());
-        if (antwort['status'] != 'ok') {
-          throw ApiException(
-              antwort['meldung'] as String? ?? 'Code abgelehnt.', 0);
-        }
-        _flowId = null;
-        _mfaCode.clear();
-        await ref
-            .read(einstellungenProvider.notifier)
-            .garminVerknuepfungUebernehmen(antwort);
-        await _nachGarminVerbindung();
-      });
+    final flowId = _flowId;
+    if (flowId == null || _mfaCode.text.trim().isEmpty) {
+      throw const ApiException('Bitte gib den Bestätigungscode ein.', 0);
+    }
+    final antwort = await ref
+        .read(apiClientProvider)
+        .garminMfa(flowId, _mfaCode.text.trim());
+    if (antwort['status'] != 'ok') {
+      throw ApiException(antwort['meldung'] as String? ?? 'Code abgelehnt.', 0);
+    }
+    _flowId = null;
+    _mfaHinweis = garminMfaStandardHinweis;
+    _mfaCode.clear();
+    await ref
+        .read(einstellungenProvider.notifier)
+        .garminVerknuepfungUebernehmen(antwort);
+    await _nachGarminVerbindung();
+  });
 
   Future<void> _garminTrennen() async {
     final bestaetigt = await showDialog<bool>(
@@ -202,11 +210,13 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Abbrechen')),
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Abbrechen'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Trennen')),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Trennen'),
+          ),
         ],
       ),
     );
@@ -214,10 +224,11 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
     await _ausfuehren(() async {
       await ref.read(apiClientProvider).garminAbmelden();
       final e = ref.read(einstellungenProvider);
-      await ref.read(einstellungenProvider.notifier).speichern(
-            e.kopie(garminVerbunden: false, garminEmail: ''),
-          );
+      await ref
+          .read(einstellungenProvider.notifier)
+          .speichern(e.kopie(garminVerbunden: false, garminEmail: ''));
       _flowId = null;
+      _mfaHinweis = garminMfaStandardHinweis;
       _garminEmail.clear();
       _garminPasswort.clear();
       _mfaCode.clear();
@@ -225,20 +236,20 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
   }
 
   Future<void> _passwortSetzen() => _ausfuehren(() async {
-        final passwort = _neuesPasswort.text;
-        if (passwort.length < 8) {
-          throw const ApiException(
-              'Das VRTX-Passwort muss mindestens 8 Zeichen lang sein.', 0);
-        }
-        await ref.read(apiClientProvider).passwortSetzen(passwort);
-        final e = ref.read(einstellungenProvider);
-        await ref
-            .read(einstellungenProvider.notifier)
-            .speichern(e.kopie(hatPasswort: true));
-        _neuesPasswort.clear();
-      },
-          erfolg:
-              'Das VRTX-Passwort wurde für künftige Anmeldungen hinterlegt.');
+    final passwort = _neuesPasswort.text;
+    if (passwort.length < 8) {
+      throw const ApiException(
+        'Das VRTX-Passwort muss mindestens 8 Zeichen lang sein.',
+        0,
+      );
+    }
+    await ref.read(apiClientProvider).passwortSetzen(passwort);
+    final e = ref.read(einstellungenProvider);
+    await ref
+        .read(einstellungenProvider.notifier)
+        .speichern(e.kopie(hatPasswort: true));
+    _neuesPasswort.clear();
+  }, erfolg: 'Das VRTX-Passwort wurde für künftige Anmeldungen hinterlegt.');
 
   Future<void> _abmelden() async {
     final bestaetigt = await showDialog<bool>(
@@ -250,11 +261,13 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Abbrechen')),
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Abbrechen'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Abmelden')),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Abmelden'),
+          ),
         ],
       ),
     );
@@ -299,7 +312,8 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
-                'Nach dem Wechsel ist eine neue Anmeldung auf dem anderen Server erforderlich.'),
+              'Nach dem Wechsel ist eine neue Anmeldung auf dem anderen Server erforderlich.',
+            ),
             const SizedBox(height: 16),
             TextField(
               controller: _serverDialog,
@@ -311,14 +325,16 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Abbrechen')),
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Abbrechen'),
+          ),
           FilledButton(
             onPressed: () {
               final fehler = serverUrlFehler(_serverDialog.text);
               if (fehler != null) {
-                ScaffoldMessenger.of(dialogContext)
-                    .showSnackBar(SnackBar(content: Text(fehler)));
+                ScaffoldMessenger.of(
+                  dialogContext,
+                ).showSnackBar(SnackBar(content: Text(fehler)));
                 return;
               }
               Navigator.pop(dialogContext, _serverDialog.text.trim());
@@ -359,19 +375,27 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(e.displayName,
-                        style: Theme.of(context).textTheme.titleLarge),
+                    Text(
+                      e.displayName,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
                     const SizedBox(height: 12),
                     _ProfilZeile(
                       'Hauptziel',
                       zielNamen[e.ziel] ?? 'Allgemein fitter werden',
                     ),
-                    _ProfilZeile('Erfahrung',
-                        trainingLevelNamen[e.trainingLevel] ?? e.trainingLevel),
                     _ProfilZeile(
-                        'Trainingstage', '${e.trainingDays} pro Woche'),
+                      'Erfahrung',
+                      trainingLevelNamen[e.trainingLevel] ?? e.trainingLevel,
+                    ),
                     _ProfilZeile(
-                        'Kalorienziel', '${e.kalorienZiel} kcal pro Tag'),
+                      'Trainingstage',
+                      '${e.trainingDays} pro Woche',
+                    ),
+                    _ProfilZeile(
+                      'Kalorienziel',
+                      '${e.kalorienZiel} kcal pro Tag',
+                    ),
                     _ProfilZeile(
                       'Körperdaten',
                       '${e.gewichtKg.toStringAsFixed(1)} kg  |  ${e.groesseCm.toStringAsFixed(0)} cm  |  ${e.alter} Jahre',
@@ -381,10 +405,10 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                       onPressed: _arbeit
                           ? null
                           : () => ref
-                              .read(einstellungenProvider.notifier)
-                              .speichern(
-                                e.kopie(onboardingAbgeschlossen: false),
-                              ),
+                                .read(einstellungenProvider.notifier)
+                                .speichern(
+                                  e.kopie(onboardingAbgeschlossen: false),
+                                ),
                       icon: const Icon(Icons.tune),
                       label: const Text('Profil und Onboarding bearbeiten'),
                     ),
@@ -409,7 +433,8 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                             leading: Icon(Icons.phone_iphone),
                             title: Text('Nur lokale Nutzung'),
                             subtitle: Text(
-                                'Kein Konto, kein Server und keine Netzwerkverbindung erforderlich.'),
+                              'Kein Konto, kein Server und keine Netzwerkverbindung erforderlich.',
+                            ),
                           ),
                           const SizedBox(height: 12),
                           const Text(
@@ -427,8 +452,10 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _ProfilZeile('Kontoart', e.authModus.bezeichnung),
-                          _ProfilZeile('E-Mail',
-                              e.email.isEmpty ? 'Nicht verfügbar' : e.email),
+                          _ProfilZeile(
+                            'E-Mail',
+                            e.email.isEmpty ? 'Nicht verfügbar' : e.email,
+                          ),
                           _ProfilZeile('Server', e.serverUrl),
                           _ProfilZeile(
                             'Profil-Sync',
@@ -479,7 +506,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                                 enabled: !_arbeit,
                                 obscureText: true,
                                 autofillHints: const [
-                                  AutofillHints.newPassword
+                                  AutofillHints.newPassword,
                                 ],
                                 decoration: const InputDecoration(
                                   labelText: 'Neues VRTX-Passwort',
@@ -524,103 +551,113 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                         ],
                       )
                     : e.garminVerbunden
-                        ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.watch_outlined),
+                            title: const Text('Garmin verbunden'),
+                            subtitle: Text(e.garminEmail),
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
                             children: [
-                              ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                leading: const Icon(Icons.watch_outlined),
-                                title: const Text('Garmin verbunden'),
-                                subtitle: Text(e.garminEmail),
+                              FilledButton.tonalIcon(
+                                onPressed: _arbeit ? null : _sync,
+                                icon: const Icon(Icons.sync),
+                                label: const Text('Garmin-Daten laden'),
                               ),
-                              const SizedBox(height: 12),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  FilledButton.tonalIcon(
-                                    onPressed: _arbeit ? null : _sync,
-                                    icon: const Icon(Icons.sync),
-                                    label: const Text('Garmin-Daten laden'),
-                                  ),
-                                  OutlinedButton.icon(
-                                    onPressed: _arbeit ? null : _garminTrennen,
-                                    icon: const Icon(Icons.link_off),
-                                    label: const Text('Garmin trennen'),
-                                  ),
-                                ],
+                              OutlinedButton.icon(
+                                onPressed: _arbeit ? null : _garminTrennen,
+                                icon: const Icon(Icons.link_off),
+                                label: const Text('Garmin trennen'),
                               ),
-                            ],
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              const Text(
-                                'Verbinde ein Garmin-Konto mit deinem vorhandenen VRTX-Konto. Die Anmeldung nutzt den inoffiziellen Garmin-Login und unterstützt Zwei-Faktor-Authentifizierung.',
-                              ),
-                              const SizedBox(height: 16),
-                              if (_flowId == null) ...[
-                                TextField(
-                                  controller: _garminEmail,
-                                  enabled: !_arbeit,
-                                  keyboardType: TextInputType.emailAddress,
-                                  autocorrect: false,
-                                  decoration: const InputDecoration(
-                                      labelText: 'Garmin-E-Mail'),
-                                ),
-                                const SizedBox(height: 12),
-                                TextField(
-                                  controller: _garminPasswort,
-                                  enabled: !_arbeit,
-                                  obscureText: true,
-                                  autofillHints: const [AutofillHints.password],
-                                  decoration: const InputDecoration(
-                                      labelText: 'Garmin-Passwort'),
-                                ),
-                              ] else ...[
-                                TextField(
-                                  controller: _mfaCode,
-                                  enabled: !_arbeit,
-                                  autofocus: true,
-                                  keyboardType: TextInputType.number,
-                                  decoration: const InputDecoration(
-                                      labelText: 'Garmin-Bestätigungscode'),
-                                ),
-                              ],
-                              const SizedBox(height: 16),
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: FilledButton.icon(
-                                  onPressed: _arbeit
-                                      ? null
-                                      : (_flowId == null
-                                          ? _garminVerbinden
-                                          : _mfaBestaetigen),
-                                  icon: _arbeit
-                                      ? const SizedBox(
-                                          width: 18,
-                                          height: 18,
-                                          child: CircularProgressIndicator(
-                                              strokeWidth: 2))
-                                      : const Icon(Icons.link),
-                                  label: Text(_flowId == null
-                                      ? 'Garmin verbinden'
-                                      : 'Code bestätigen'),
-                                ),
-                              ),
-                              if (_flowId != null)
-                                TextButton(
-                                  onPressed: _arbeit
-                                      ? null
-                                      : () => setState(() {
-                                            _flowId = null;
-                                            _mfaCode.clear();
-                                            _status = null;
-                                          }),
-                                  child: const Text('Verbindung neu starten'),
-                                ),
                             ],
                           ),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text(
+                            'Verbinde ein Garmin-Konto mit deinem vorhandenen VRTX-Konto. Die Anmeldung nutzt den inoffiziellen Garmin-Login und unterstützt Zwei-Faktor-Authentifizierung.',
+                          ),
+                          const SizedBox(height: 16),
+                          if (_flowId == null) ...[
+                            TextField(
+                              controller: _garminEmail,
+                              enabled: !_arbeit,
+                              keyboardType: TextInputType.emailAddress,
+                              autocorrect: false,
+                              decoration: const InputDecoration(
+                                labelText: 'Garmin-E-Mail',
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _garminPasswort,
+                              enabled: !_arbeit,
+                              obscureText: true,
+                              autofillHints: const [AutofillHints.password],
+                              decoration: const InputDecoration(
+                                labelText: 'Garmin-Passwort',
+                              ),
+                            ),
+                          ] else ...[
+                            TextField(
+                              controller: _mfaCode,
+                              enabled: !_arbeit,
+                              autofocus: true,
+                              keyboardType: TextInputType.number,
+                              decoration: InputDecoration(
+                                labelText: 'Garmin-Bestätigungscode',
+                                helperText: _mfaHinweis,
+                                helperMaxLines: 4,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 16),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: FilledButton.icon(
+                              onPressed: _arbeit
+                                  ? null
+                                  : (_flowId == null
+                                        ? _garminVerbinden
+                                        : _mfaBestaetigen),
+                              icon: _arbeit
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.link),
+                              label: Text(
+                                _flowId == null
+                                    ? 'Garmin verbinden'
+                                    : 'Code bestätigen',
+                              ),
+                            ),
+                          ),
+                          if (_flowId != null)
+                            TextButton(
+                              onPressed: _arbeit
+                                  ? null
+                                  : () => setState(() {
+                                      _flowId = null;
+                                      _mfaHinweis = garminMfaStandardHinweis;
+                                      _mfaCode.clear();
+                                      _status = null;
+                                    }),
+                              child: const Text('Verbindung neu starten'),
+                            ),
+                        ],
+                      ),
               ),
             ),
             const VrtxAbschnitt('Erinnerungen'),
@@ -648,13 +685,13 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                       child: TextFormField(
                         initialValue: e.trainingsZeit,
                         decoration: const InputDecoration(
-                            labelText: 'Uhrzeit', hintText: '18:00'),
+                          labelText: 'Uhrzeit',
+                          hintText: '18:00',
+                        ),
                         onChanged: (wert) async {
                           await ref
                               .read(einstellungenProvider.notifier)
-                              .speichern(
-                                e.kopie(trainingsZeit: wert.trim()),
-                              );
+                              .speichern(e.kopie(trainingsZeit: wert.trim()));
                           ben.konfiguriere(
                             trainingsErinnerung: e.erinnereTraining,
                             trainingsZeit: wert.trim(),
@@ -687,7 +724,8 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                 secondary: const Icon(Icons.dark_mode_outlined),
                 title: const Text('Dunkles Design'),
                 subtitle: const Text(
-                    'Hell und dunkel verwenden dieselben Inhalte und Funktionen.'),
+                  'Hell und dunkel verwenden dieselben Inhalte und Funktionen.',
+                ),
                 value: e.dunkel,
                 onChanged: (an) => ref
                     .read(einstellungenProvider.notifier)
@@ -697,14 +735,19 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
             const VrtxAbschnitt('Sitzung'),
             Card(
               child: ListTile(
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 8,
+                ),
                 leading: const Icon(Icons.logout),
-                title: Text(e.authModus == AuthModus.lokal
-                    ? 'Lokales Profil verlassen'
-                    : 'Abmelden'),
+                title: Text(
+                  e.authModus == AuthModus.lokal
+                      ? 'Lokales Profil verlassen'
+                      : 'Abmelden',
+                ),
                 subtitle: const Text(
-                    'Lokale Daten bleiben auf diesem Gerät erhalten.'),
+                  'Lokale Daten bleiben auf diesem Gerät erhalten.',
+                ),
                 onTap: _arbeit ? null : _abmelden,
               ),
             ),
@@ -738,12 +781,13 @@ class _ProfilZeile extends StatelessWidget {
             child: Text(
               label,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
           Expanded(
-              child: Text(wert, style: Theme.of(context).textTheme.bodyMedium)),
+            child: Text(wert, style: Theme.of(context).textTheme.bodyMedium),
+          ),
         ],
       ),
     );
