@@ -3,6 +3,38 @@
 Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 Format nach Keep a Changelog, Versionierung nach SemVer.
 
+## [1.1.2], 27.12.2026
+
+### Behoben
+- Die Kompaktvariante aus 1.1.1 bestand aus zwei gleich hohen vertikalen Blöcken
+  und einem Querbalken und wirkte deshalb besonders bei 16 und 24 Pixeln weiter
+  wie ein H. Die neue fünfteilige Hantel besitzt niedrigere äußere und höhere
+  innere Scheiben, die mit dem Griff überlappen.
+
+### Geändert
+- Generator-Prüfungen kontrollieren die Höhenstaffelung jetzt zusätzlich in den
+  gerasterten Größen 16, 24, 32 und 48 Pixel. Die Safe-Zone-Prüfung misst den
+  tatsächlichen Alpha-Umriss statt der leeren Ecken der Bounding Box.
+- App-Version 1.1.2+112. Die Server-Version bleibt 1.1.0.
+
+### Verifikation am 27.12.2026
+- Flutter-Analyse ohne Errors oder Warnings, 35 Deprecation-Infos; 83 von 83
+  App-Tests und 72 von 72 visuelle Tests erfolgreich. Die Golden-Hashes blieben
+  im Wiederholungslauf unverändert.
+- Backend-Check und Build sowie 50 von 50 Backend-Tests erfolgreich.
+- Generator-Selbsttests, Raster-Staffelung, Safe-Zone und Idempotenz bestanden.
+- Signierte APK und AAB bestehen die statischen Signatur-, Paket-, Zipalign-,
+  16-KB-, Ressourcen- und Schriftprüfungen. Alle 20 APK-Grafiken und fünf AAB-
+  Benachrichtigungsgrafiken sind pixelgleich zu den Quellen; der APK-Kontaktabzug
+  wurde direkt sichtgeprüft.
+- Android-Emulator mit Release-Smoke-APK: Statusleiste und Benachrichtigungszentrale
+  sichtbar geprüft. Titel, Kanal und ic_stat_vrtx sind über dumpsys bestätigt,
+  kein FATAL EXCEPTION aufgetreten.
+- Actionlint, Gitleaks und git diff --check ohne Befund.
+- Nicht ausgeführt: native Laufzeittests auf physischem Android und unter
+  Windows sowie ein echter Garmin-Livetest. Ein Backend-Produktivdeploy und die
+  Play-Store-Veröffentlichung sind nicht Bestandteil dieses Releases.
+
 ## [1.1.1], 27.12.2026
 
 ### Geändert

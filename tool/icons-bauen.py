@@ -39,24 +39,28 @@ def skalierte_box(box, faktor):
     return tuple(round((BASE / 2 + (v - BASE / 2) * faktor) * S) for v in (x0, y0, x1, y1))
 
 
+STANDARD_FORMEN = [
+    ((336, 472, 688, 552), 28),
+    ((296, 382, 364, 642), 20),
+    ((660, 382, 728, 642), 20),
+    ((216, 422, 304, 602), 18),
+    ((720, 422, 808, 602), 18),
+]
+
+KOMPAKT_FORMEN = [
+    ((320, 460, 704, 564), 30),
+    ((280, 356, 384, 668), 28),
+    ((640, 356, 744, 668), 28),
+    ((192, 428, 296, 596), 24),
+    ((728, 428, 832, 596), 24),
+]
+
+
 def hantel(farbe=VOLT, faktor=1.0, kompakt=False):
-    """Zeichnet eine zusammenhaengende Hantel, optional mit gröberer Kompaktform."""
+    """Zeichnet eine zusammenhaengende Hantel mit sichtbarer Scheibenstaffelung."""
     bild = Image.new('RGBA', (CANVAS, CANVAS), (0, 0, 0, 0))
     draw = ImageDraw.Draw(bild)
-    if kompakt:
-        formen = [
-            ((280, 464, 744, 560), 32),
-            ((216, 376, 352, 648), 36),
-            ((672, 376, 808, 648), 36),
-        ]
-    else:
-        formen = [
-            ((336, 472, 688, 552), 28),
-            ((296, 382, 364, 642), 20),
-            ((660, 382, 728, 642), 20),
-            ((216, 422, 304, 602), 18),
-            ((720, 422, 808, 602), 18),
-        ]
+    formen = KOMPAKT_FORMEN if kompakt else STANDARD_FORMEN
     for box, radius in formen:
         draw.rounded_rectangle(
             skalierte_box(box, faktor),
@@ -146,14 +150,70 @@ def pruefe_formen(standard, kompakt):
         print(f'{name}: durchgehend zusammenhaengend von 16 bis 192 px')
 
 
+def rechteck_schnitt(a, b):
+    return (
+        max(0, min(a[2], b[2]) - max(a[0], b[0])),
+        max(0, min(a[3], b[3]) - max(a[1], b[1])),
+    )
+
+
+def pruefe_kompaktgeometrie(bild):
+    """Verhindert die frühere H-Form aus zwei gleich hohen Blöcken."""
+    assert len(KOMPAKT_FORMEN) == 5
+    griff = KOMPAKT_FORMEN[0][0]
+    assert griff[2] - griff[0] > 2.5 * (griff[3] - griff[1])
+    for innen_index, aussen_index in ((1, 3), (2, 4)):
+        innen = KOMPAKT_FORMEN[innen_index][0]
+        aussen = KOMPAKT_FORMEN[aussen_index][0]
+        innen_hoehe = innen[3] - innen[1]
+        aussen_hoehe = aussen[3] - aussen[1]
+        assert innen_hoehe >= 1.5 * aussen_hoehe, (innen, aussen)
+        assert all(wert > 0 for wert in rechteck_schnitt(griff, innen))
+        assert all(wert > 0 for wert in rechteck_schnitt(innen, aussen))
+
+    for groesse in (16, 24, 32, 48):
+        klein = bild.resize((groesse, groesse), Image.Resampling.LANCZOS)
+        alpha = klein.getchannel('A')
+
+        def max_hoehe(box):
+            skaliert = tuple(round(wert * groesse / BASE) for wert in box)
+            region = alpha.crop(skaliert)
+            if region.width == 0 or region.height == 0:
+                return 0
+            return max(
+                sum(region.getpixel((x, y)) >= 64 for y in range(region.height))
+                for x in range(region.width)
+            )
+
+        innen = max(
+            max_hoehe((296, 356, 384, 668)),
+            max_hoehe((640, 356, 728, 668)),
+        )
+        aussen = max(
+            max_hoehe((192, 428, 280, 596)),
+            max_hoehe((744, 428, 832, 596)),
+        )
+        assert innen > aussen, (groesse, innen, aussen)
+        print(f'Kompakt {groesse}px: sichtbare Stufen, innen={innen}px, aussen={aussen}px')
+
+
 def pruefe_safe_zone(*bilder):
     for name, bild in bilder:
+        assert bild.size == (BASE, BASE)
         bbox = bild.getbbox()
         assert bbox is not None
-        for x in (bbox[0], bbox[2]):
-            for y in (bbox[1], bbox[3]):
-                assert sqrt((x - BASE / 2) ** 2 + (y - BASE / 2) ** 2) <= 338, (name, bbox)
-        print(f'{name}: Safe Zone eingehalten, bbox={bbox}')
+        alpha = bild.getchannel('A')
+        pixel = alpha.load()
+        assert pixel is not None
+        max_radius = 0.0
+        for y in range(bbox[1], bbox[3]):
+            for x in range(bbox[0], bbox[2]):
+                if pixel[x, y] <= 8:
+                    continue
+                radius = sqrt((x + 0.5 - BASE / 2) ** 2 + (y + 0.5 - BASE / 2) ** 2)
+                max_radius = max(max_radius, radius)
+        assert max_radius <= 338, (name, bbox, max_radius)
+        print(f'{name}: Safe Zone eingehalten, bbox={bbox}, max_radius={max_radius:.2f}')
 
 
 def pruefe_benachrichtigungen():
@@ -213,6 +273,7 @@ def main():
     kompakt_rund = master(True, kompakt=True)
     foreground = hantel().resize((BASE, BASE), Image.Resampling.LANCZOS)
     kompakt_foreground = hantel(kompakt=True).resize((BASE, BASE), Image.Resampling.LANCZOS)
+    pruefe_kompaktgeometrie(kompakt_foreground)
     pruefe_formen(foreground, kompakt_foreground)
     pruefe_safe_zone(('Standard', foreground), ('Kompakt', kompakt_foreground))
     pruefe_benachrichtigungen()
@@ -240,7 +301,7 @@ def main():
     kompakt_rund.save(ico, sizes=ICO_GROESSEN)
     assert ico_groessen(ico) == ICO_GROESSEN, ico_groessen(ico)
     print(f'Windows-ICO: {ICO_GROESSEN}')
-    print('Icons erfolgreich erzeugt; Komponenten, Safe Zone, Kontraste, Benachrichtigungsränder und ICO-Grössen geprüft.')
+    print('Icons erfolgreich erzeugt; Komponenten, Scheibenstaffelung, Safe Zone, Kontraste, Benachrichtigungsränder und ICO-Grössen geprüft.')
 
 
 if __name__ == '__main__':

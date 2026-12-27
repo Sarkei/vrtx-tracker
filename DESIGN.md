@@ -101,11 +101,14 @@ unterschiedliche Meldungen.
 
 ## App-Symbole und Benachrichtigung
 
-- tool/icons-bauen.py ist die einzige Quelle der App-Grafiken. Die große Variante
-  ist eine zusammenhängende, fünfteilige Hantel. Die kompakte Variante verwendet
-  drei kräftige, überlappende Formen. Außenliegende, getrennte Scheiben sind nicht
-  zulässig, weil sie in kleinen Größen wie ein „H“ wirken.
-- Adaptive Vordergründe bleiben innerhalb der Safe Zone. Benachrichtigungen nutzen
+- tool/icons-bauen.py ist die einzige Quelle der App-Grafiken. Die große und die
+  kompakte Variante sind zusammenhängende, fünfteilige Hanteln. Die kompakte
+  Variante verwendet kräftigere Formen mit niedrigeren äußeren und höheren inneren
+  Scheiben. Gleich hohe Endblöcke sind nicht zulässig, weil sie mit dem Griff ein
+  „H“ bilden. Die Höhenstaffelung wird bei 16, 24, 32 und 48 Pixeln im Raster
+  geprüft; zusätzlich bleibt eine Sichtprüfung der Kontaktabzüge verbindlich.
+- Adaptive Vordergründe bleiben innerhalb der Safe Zone. Die Prüfung misst den
+  tatsächlichen Alpha-Umriss. Benachrichtigungen nutzen
   eine weiße, kompakte Silhouette mit optischem Padding und alpha-freien Rändern.
 - ic_stat_vrtx wird zur Laufzeit über ihren Ressourcennamen aufgelöst. Die
   Keep-Regel und die APK-/AAB-Prüfung im Android-Workflow sind deshalb verbindlich.
@@ -129,7 +132,7 @@ Rasterungsdifferenzen ohne Layout-, Positions-, Inhalts- oder Farbänderung.
 Hell und Dunkel sowie 375, 768, 1024 und 1440 px sind abgedeckt. Einzelne
 Widget-Tests decken zusätzlich 320 px bei Ernährung und Garmin ab.
 
-Die Flutter-Analyse meldet keine Errors oder Warnings, aber 34 Deprecation-Infos.
-82 Flutter-Tests und 50 Backend-Tests sind grün. Damit ist die visuelle
+Die Flutter-Analyse meldet keine Errors oder Warnings, aber 35 Deprecation-Infos.
+83 Flutter-Tests und 50 Backend-Tests sind grün. Damit ist die visuelle
 Toolchain-Migration abgenommen. Native Android-/Windows-Laufzeittests auf
 physischer Hardware und der echte Garmin-Livetest bleiben ausdrücklich offen.
