@@ -5,6 +5,20 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
 
 ## [Unreleased]
 
+## [1.4.1], 28.12.2026
+
+### Geändert
+- Neuer zentraler Erfassen-Button im Ernährungstagebuch direkt unter der
+  Datumsnavigation: Mahlzeit und Erfassungsart (Barcode, Foto, Suche oder
+  manuell) werden in einem Schritt gewählt.
+
+### Entfernt
+- Die Schnellerfassungs-Box ist aus der Ernährungsseite entfernt. Das
+  Erfassen läuft über den zentralen Button und die Plus-Schaltflächen der
+  Mahlzeiten.
+- Der Abschnitt „Körper und Wasser“ ist aus der Ernährung entfernt. Gewicht
+  und Wasser werden ausschließlich im Gesundheitsbereich erfasst.
+
 ## [1.4.0], 28.12.2026
 
 ### Geändert

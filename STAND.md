@@ -4,8 +4,11 @@ Datum: 28.12.2026.
 
 ## Version und Freigabe
 
-- App: 1.4.0+140 für den Tag v1.4.0.
+- App: 1.4.1+141 für den Tag v1.4.1. Server unverändert 1.4.0.
 - Server: 1.4.0. Der produktive Short-SHA ist im Release-Nachweis festgehalten.
+- 1.4.1 erneuert die Ernährungserfassung: zentraler Erfassen-Button mit
+  Mahlzeit- und Art-Auswahl in einem Schritt, keine Schnellerfassungs-Box
+  mehr, Körper und Wasser ausschließlich im Gesundheitsbereich.
 - 1.4.0 richtet die Navigation nach dem MCI-Vorbild aus (Dashboard, vereintes
   Training mit Kraft- und Cardio-Umschalter, Ernährung, neuer Statistikbereich,
   Gesundheit, Mehr) und macht Garmin zur Live-Datenquelle: Server-Takt alle 10
@@ -33,7 +36,7 @@ Datum: 28.12.2026.
   Trainingsleiste und unmittelbares Speichern offener Satzänderungen.
 - Adaptive, regelbasierte Empfehlungen nach Training mit Schlaf, Muskelkater,
   Schmerzen und Satzleistung einschließlich Progressive Overload und Deload.
-- Ernährungstagebuch mit Schnellerfassung, deterministischem Mengenparser,
+- Ernährungstagebuch mit zentraler Erfassung, deterministischem Mengenparser,
   Bearbeiten, Verschieben, Löschen, Mikro-Nährstoffen, Portionen und
   Mahlzeitenvorlagen.
 - Reale dateibasierte Drift-Migration von Schemaversion 1 auf 2 sowie additive

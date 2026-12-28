@@ -20,7 +20,7 @@ const _lokal = {
 
 void main() {
   testWidgets(
-      'Schnellerfassung bestätigt Nährwerte, Bearbeiten und Löschen bleiben konsistent',
+      'Erfassen über Mahlzeit-Plus, Portion und Bearbeiten und Löschen bleiben konsistent',
       (tester) async {
     final db = AppDb(DatabaseConnection(NativeDatabase.memory(),
         closeStreamsSynchronously: true));
@@ -48,26 +48,34 @@ void main() {
       groesse: const Size(320, 800),
     );
     expect(tester.takeException(), isNull, reason: 'Initialer Aufbau');
+    expect(find.text('Schnellerfassung'), findsNothing);
+    expect(find.text('Körper und Wasser'), findsNothing);
 
-    final eingabe = find.byType(TextField).first;
-    await tester.scrollUntilVisible(eingabe, 250,
+    final plus = find.byTooltip('Frühstück hinzufügen');
+    await tester.scrollUntilVisible(plus, 300,
         scrollable: find.byType(Scrollable).first);
-    await tester.enterText(eingabe, '150 g Haferflocken');
-    final pruefen = find.text('Prüfen und hinzufügen');
-    await tester.scrollUntilVisible(pruefen, 250,
-        scrollable: find.byType(Scrollable).first);
-    await tester.tap(pruefen);
-    await tester.pump();
-    expect(tester.takeException(), isNull,
-        reason: 'Schnellerfassung nach Prüfen');
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(tester.takeException(), isNull, reason: 'Bestätigungsdialog');
-    expect(find.text('Eintrag bestätigen'), findsOneWidget);
-    expect(find.textContaining('555 kcal'), findsOneWidget);
+    await tester.tap(plus);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Suchen oder manuell'));
+    await tester.pumpAndSettle();
+
+    final suche = find.widgetWithText(TextField, 'Lebensmittel suchen');
+    await tester.enterText(suche, 'Haferflocken');
+    await tester.tap(find.byTooltip('Suchen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+        of: find.byType(ListTile),
+        matching: find.text('Haferflocken')));
+    await tester.pumpAndSettle();
+    expect(find.text('Eintrag bestätigen'), findsNothing);
+
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Menge in Gramm'), '150');
     await tester.tap(find.descendant(
         of: find.byType(AlertDialog),
         matching: find.widgetWithText(FilledButton, 'Hinzufügen')));
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'Nach dem Hinzufügen');
 
     final eintrag = await db.select(db.diaryEntries).getSingle();
     expect(eintrag.kcal, 555);
@@ -103,6 +111,57 @@ void main() {
     expect(
         (await db.select(db.syncTombstones).getSingle()).entityType, 'diary');
 
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    api.dispose();
+  });
+
+  testWidgets(
+      'Zentraler Erfassen-Button wählt Mahlzeit und Erfassungsart in einem Schritt',
+      (tester) async {
+    final db = AppDb(DatabaseConnection(NativeDatabase.memory(),
+        closeStreamsSynchronously: true));
+    addTearDown(db.close);
+    final api = mockApi([], <http.Request>[]);
+    await pumpMitEinstellungen(
+      tester,
+      const ErnaehrungScreen(),
+      einstellungen: _lokal,
+      overrides: [
+        dbProvider.overrideWithValue(db),
+        apiClientProvider.overrideWithValue(api)
+      ],
+      groesse: const Size(360, 800),
+    );
+
+    final erfassen = find.text('Essen erfassen');
+    await tester.scrollUntilVisible(erfassen, 200,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(erfassen);
+    await tester.pumpAndSettle();
+
+    for (final name in mahlzeitNamen.values) {
+      expect(
+        find.descendant(
+            of: find.byType(BottomSheet), matching: find.text(name)),
+        findsOneWidget,
+        reason: 'Chip $name');
+    }
+    expect(find.text('Barcode scannen'), findsNothing,
+        reason: 'Lokalmodus ohne Server');
+    expect(find.text('Foto vom Gericht'), findsNothing);
+
+    await tester.tap(find.descendant(
+        of: find.byType(BottomSheet), matching: find.text('Abendessen')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Suchen oder manuell'));
+    await tester.pumpAndSettle();
+    expect(
+        find.widgetWithText(TextField, 'Lebensmittel suchen'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1));

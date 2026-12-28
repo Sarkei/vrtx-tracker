@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -78,7 +77,7 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
             const VrtxSeitenKopf(
               titel: 'Ernährung',
               beschreibung:
-                  'Tagebuch, Schnellereingabe, Mahlzeitenvorlagen und Nährstoffe. Alle Kernfunktionen arbeiten lokal.',
+                  'Tagebuch mit zentraler Erfassung, Mahlzeiten und Nährwerten. Alle Kernfunktionen arbeiten lokal.',
             ),
             Card(
               child: Padding(
@@ -110,6 +109,20 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                       icon: const Icon(Icons.chevron_right),
                     ),
                   ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _erfassenZentral,
+                    icon: const Icon(Icons.restaurant_menu),
+                    label: const Text('Essen erfassen'),
+                  ),
                 ),
               ),
             ),
@@ -217,8 +230,6 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            SchnellErfassung(datum: _datum),
-            const SizedBox(height: 16),
             MahlzeitenVorlagenBereich(datum: _datum),
             const VrtxAbschnitt(
               'Mahlzeiten',
@@ -243,18 +254,86 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
               ),
               const SizedBox(height: 12),
             ],
-            const VrtxAbschnitt(
-              'Körper und Wasser',
-              beschreibung:
-                  'Optionale Schnellerfassung für das ausgewählte Datum. Leere Felder bleiben unverändert.',
-            ),
-            _KoerperSchnellerfassung(key: ValueKey(ymd(_datum)), datum: _datum),
             if (syncStatus.isNotEmpty) ...[
               const SizedBox(height: 16),
               Text(syncStatus, style: Theme.of(context).textTheme.bodySmall),
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  Future<void> _erfassenZentral() async {
+    var mahlzeit = mahlzeiten.first;
+    final weg = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+                child: Text('Essen erfassen',
+                    style: Theme.of(ctx).textTheme.titleLarge),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final m in mahlzeiten)
+                      ChoiceChip(
+                        label: Text(mahlzeitNamen[m] ?? m),
+                        selected: mahlzeit == m,
+                        onSelected: (_) => setSheet(() => mahlzeit = m),
+                      ),
+                  ],
+                ),
+              ),
+              if (ref.read(einstellungenProvider).authModus.istKonto) ...[
+                ListTile(
+                  leading:
+                      const Icon(Icons.qr_code_scanner, color: VrtxFarben.akzent),
+                  title: const Text('Barcode scannen'),
+                  subtitle:
+                      const Text('Produkt per Strichcode über den Server erkennen'),
+                  onTap: () => Navigator.pop(ctx, 'scan'),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.photo_camera, color: VrtxFarben.akzent),
+                  title: const Text('Foto vom Gericht'),
+                  subtitle:
+                      const Text('KI-Schätzung über deinen VRTX-Server'),
+                  onTap: () => Navigator.pop(ctx, 'foto'),
+                ),
+              ],
+              ListTile(
+                leading: const Icon(Icons.search, color: VrtxFarben.akzent),
+                title: const Text('Suchen oder manuell'),
+                subtitle: Text(
+                  ref.read(einstellungenProvider).authModus.istKonto
+                      ? 'Lokale und Online-Lebensmittel, eigene Einträge'
+                      : 'Lokale Suche und manuelle Eingabe, ohne Server',
+                ),
+                onTap: () => Navigator.pop(ctx, 'suche'),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (weg == null || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) =>
+            HinzufuegenScreen(weg: weg, mahlzeit: mahlzeit, datum: _datum),
       ),
     );
   }
@@ -403,113 +482,6 @@ class _MahlzeitSektion extends StatelessWidget {
 
   String _wert(double? wert) => wert?.toStringAsFixed(1) ?? '–';
 }
-
-class _KoerperSchnellerfassung extends ConsumerStatefulWidget {
-  final DateTime datum;
-  const _KoerperSchnellerfassung({super.key, required this.datum});
-
-  @override
-  ConsumerState<_KoerperSchnellerfassung> createState() =>
-      _KoerperSchnellerfassungState();
-}
-
-class _KoerperSchnellerfassungState
-    extends ConsumerState<_KoerperSchnellerfassung> {
-  final _gewicht = TextEditingController();
-  final _wasser = TextEditingController();
-  String? _fehler;
-
-  @override
-  void dispose() {
-    _gewicht.dispose();
-    _wasser.dispose();
-    super.dispose();
-  }
-
-  Future<void> _speichern() async {
-    final g = double.tryParse(_gewicht.text.replaceFirst(',', '.'));
-    final w = int.tryParse(_wasser.text);
-    if ((_gewicht.text.trim().isNotEmpty && (g == null || g <= 0)) ||
-        (_wasser.text.trim().isNotEmpty && (w == null || w < 0))) {
-      setState(() => _fehler =
-          'Bitte gib ein gültiges Gewicht über 0 kg und Wasser ab 0 ml ein.');
-      return;
-    }
-    if (g == null && w == null) return;
-    try {
-      final db = ref.read(dbProvider);
-      await db.koerperSpeichern(KoerperLogsCompanion(
-        tagYmd: Value(ymd(widget.datum)),
-        gewichtKg: g == null ? const Value.absent() : Value(g),
-        wasserMl: w == null ? const Value.absent() : Value(w),
-        updatedAt: Value(clock.now()),
-      ));
-      _gewicht.clear();
-      _wasser.clear();
-      if (mounted) {
-        setState(() => _fehler = null);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Körperwerte gespeichert.')),
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() =>
-            _fehler = 'Die Körperwerte konnten nicht gespeichert werden.');
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _gewicht,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration:
-                        const InputDecoration(labelText: 'Gewicht in kg'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: _wasser,
-                    keyboardType: TextInputType.number,
-                    decoration:
-                        const InputDecoration(labelText: 'Wasser in ml'),
-                  ),
-                ),
-              ],
-            ),
-            if (_fehler != null) ...[
-              const SizedBox(height: 12),
-              VrtxStatusBand(art: VrtxStatusArt.fehler, text: _fehler!),
-            ],
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton.tonalIcon(
-                onPressed: _speichern,
-                icon: const Icon(Icons.check),
-                label: const Text('Speichern'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 
 class _MakroZeile extends StatelessWidget {
   final String label;
