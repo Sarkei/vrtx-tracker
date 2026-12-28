@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:drift/drift.dart' show DatabaseConnection, Value;
+import 'package:drift/drift.dart' show DatabaseConnection, OrderingTerm, Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +28,7 @@ class _Backend {
   final anfragen = <http.Request>[];
   String syncModus = 'teil';
   bool statusNurFehler = false;
+  bool mitServerReihe = false;
   late final ApiClient api;
 
   _Backend() {
@@ -46,100 +47,150 @@ class _Backend {
         );
       }
       return http.Response(
-          jsonEncode({
-            'ok': false,
-            'tage': 1,
-            'uebersprungen': 1,
-            'aktivitaeten': 1,
-            'fehler': 1,
-            'berichte': [
-              {
-                'endpunkt': 'Tageszusammenfassung',
-                'ok': true,
-                'datum': '2026-12-27'
-              },
-              {
-                'endpunkt': 'Schlaf',
-                'ok': false,
-                'fehler': 'Timeout',
-                'datum': '2026-12-27',
-              },
-            ],
-          }),
-          200);
+        jsonEncode({
+          'ok': false,
+          'tage': 1,
+          'uebersprungen': 1,
+          'aktivitaeten': 1,
+          'fehler': 1,
+          'berichte': [
+            {
+              'endpunkt': 'Tageszusammenfassung',
+              'ok': true,
+              'datum': '2026-12-27',
+            },
+            {
+              'endpunkt': 'Schlaf',
+              'ok': false,
+              'fehler': 'Timeout',
+              'datum': '2026-12-27',
+            },
+          ],
+        }),
+        200,
+      );
     }
     if (request.method == 'GET' && pfad.startsWith('/api/garmin/tag/')) {
       return http.Response(jsonEncode({'tag': null, 'schlaf': null}), 200);
     }
+    if (request.method == 'GET' && pfad == '/api/garmin/reihe') {
+      if (!mitServerReihe) {
+        return http.Response(jsonEncode({'tage': [], 'schlaf': []}), 200);
+      }
+      final heute = DateTime.now();
+      final gestern = heute.subtract(const Duration(days: 1));
+      return http.Response(
+        jsonEncode({
+          'tage': [
+            {
+              'datum': '${ymd(gestern)}T00:00:00.000Z',
+              'schritte': 8000,
+              'hf_ruhe': 52,
+            },
+            {
+              'datum': '${ymd(heute)}T00:00:00.000Z',
+              'schritte': 9000,
+              'hf_ruhe': 51,
+            },
+          ],
+          'schlaf': [
+            {
+              'datum': '${ymd(gestern)}T00:00:00.000Z',
+              'dauer_s': 23400,
+              'score': 81,
+            },
+          ],
+        }),
+        200,
+      );
+    }
     if (request.method == 'GET' && pfad == '/api/garmin/status') {
       return http.Response(
-          jsonEncode({
-            'verbunden': true,
-            'datenBis': '2026-12-27',
-            'letzterSync': '2026-12-27T10:15:00Z',
-            'letzterErfolg': null,
-            'syncFehler': statusNurFehler
-                ? 'Garmin-Sitzung abgelaufen.'
-                : 'Ein Garmin-Endpunkt war nicht erreichbar.',
-            'bericht': statusNurFehler
-                ? []
-                : [
-                    {
-                      'endpunkt': 'Schlaf',
-                      'ok': false,
-                      'fehler': 'Timeout',
-                      'datum': '2026-12-26',
-                    },
-                  ],
-          }),
-          200);
+        jsonEncode({
+          'verbunden': true,
+          'datenBis': '2026-12-27',
+          'letzterSync': '2026-12-27T10:15:00Z',
+          'letzterErfolg': null,
+          'syncFehler': statusNurFehler
+              ? 'Garmin-Sitzung abgelaufen.'
+              : 'Ein Garmin-Endpunkt war nicht erreichbar.',
+          'bericht': statusNurFehler
+              ? []
+              : [
+                  {
+                    'endpunkt': 'Schlaf',
+                    'ok': false,
+                    'fehler': 'Timeout',
+                    'datum': '2026-12-26',
+                  },
+                ],
+        }),
+        200,
+      );
     }
     if (request.method == 'GET' && pfad == '/api/garmin/aktivitaeten') {
       return http.Response(
-          jsonEncode({
-            'fensterTage': 30,
-            'aktivitaeten': [
-              {
-                'garmin_id': '987',
-                'name': 'Morning Run',
-                'typ': 'running',
-                'start_ts': '2026-12-27T06:30:00Z',
-                'dauer_s': 3600,
-                'distanz_m': 10000,
-                'kcal': 650,
-                'hf_avg': 145,
-                'hf_max': 175,
-                'details': {
-                  'summaryDTO': {'averageSpeed': 2.8, 'elevationGain': 120},
-                },
+        jsonEncode({
+          'fensterTage': 30,
+          'aktivitaeten': [
+            {
+              'garmin_id': '987',
+              'name': 'Morning Run',
+              'typ': 'running',
+              'start_ts': '2026-12-27T06:30:00Z',
+              'dauer_s': 3600,
+              'distanz_m': 10000,
+              'kcal': 6500,
+              'hf_avg': 145,
+              'hf_max': 175,
+              'details': {
+                'summaryDTO': {'averageSpeed': 2.8, 'elevationGain': 120},
               },
-            ],
-          }),
-          200);
+            },
+          ],
+        }),
+        200,
+      );
+    }
+    if (request.method == 'GET' && pfad == '/api/garmin/writeback') {
+      return http.Response(jsonEncode({'jobs': []}), 200);
     }
     return http.Response(
-        jsonEncode({'fehler': 'Unerwarteter Testaufruf: $pfad'}), 404);
+      jsonEncode({'fehler': 'Unerwarteter Testaufruf: $pfad'}),
+      404,
+    );
   }
 }
 
 Future<AppDb> _dbMitBestandswert() async {
-  final db = AppDb(DatabaseConnection(
-    NativeDatabase.memory(),
-    closeStreamsSynchronously: true,
-  ));
-  await db.into(db.healthDays).insert(HealthDaysCompanion.insert(
-        tagYmd: ymd(DateTime.now()),
-        schritte: const Value(4321),
-        aktualisiert: DateTime.now(),
-      ));
+  final db = AppDb(
+    DatabaseConnection(
+      NativeDatabase.memory(),
+      closeStreamsSynchronously: true,
+    ),
+  );
+  await db
+      .into(db.healthDays)
+      .insert(
+        HealthDaysCompanion.insert(
+          tagYmd: ymd(DateTime.now()),
+          schritte: const Value(4321),
+          aktualisiert: DateTime.now(),
+        ),
+      );
   return db;
 }
 
-Future<void> _pumpen(WidgetTester tester, AppDb db, ApiClient api) async {
+Future<void> _pumpen(
+  WidgetTester tester,
+  AppDb db,
+  ApiClient api, {
+  Map<String, Object> einstellungen = _einstellungen,
+}) async {
   await pumpMitEinstellungen(
     tester,
     const GesundheitScreen(),
-    einstellungen: _einstellungen,
+    einstellungen: einstellungen,
     overrides: [
       dbProvider.overrideWithValue(db),
       apiClientProvider.overrideWithValue(api),
@@ -150,7 +201,10 @@ Future<void> _pumpen(WidgetTester tester, AppDb db, ApiClient api) async {
 }
 
 Future<void> _aktualisieren(WidgetTester tester) async {
-  final button = find.widgetWithText(TextButton, 'Aktualisieren');
+  final button = find.widgetWithText(
+    OutlinedButton,
+    'Bei Garmin aktualisieren',
+  );
   await tester.ensureVisible(button);
   await tester.tap(button);
   await tester.pump();
@@ -174,42 +228,63 @@ Future<void> _aufraeumen(WidgetTester tester) async {
 
 void main() {
   testWidgets(
-      'Aktivitäten und Details bleiben bei 320 Pixeln ohne Rohdump nutzbar',
-      (tester) async {
-    final db = await _dbMitBestandswert();
-    addTearDown(db.close);
-    final backend = _Backend();
-    addTearDown(backend.api.dispose);
-    await _pumpen(tester, db, backend.api);
+    'Aktivitäten und Details bleiben bei 320 Pixeln ohne Rohdump nutzbar',
+    (tester) async {
+      final db = await _dbMitBestandswert();
+      addTearDown(db.close);
+      final backend = _Backend();
+      addTearDown(backend.api.dispose);
+      await _pumpen(tester, db, backend.api);
 
-    expect(tester.takeException(), isNull);
-    expect(find.text('Morning Run'), findsOneWidget);
-    expect(find.text('145 bpm'), findsOneWidget);
-    expect(find.text('10.00 km'), findsOneWidget);
-    expect(find.text('4321'), findsOneWidget);
-    expect(find.text('1 Endpunktstörung anzeigen'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Morning Run'), findsOneWidget);
+      expect(find.text('145 bpm'), findsOneWidget);
+      expect(find.text('10,00 km'), findsOneWidget);
+      expect(find.text('4.321'), findsOneWidget);
+      expect(find.text('6.500 kcal'), findsOneWidget);
+      expect(find.textContaining('1 Endpunktstörung'), findsOneWidget);
 
-    final karte = find.byKey(const Key('garmin_aktivitaet_987'));
-    await tester.scrollUntilVisible(
-      karte,
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(karte);
-    await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('4.321'));
+      await tester.tap(find.text('4.321'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('vrtx_detail_sheet')), findsOneWidget);
+      expect(find.text('Zuletzt aktualisiert'), findsOneWidget);
+      await tester.tap(find.text('Schließen'));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(AlertDialog), findsOneWidget);
-    expect(find.text('10.1 km/h'), findsOneWidget);
-    expect(find.text('120 m'), findsOneWidget);
-    expect(find.textContaining('summaryDTO'), findsNothing);
-    expect(tester.takeException(), isNull);
-    await tester.tap(find.widgetWithText(FilledButton, 'Schließen'));
-    await tester.pumpAndSettle();
-    await _aufraeumen(tester);
-  });
+      final karte = find.byKey(const Key('garmin_aktivitaet_987'));
+      await tester.scrollUntilVisible(
+        karte,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(karte);
+      await tester.pumpAndSettle();
 
-  testWidgets('Teilausfall zeigt Endpunkt und Bestand statt falschem Erfolg',
-      (tester) async {
+      expect(find.byKey(const Key('vrtx_detail_sheet')), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      final detailSheet = find.byKey(const Key('vrtx_detail_sheet'));
+      expect(
+        find.descendant(of: detailSheet, matching: find.text('10,00 km')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: detailSheet, matching: find.text('6.500 kcal')),
+        findsOneWidget,
+      );
+      expect(find.text('10.1 km/h'), findsOneWidget);
+      expect(find.text('120 m'), findsOneWidget);
+      expect(find.textContaining('summaryDTO'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Schließen'));
+      await tester.pumpAndSettle();
+      await _aufraeumen(tester);
+    },
+  );
+
+  testWidgets('Teilausfall zeigt Endpunkt und Bestand statt falschem Erfolg', (
+    tester,
+  ) async {
     final db = await _dbMitBestandswert();
     addTearDown(db.close);
     final backend = _Backend();
@@ -218,12 +293,16 @@ void main() {
     await _aktualisieren(tester);
 
     expect(
-        _statusArt(tester, 'Garmin-Teilsynchronisation'), VrtxStatusArt.info);
+      _statusArt(tester, 'Garmin-Teilsynchronisation'),
+      VrtxStatusArt.info,
+    );
     expect(find.textContaining('Schlaf'), findsWidgets);
-    expect(find.textContaining('Vorhandene Werte bleiben erhalten'),
-        findsOneWidget);
+    expect(
+      find.textContaining('Vorhandene Werte bleiben erhalten'),
+      findsOneWidget,
+    );
     expect(find.text('Garmin-Daten wurden aktualisiert.'), findsNothing);
-    expect(find.text('4321'), findsOneWidget);
+    expect(find.text('4.321'), findsOneWidget);
     expect(find.text('Morning Run'), findsOneWidget);
 
     final sync = backend.anfragen.singleWhere(
@@ -232,17 +311,22 @@ void main() {
     );
     expect(sync.body, contains('"tage":14'));
 
-    final stoerung = find.text('1 Endpunktstörung anzeigen');
-    await tester.ensureVisible(stoerung);
-    await tester.tap(stoerung);
+    final panel = find.byKey(const Key('garmin_status_panel'));
+    await tester.ensureVisible(panel);
+    await tester.tap(panel);
     await tester.pumpAndSettle();
-    expect(find.text('Timeout'), findsOneWidget);
+    final sheet = find.byKey(const Key('vrtx_detail_sheet'));
+    expect(
+      find.descendant(of: sheet, matching: find.text('Timeout')),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
     await _aufraeumen(tester);
   });
 
-  testWidgets('technischer Abbruch ist ein Fehler und löscht keine Anzeige',
-      (tester) async {
+  testWidgets('technischer Abbruch ist ein Fehler und löscht keine Anzeige', (
+    tester,
+  ) async {
     final db = await _dbMitBestandswert();
     addTearDown(db.close);
     final backend = _Backend()..syncModus = 'technik';
@@ -250,18 +334,21 @@ void main() {
     await _pumpen(tester, db, backend.api);
     await _aktualisieren(tester);
 
-    expect(_statusArt(tester, 'Garmin derzeit nicht erreichbar'),
-        VrtxStatusArt.fehler);
+    expect(
+      _statusArt(tester, 'Garmin derzeit nicht erreichbar'),
+      VrtxStatusArt.fehler,
+    );
     expect(find.text('Garmin derzeit nicht erreichbar'), findsOneWidget);
     expect(find.textContaining('Garmin-Teilsynchronisation'), findsNothing);
-    expect(find.text('4321'), findsOneWidget);
+    expect(find.text('4.321'), findsOneWidget);
     expect(find.text('Morning Run'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _aufraeumen(tester);
   });
 
-  testWidgets('Serverfehler ohne Endpunktliste zeigt kein Erfolgsymbol',
-      (tester) async {
+  testWidgets('Serverfehler ohne Endpunktliste zeigt kein Erfolgsymbol', (
+    tester,
+  ) async {
     final db = await _dbMitBestandswert();
     addTearDown(db.close);
     final backend = _Backend()..statusNurFehler = true;
@@ -283,7 +370,90 @@ void main() {
       ),
       findsNothing,
     );
-    expect(find.text('Garmin-Sitzung abgelaufen.'), findsOneWidget);
+    expect(find.textContaining('Garmin-Sitzung abgelaufen.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _aufraeumen(tester);
+  });
+
+  testWidgets('Serververlauf lädt ISO-Tage ohne externen Garmin-Abruf', (
+    tester,
+  ) async {
+    final db = await _dbMitBestandswert();
+    addTearDown(db.close);
+    final backend = _Backend()..mitServerReihe = true;
+    addTearDown(backend.api.dispose);
+    await _pumpen(tester, db, backend.api);
+    backend.anfragen.clear();
+
+    final button = find.text('Serververlauf laden');
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(
+      backend.anfragen.where(
+        (request) =>
+            request.method == 'GET' && request.url.path == '/api/garmin/reihe',
+      ),
+      hasLength(1),
+    );
+    expect(
+      backend.anfragen.where(
+        (request) =>
+            request.method == 'POST' && request.url.path == '/api/garmin/sync',
+      ),
+      isEmpty,
+    );
+    expect(find.textContaining('2 Tage lokal übernommen'), findsOneWidget);
+    expect(find.textContaining('kein externer Garmin-Abruf'), findsOneWidget);
+    expect(_statusArt(tester, '2 Tage lokal übernommen'), VrtxStatusArt.erfolg);
+
+    final tage = await (db.select(
+      db.healthDays,
+    )..orderBy([(t) => OrderingTerm.asc(t.tagYmd)])).get();
+    expect(tage, hasLength(2));
+    expect(tage.last.tagYmd, ymd(DateTime.now()));
+    expect(tage.last.schritte, 9000);
+    expect(tage.first.schlafDauerS, 23400);
+    expect(tester.takeException(), isNull);
+    await _aufraeumen(tester);
+  });
+
+  testWidgets('Serververlauf bleibt bei getrennter Garmin-Verbindung nutzbar', (
+    tester,
+  ) async {
+    final db = await _dbMitBestandswert();
+    addTearDown(db.close);
+    final backend = _Backend()..mitServerReihe = true;
+    addTearDown(backend.api.dispose);
+    await _pumpen(
+      tester,
+      db,
+      backend.api,
+      einstellungen: const {
+        'auth_mode': 'passwort',
+        'onboarding_completed': true,
+        'display_name': 'Tim Test',
+        'garmin_verbunden': false,
+        'server_url': 'https://vrtx.test',
+      },
+    );
+    backend.anfragen.clear();
+
+    expect(find.byKey(const Key('garmin_status_panel')), findsNothing);
+    expect(find.text('Bei Garmin aktualisieren'), findsNothing);
+    final button = find.text('Serververlauf laden');
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('2 Tage lokal übernommen'), findsOneWidget);
+    expect(
+      backend.anfragen.where((request) => request.method == 'POST'),
+      isEmpty,
+    );
     expect(tester.takeException(), isNull);
     await _aufraeumen(tester);
   });

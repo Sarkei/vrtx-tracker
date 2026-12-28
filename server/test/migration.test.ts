@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { types } from 'pg';
 import { migration, SCHEMA_VERSION, type DbClient } from '../src/db.ts';
 
 class MigrationsDb implements DbClient {
@@ -19,6 +20,11 @@ class MigrationsDb implements DbClient {
     return { rows: [], rowCount: 0 };
   }
 }
+
+test('Postgres DATE bleibt als Kalendertag ohne ISO-Zeitstempel lesbar', () => {
+  const parser = types.getTypeParser(1082);
+  assert.equal(parser('2026-12-28'), '2026-12-28');
+});
 
 test('Migration aktualisiert Bestandsdaten von Version 1 auf 3 additiv', async () => {
   const db = new MigrationsDb(1);

@@ -10,10 +10,10 @@ class VrtxWortmarke extends StatelessWidget {
     return Text(
       'VRTX',
       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w700,
-            letterSpacing: kompakt ? 3 : 5,
-            color: scheme.onSurface,
-          ),
+        fontWeight: FontWeight.w700,
+        letterSpacing: kompakt ? 3 : 5,
+        color: scheme.onSurface,
+      ),
     );
   }
 }
@@ -114,8 +114,12 @@ class VrtxAbschnitt extends StatelessWidget {
   final String? beschreibung;
   final Widget? trailing;
 
-  const VrtxAbschnitt(this.titel,
-      {super.key, this.beschreibung, this.trailing});
+  const VrtxAbschnitt(
+    this.titel, {
+    super.key,
+    this.beschreibung,
+    this.trailing,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -134,8 +138,8 @@ class VrtxAbschnitt extends StatelessWidget {
                   Text(
                     beschreibung!,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ],
@@ -189,9 +193,8 @@ class VrtxLeerZustand extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 620),
               child: Text(
                 text,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ),
             if (aktionsText != null && onPressed != null) ...[
@@ -236,13 +239,13 @@ class VrtxStatusBand extends StatelessWidget {
     final hintergrund = fehler
         ? scheme.errorContainer
         : erfolg
-            ? scheme.primaryContainer
-            : scheme.surfaceContainerHigh;
+        ? scheme.primaryContainer
+        : scheme.surfaceContainerHigh;
     final vordergrund = fehler
         ? scheme.onErrorContainer
         : erfolg
-            ? scheme.onPrimaryContainer
-            : scheme.onSurface;
+        ? scheme.onPrimaryContainer
+        : scheme.onSurface;
     final icon = switch (art) {
       VrtxStatusArt.laden => Icons.sync,
       VrtxStatusArt.fehler => Icons.error_outline,
@@ -254,8 +257,9 @@ class VrtxStatusBand extends StatelessWidget {
       decoration: BoxDecoration(
         color: hintergrund,
         borderRadius: BorderRadius.circular(12),
-        border:
-            Border.all(color: fehler ? scheme.error : scheme.outlineVariant),
+        border: Border.all(
+          color: fehler ? scheme.error : scheme.outlineVariant,
+        ),
       ),
       child: Row(
         children: [
@@ -263,8 +267,10 @@ class VrtxStatusBand extends StatelessWidget {
             SizedBox(
               width: 20,
               height: 20,
-              child:
-                  CircularProgressIndicator(strokeWidth: 2, color: vordergrund),
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: vordergrund,
+              ),
             )
           else
             Icon(icon, color: vordergrund, size: 22),
@@ -272,9 +278,7 @@ class VrtxStatusBand extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
+              style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: vordergrund),
             ),
           ),
@@ -312,16 +316,15 @@ class VrtxFortschritt extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-                child:
-                    Text(name, style: Theme.of(context).textTheme.labelLarge)),
+              child: Text(name, style: Theme.of(context).textTheme.labelLarge),
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 'Schritt $schritt von $gesamt',
                 textAlign: TextAlign.right,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ),
           ],
@@ -345,6 +348,7 @@ class VrtxKennzahl extends StatelessWidget {
   final String label;
   final String wert;
   final String? hint;
+  final VoidCallback? onTap;
 
   const VrtxKennzahl({
     super.key,
@@ -352,42 +356,166 @@ class VrtxKennzahl extends StatelessWidget {
     required this.label,
     required this.wert,
     this.hint,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.topLeft,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, color: scheme.primary, size: 22),
-              const SizedBox(height: 12),
+    final callback = onTap;
+    final inhalt = Padding(
+      padding: const EdgeInsets.all(16),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.topLeft,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: scheme.primary, size: 22),
+            const SizedBox(height: 12),
+            Text(
+              wert,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(label, style: Theme.of(context).textTheme.bodySmall),
+            if (hint != null)
               Text(
-                wert,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                hint!,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (callback == null) return Card(child: inhalt);
+    return Semantics(
+      button: true,
+      label: '$label: $wert. Details öffnen',
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: callback,
+          child: Stack(
+            children: [
+              inhalt,
+              Positioned(
+                top: 12,
+                right: 12,
+                child: Icon(
+                  Icons.chevron_right,
+                  size: 20,
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(label, style: Theme.of(context).textTheme.bodySmall),
-              if (hint != null)
-                Text(
-                  hint!,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                ),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+class VrtxDetailEintrag {
+  final String label;
+  final String wert;
+
+  const VrtxDetailEintrag(this.label, this.wert);
+}
+
+Future<void> vrtxDetailsAnzeigen(
+  BuildContext context, {
+  required String titel,
+  String? untertitel,
+  List<VrtxDetailEintrag> eintraege = const [],
+  List<Widget> zusaetzlich = const [],
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (context) {
+      final scheme = Theme.of(context).colorScheme;
+      final textTheme = Theme.of(context).textTheme;
+      return SafeArea(
+        key: const Key('vrtx_detail_sheet'),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            child: Center(
+              child: Container(
+                width: double.infinity,
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(titel, style: textTheme.headlineSmall),
+                    if (untertitel != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        untertitel,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    const Divider(height: 1),
+                    for (final eintrag in eintraege)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                eintrag.label,
+                                style: textTheme.bodyMedium?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Flexible(
+                              child: Text(
+                                eintrag.wert,
+                                textAlign: TextAlign.right,
+                                style: textTheme.bodyMedium?.copyWith(
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (eintraege.isNotEmpty && zusaetzlich.isNotEmpty)
+                      const Divider(height: 1),
+                    ...zusaetzlich,
+                    const SizedBox(height: 20),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: FilledButton.tonal(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('Schließen'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }

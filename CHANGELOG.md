@@ -5,6 +5,44 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
 
 ## [Unreleased]
 
+## [1.6.0] - 28.12.2026
+
+### Neu
+- „Auswertung“ ersetzt die sichtbare Bezeichnung „Statistik“ und trennt Training
+  sowie Gesundheit und Erholung in den Zeiträumen 7, 30, 90 Tage und 12 Monate
+- Kennzahlen, Muskelgruppen, Gesundheitswerte, Aktivitäten und Diagramme öffnen
+  responsive Detail-Sheets; Linien- und Balkendiagramme haben Achsen, Einheiten,
+  Raster, Tooltips und Einzelwertdetails
+
+### Geändert
+- Gesundheitsseite in „Heute“, „Erfassen und Verwalten“ und „Garmin“ gegliedert;
+  Formulare standardmäßig eingeklappt und doppeltes Schritte-Diagramm entfernt
+- Deutsche Tausender- und Dezimaltrennzeichen sowie eindeutige Einheiten für
+  Gesundheits- und Aktivitätswerte; Kurztitel der Navigation unter 420 px
+- Muskelgruppenauswertung folgt dem gewählten Zeitraum ohne pauschale
+  Wochenempfehlung; Trainingsverlauf ist nicht mehr auf 100 Einträge begrenzt
+- Lokales Drift-Schema 4 vereinigt kanonische und ISO-Datumsschlüssel daten-
+  erhaltend und bewahrt Nicht-null-Bestandswerte sowie den neuesten Zeitstempel
+
+### Behoben
+- Bei 375 px stehen die Navigationslabels „Auswertung“ und „Gesundheit“ nicht mehr zu eng; Kurztitel und volle Screenreader-Namen gelten unter 420 px
+- „Serververlauf laden“ ruft nur `GET /api/garmin/reihe` auf und meldet keine
+  falsche Garmin-Nichterreichbarkeit mehr; externe Abrufe bleiben separat
+- Gespeicherte Garmin-Aktivitäten sind bei getrennter Garmin-Verbindung über
+  das angemeldete VRTX-Konto weiterhin abrufbar
+- Strikte Kalendertag- und ISO-Prüfung sowie PostgreSQL-DATE-Parser verhindern
+  ungültige Normalisierung und verschobene Datumswerte
+
+### Verifikation
+
+- Flutter: 134/134 Tests; Analyse mit 0 Fehlern und 0 Warnungen, 49 bekannte
+  Deprecation-Hinweise; BuildRunner und Formatprüfung erfolgreich
+- Visuell: 76/76 Tests mit 176 stabilen Goldens; zwei Sichtprüfungsrunden,
+  abschließende Bildkontrolle und gezielte Achsenprüfung durchgeführt;
+  Navigationsabstände bei 320, 375 und 420 px geometrisch geprüft
+- Backend: 63/63 Tests nach frischem `npm ci`, TypeScript und Build erfolgreich;
+  Actionlint, Diff-Check und Gitleaks ohne Befund
+
 ## [1.5.0] - 28.12.2026
 
 ### Neu

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/util.dart';
 import '../../data/garmin.dart';
 import '../../state/garmin.dart';
 import '../../state/settings.dart';
@@ -11,7 +12,8 @@ String _datumZeit(String? roh, {bool nurDatum = false}) {
   final datum = DateTime.tryParse(roh);
   if (datum == null) return roh;
   final lokal = datum.toLocal();
-  final tag = '${lokal.day.toString().padLeft(2, '0')}.'
+  final tag =
+      '${lokal.day.toString().padLeft(2, '0')}.'
       '${lokal.month.toString().padLeft(2, '0')}.${lokal.year}';
   if (nurDatum || roh.length == 10) return tag;
   return '$tag, ${lokal.hour.toString().padLeft(2, '0')}:'
@@ -33,8 +35,7 @@ class GarminStatusPanel extends ConsumerWidget {
       if (statusAsync.hasError) {
         return const VrtxStatusBand(
           art: VrtxStatusArt.info,
-          text:
-              'Der Garmin-Status konnte nicht geladen werden. Gespeicherte Werte bleiben verfügbar.',
+          text: 'Der Garmin-Status konnte nicht geladen werden. Gespeicherte Werte bleiben verfügbar.',
         );
       }
       return const Card(
@@ -51,77 +52,79 @@ class GarminStatusPanel extends ConsumerWidget {
       );
     }
 
-    final berichte = letzterSync?.berichte ??
+    final berichte =
+        letzterSync?.berichte ??
         status?.bericht ??
         const <GarminEndpunktBericht>[];
     final fehlerhafte = berichte.where((bericht) => !bericht.ok).toList();
-    final hatStoerung = fehlerhafte.isNotEmpty ||
+    final hatStoerung =
+        fehlerhafte.isNotEmpty ||
         (letzterSync == null && status?.syncFehler != null);
+    final scheme = Theme.of(context).colorScheme;
+    final untertitel = <String>[
+      if (status?.letzterSync != null)
+        'Letzter Sync: ${_datumZeit(status!.letzterSync)}',
+      if (status?.datenBis != null)
+        'Daten bis ${_datumZeit(status!.datenBis, nurDatum: true)}',
+      if (fehlerhafte.isNotEmpty)
+        '${fehlerhafte.length} ${fehlerhafte.length == 1 ? 'Endpunktstörung' : 'Endpunktstörungen'}',
+      if (fehlerhafte.isEmpty &&
+          letzterSync == null &&
+          status?.syncFehler != null)
+        status!.syncFehler!,
+    ];
     return Card(
       key: const Key('garmin_status_panel'),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  hatStoerung
-                      ? Icons.warning_amber_outlined
-                      : Icons.check_circle_outline,
-                  color: hatStoerung
-                      ? Theme.of(context).colorScheme.error
-                      : Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Garmin Synchronisation',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-              ],
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        leading: Icon(
+          hatStoerung
+              ? Icons.warning_amber_outlined
+              : Icons.check_circle_outline,
+          color: hatStoerung ? scheme.error : scheme.primary,
+        ),
+        title: const Text('Garmin-Status'),
+        subtitle: Text(
+          untertitel.isEmpty
+              ? 'Verbindungsdetails und Sync-Bericht antippen'
+              : '${untertitel.join(', ')}. Details antippen.',
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => vrtxDetailsAnzeigen(
+          context,
+          titel: 'Garmin-Status',
+          untertitel: 'Verbindungsstand und gespeicherte Sync-Berichte. Störungen ersetzen keine vorhandenen Gesundheitswerte.',
+          eintraege: [
+            if (status?.letzterSync != null)
+              VrtxDetailEintrag(
+                'Letzter Sync',
+                _datumZeit(status!.letzterSync),
+              ),
+            if (status?.letzterErfolg != null)
+              VrtxDetailEintrag(
+                'Letzter vollständiger Erfolg',
+                _datumZeit(status!.letzterErfolg),
+              ),
+            if (status?.datenBis != null)
+              VrtxDetailEintrag(
+                'Datenbestand bis',
+                _datumZeit(status!.datenBis, nurDatum: true),
+              ),
+            if (status?.letzteAktualisierung != null)
+              VrtxDetailEintrag(
+                'Tagesdaten aktualisiert',
+                _datumZeit(status!.letzteAktualisierung),
+              ),
+            if (letzterSync == null && status?.syncFehler != null)
+              VrtxDetailEintrag('Sync-Hinweis', status!.syncFehler!),
+            VrtxDetailEintrag(
+              'Berichte im aktuellen Stand',
+              '${berichte.length}',
             ),
-            if (status != null) ...[
-              const SizedBox(height: 12),
-              Text('Letzter Sync: ${_datumZeit(status.letzterSync)}'),
-              if (status.letzterErfolg != null)
-                Text(
-                    'Letzter vollständiger Erfolg: ${_datumZeit(status.letzterErfolg)}'),
-              if (status.datenBis != null)
-                Text(
-                    'Datenbestand bis: ${_datumZeit(status.datenBis, nurDatum: true)}'),
-            ],
-            if (fehlerhafte.isNotEmpty)
-              Theme(
-                data: Theme.of(context)
-                    .copyWith(dividerColor: Colors.transparent),
-                child: ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  childrenPadding: EdgeInsets.zero,
-                  title: Text(
-                      '${fehlerhafte.length} ${fehlerhafte.length == 1 ? 'Endpunktstörung' : 'Endpunktstörungen'} anzeigen'),
-                  children: [
-                    for (final bericht in fehlerhafte.take(12))
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                        leading: const Icon(Icons.error_outline, size: 20),
-                        title: Text(bericht.nameMitDatum),
-                        subtitle: Text(bericht.fehler ??
-                            'Der Endpunkt war nicht erreichbar.'),
-                      ),
-                    if (fehlerhafte.length > 12)
-                      Text(
-                          '${fehlerhafte.length - 12} weitere Störungen im Serverbericht.'),
-                  ],
-                ),
-              )
-            else if (letzterSync == null && status?.syncFehler != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(status!.syncFehler!),
+            for (final bericht in fehlerhafte)
+              VrtxDetailEintrag(
+                bericht.nameMitDatum,
+                bericht.fehler ?? 'Der Endpunkt war nicht erreichbar.',
               ),
           ],
         ),
@@ -143,85 +146,58 @@ class GarminAktivitaetenPanel extends ConsumerWidget {
   }
 
   static List<GarminDetailWert> _basisWerte(GarminAktivitaet aktivitaet) => [
-        if (aktivitaet.dauerS != null)
-          GarminDetailWert('Dauer', garminDauer(aktivitaet.dauerS!)),
-        if (aktivitaet.distanzM != null)
-          GarminDetailWert(
-            'Distanz',
-            '${(aktivitaet.distanzM! / 1000).toStringAsFixed(2)} km',
-          ),
-        if (aktivitaet.kcal != null)
-          GarminDetailWert('Energie', '${aktivitaet.kcal} kcal'),
-        if (aktivitaet.hfAvg != null)
-          GarminDetailWert('Ø Herzfrequenz', '${aktivitaet.hfAvg} bpm'),
-        if (aktivitaet.hfMax != null)
-          GarminDetailWert('Max. Herzfrequenz', '${aktivitaet.hfMax} bpm'),
-      ];
+    if (aktivitaet.dauerS != null)
+      GarminDetailWert('Dauer', garminDauer(aktivitaet.dauerS!)),
+    if (aktivitaet.distanzM != null)
+      GarminDetailWert(
+        'Distanz',
+        '${dezimalText(aktivitaet.distanzM! / 1000, 2)} km',
+      ),
+    if (aktivitaet.kcal != null)
+      GarminDetailWert('Energie', '${ganzzahlText(aktivitaet.kcal!)} kcal'),
+    if (aktivitaet.hfAvg != null)
+      GarminDetailWert('Ø Herzfrequenz', '${aktivitaet.hfAvg} bpm'),
+    if (aktivitaet.hfMax != null)
+      GarminDetailWert('Max. Herzfrequenz', '${aktivitaet.hfMax} bpm'),
+  ];
 
   static Future<void> _detailsAnzeigen(
     BuildContext context,
     GarminAktivitaet aktivitaet,
   ) {
     final werte = [..._basisWerte(aktivitaet), ...aktivitaet.detailWerte];
-    return showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(aktivitaet.name),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                    '${_datum(aktivitaet.start)}${aktivitaet.typLabel.isEmpty ? '' : ' · ${aktivitaet.typLabel}'}'),
-                const SizedBox(height: 16),
-                if (werte.isEmpty)
-                  const Text(
-                      'Für diese Aktivität sind keine zusätzlichen Details gespeichert.')
-                else
-                  for (final wert in werte)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: Text(wert.label)),
-                          const SizedBox(width: 16),
-                          Flexible(
-                              child:
-                                  Text(wert.wert, textAlign: TextAlign.right)),
-                        ],
-                      ),
-                    ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Schließen'),
-          ),
-        ],
-      ),
+    return vrtxDetailsAnzeigen(
+      context,
+      titel: aktivitaet.name,
+      untertitel:
+          '${_datum(aktivitaet.start)}${aktivitaet.typLabel.isEmpty ? '' : ', ${aktivitaet.typLabel}'}',
+      eintraege: [
+        if (werte.isEmpty)
+          const VrtxDetailEintrag(
+            'Details',
+            'Keine zusätzlichen Details gespeichert.',
+          )
+        else
+          for (final wert in werte) VrtxDetailEintrag(wert.label, wert.wert),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final einstellungen = ref.watch(einstellungenProvider);
-    if (!einstellungen.garminVerbunden) return const SizedBox.shrink();
+    final api = ref.watch(apiClientProvider);
+    if (!einstellungen.authModus.istKonto || !api.bereit) {
+      return const SizedBox.shrink();
+    }
     final aktivitaetenAsync = ref.watch(garminAktivitaetenProvider);
     final aktivitaeten = aktivitaetenAsync.valueOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const VrtxAbschnitt(
-          'Garmin Aktivitäten',
-          beschreibung:
-              'Gespeicherte Aktivitäten der letzten 30 Tage mit Herzfrequenz und verfügbaren Details.',
+          'Garmin-Aktivitäten',
+          beschreibung: 'Gespeicherte Aktivitäten der letzten 30 Tage. Karte für Details antippen.',
         ),
         if (aktivitaetenAsync.isLoading)
           const Card(
@@ -233,8 +209,7 @@ class GarminAktivitaetenPanel extends ConsumerWidget {
         else if (aktivitaetenAsync.hasError)
           VrtxStatusBand(
             art: VrtxStatusArt.info,
-            text:
-                'Aktivitäten konnten nicht geladen werden. Vorhandene Tageswerte bleiben sichtbar.',
+            text: 'Aktivitäten konnten nicht geladen werden. Vorhandene Tageswerte bleiben sichtbar.',
             aktionsText: 'Erneut',
             onPressed: () => ref.invalidate(garminAktivitaetenProvider),
           )
@@ -244,7 +219,8 @@ class GarminAktivitaetenPanel extends ConsumerWidget {
               leading: Icon(Icons.insights_outlined),
               title: Text('Noch keine Garmin-Aktivitäten'),
               subtitle: Text(
-                  'Nach einer Synchronisation erscheinen hier deine gespeicherten Aktivitäten.'),
+                'Nach einer Synchronisation erscheinen hier die gespeicherten Aktivitäten.',
+              ),
             ),
           )
         else
@@ -262,7 +238,7 @@ class GarminAktivitaetenPanel extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          '${_datum(aktivitaet.start)}${aktivitaet.typLabel.isEmpty ? '' : ' · ${aktivitaet.typLabel}'}',
+                          '${_datum(aktivitaet.start)}${aktivitaet.typLabel.isEmpty ? '' : ', ${aktivitaet.typLabel}'}',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                         const SizedBox(height: 4),
@@ -286,15 +262,19 @@ class GarminAktivitaetenPanel extends ConsumerWidget {
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(wert.label,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall),
+                                  Text(
+                                    wert.label,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
+                                  ),
                                   const SizedBox(height: 2),
-                                  Text(wert.wert,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleSmall),
+                                  Text(
+                                    wert.wert,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall,
+                                  ),
                                 ],
                               ),
                           ],

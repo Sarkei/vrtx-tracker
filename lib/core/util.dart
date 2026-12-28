@@ -7,9 +7,51 @@ import 'package:clock/clock.dart';
 String ymd(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+String? datumKurz(Object? wert) {
+  if (wert == null) return null;
+  final text = wert.toString();
+  if (text.length < 10) return null;
+  final datum = text.substring(0, 10);
+  final geparst = DateTime.tryParse(datum);
+  if (geparst == null || ymd(geparst) != datum) return null;
+  if (text.length == 10) return datum;
+  if (text[10] != 'T' && text[10] != ' ') return null;
+  final isoZeitstempel = RegExp(
+    r'^\d{4}-\d{2}-\d{2}[T ]([01]\d|2[0-3]):[0-5]\d'
+    r'(?::[0-5]\d(?:\.\d{1,6})?)?'
+    r'(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?$',
+  );
+  return isoZeitstempel.hasMatch(text) ? datum : null;
+}
+
 DateTime heute() {
   final jetzt = clock.now();
   return DateTime(jetzt.year, jetzt.month, jetzt.day);
+}
+
+String _gruppieren(String ziffern) {
+  final ergebnis = StringBuffer();
+  for (var i = 0; i < ziffern.length; i++) {
+    if (i > 0 && (ziffern.length - i) % 3 == 0) ergebnis.write('.');
+    ergebnis.write(ziffern[i]);
+  }
+  return ergebnis.toString();
+}
+
+String ganzzahlText(num wert) {
+  final gerundet = wert.round();
+  final vorzeichen = gerundet < 0 ? '-' : '';
+  return '$vorzeichen${_gruppieren(gerundet.abs().toString())}';
+}
+
+String dezimalText(double wert, int stellen) {
+  final text = wert.toStringAsFixed(stellen);
+  final negativ = text.startsWith('-');
+  final ohneVorzeichen = negativ ? text.substring(1) : text;
+  final teile = ohneVorzeichen.split('.');
+  final dezimal = teile.length > 1 ? ',${teile[1]}' : '';
+  final vorzeichen = negativ ? '-' : '';
+  return '$vorzeichen${_gruppieren(teile[0])}$dezimal';
 }
 
 String dauerText(int sekunden) {
@@ -46,7 +88,7 @@ const wochentage = [
   'Donnerstag',
   'Freitag',
   'Samstag',
-  'Sonntag'
+  'Sonntag',
 ];
 
 const mahlzeiten = ['fruehstueck', 'mittag', 'abend', 'snack'];

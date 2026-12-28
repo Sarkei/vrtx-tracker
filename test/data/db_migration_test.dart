@@ -13,7 +13,10 @@ class _AltSchemaUser extends QueryExecutorUser {
   int get schemaVersion => 1;
 
   @override
-  Future<void> beforeOpen(QueryExecutor executor, OpeningDetails details) async {
+  Future<void> beforeOpen(
+    QueryExecutor executor,
+    OpeningDetails details,
+  ) async {
     await executor.ensureOpen(this);
     for (final sql in tabellen) {
       await executor.runCustom(sql);
@@ -149,47 +152,70 @@ void main() {
         updated_at INTEGER NOT NULL
       )''',
     ];
-    final verzeichnis = await Directory.systemTemp.createTemp('vrtx-migration-test-');
+    final verzeichnis = await Directory.systemTemp.createTemp(
+      'vrtx-migration-test-',
+    );
     addTearDown(() => verzeichnis.delete(recursive: true));
     final datei = File('${verzeichnis.path}/vrtx-alt.sqlite');
     final altExecutor = NativeDatabase(datei);
     await altExecutor.ensureOpen(_AltSchemaUser(altTabellen));
     await altExecutor.close();
 
-    final db = AppDb(DatabaseConnection(
-      NativeDatabase(datei),
-      closeStreamsSynchronously: true,
-    ));
+    final db = AppDb(
+      DatabaseConnection(
+        NativeDatabase(datei),
+        closeStreamsSynchronously: true,
+      ),
+    );
     addTearDown(db.close);
     final plan = await db.select(db.workoutPlans).getSingle();
     expect(plan.name, 'Altplan');
     expect(plan.notizen, 'Bleibt erhalten');
 
-    await db.into(db.exercises).insert(ExercisesCompanion.insert(
-      name: 'Kniebeuge',
-      muscleGroup: 'Beine',
-      equipment: 'Langhantel',
-    ));
-    final templateId = await db.into(db.workoutTemplates).insert(
-      WorkoutTemplatesCompanion.insert(clientId: 'template-alt', name: 'Ganzkörper'),
-    );
-    await db.into(db.templateExercises).insert(TemplateExercisesCompanion.insert(
-      templateId: templateId,
-      name: 'Kniebeuge',
-      sortIndex: 0,
-    ));
-    final mealTemplateId = await db.into(db.mealTemplates).insert(
-      MealTemplatesCompanion.insert(
-        clientId: 'meal-alt',
-        name: 'Frühstück',
-        mahlzeit: 'fruehstueck',
-      ),
-    );
-    await db.into(db.mealTemplateItems).insert(MealTemplateItemsCompanion.insert(
-      templateId: mealTemplateId,
-      name: 'Haferflocken',
-      kcal: 300,
-    ));
+    await db
+        .into(db.exercises)
+        .insert(
+          ExercisesCompanion.insert(
+            name: 'Kniebeuge',
+            muscleGroup: 'Beine',
+            equipment: 'Langhantel',
+          ),
+        );
+    final templateId = await db
+        .into(db.workoutTemplates)
+        .insert(
+          WorkoutTemplatesCompanion.insert(
+            clientId: 'template-alt',
+            name: 'Ganzkörper',
+          ),
+        );
+    await db
+        .into(db.templateExercises)
+        .insert(
+          TemplateExercisesCompanion.insert(
+            templateId: templateId,
+            name: 'Kniebeuge',
+            sortIndex: 0,
+          ),
+        );
+    final mealTemplateId = await db
+        .into(db.mealTemplates)
+        .insert(
+          MealTemplatesCompanion.insert(
+            clientId: 'meal-alt',
+            name: 'Frühstück',
+            mahlzeit: 'fruehstueck',
+          ),
+        );
+    await db
+        .into(db.mealTemplateItems)
+        .insert(
+          MealTemplateItemsCompanion.insert(
+            templateId: mealTemplateId,
+            name: 'Haferflocken',
+            kcal: 300,
+          ),
+        );
     await db.tombstone('diary', 'entry-alt');
 
     expect(await db.select(db.exercises).get(), hasLength(1));
@@ -203,6 +229,72 @@ void main() {
     expect(await db.select(db.verletzungen).get(), hasLength(0));
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data.values.first, 3);
+    expect(version.data.values.first, 4);
   });
+
+  test(
+    'Schema-4-Migration vereinigt ISO-Datumsschlüssel ohne Datenverlust',
+    () async {
+      final verzeichnis = await Directory.systemTemp.createTemp(
+        'vrtx-datum-migration-',
+      );
+      addTearDown(() => verzeichnis.delete(recursive: true));
+      final datei = File('${verzeichnis.path}/vrtx-datum.sqlite');
+      var db = AppDb(NativeDatabase(datei));
+      final alt = DateTime.utc(2026, 12, 28, 8);
+      final neu = DateTime.utc(2026, 12, 28, 9);
+      await db
+          .into(db.healthDays)
+          .insert(
+            HealthDaysCompanion.insert(
+              tagYmd: '2026-12-28',
+              schritte: const Value(1000),
+              aktualisiert: alt,
+            ),
+          );
+      await db
+          .into(db.healthDays)
+          .insert(
+            HealthDaysCompanion.insert(
+              tagYmd: '2026-12-28T00:00:00.000Z',
+              hfRuhe: const Value(52),
+              schlafDauerS: const Value(25200),
+              aktualisiert: neu,
+            ),
+          );
+      await db
+          .into(db.healthDays)
+          .insert(
+            HealthDaysCompanion.insert(
+              tagYmd: '2026-12-27T00:00:00.000Z',
+              schritte: const Value(8000),
+              aktualisiert: alt,
+            ),
+          );
+      await db.customStatement('PRAGMA user_version = 3');
+      await db.close();
+
+      db = AppDb(
+        DatabaseConnection(
+          NativeDatabase(datei),
+          closeStreamsSynchronously: true,
+        ),
+      );
+      addTearDown(db.close);
+      final tage = await (db.select(
+        db.healthDays,
+      )..orderBy([(t) => OrderingTerm.asc(t.tagYmd)])).get();
+      expect(tage.map((tag) => tag.tagYmd), ['2026-12-27', '2026-12-28']);
+      expect(tage[0].schritte, 8000);
+      expect(tage[1].schritte, 1000);
+      expect(tage[1].hfRuhe, 52);
+      expect(tage[1].schlafDauerS, 25200);
+      expect(
+        tage[1].aktualisiert.microsecondsSinceEpoch,
+        neu.microsecondsSinceEpoch,
+      );
+      final version = await db.customSelect('PRAGMA user_version').getSingle();
+      expect(version.data.values.first, 4);
+    },
+  );
 }

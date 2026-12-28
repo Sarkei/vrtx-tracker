@@ -115,8 +115,8 @@ class GarminSyncErgebnis {
       final skip = uebersprungen == 0
           ? ''
           : uebersprungen == 1
-              ? ' 1 frischer Tag übersprungen.'
-              : ' $uebersprungen frische Tage übersprungen.';
+          ? ' 1 frischer Tag übersprungen.'
+          : ' $uebersprungen frische Tage übersprungen.';
       return 'Garmin synchronisiert: $tage ${tage == 1 ? 'Tag' : 'Tage'}, '
           '$aktivitaeten ${aktivitaeten == 1 ? 'Aktivität' : 'Aktivitäten'}.$skip';
     }
@@ -170,6 +170,20 @@ class GarminStatus {
       bericht.where((eintrag) => !eintrag.ok).toList(growable: false);
 }
 
+class GarminReiheErgebnis {
+  final int tage;
+  final int schlafTage;
+  final String? erstesDatum;
+  final String? letztesDatum;
+
+  const GarminReiheErgebnis({
+    required this.tage,
+    required this.schlafTage,
+    this.erstesDatum,
+    this.letztesDatum,
+  });
+}
+
 class GarminDetailWert {
   final String label;
   final String wert;
@@ -210,16 +224,25 @@ const _detailDefinitionen = <_DetailDefinition>[
     faktor: 3.6,
     nachkommastellen: 1,
   ),
-  _DetailDefinition(['elevationGain', 'totalElevationGain'], 'Anstieg',
-      einheit: 'm'),
-  _DetailDefinition(['elevationLoss', 'totalElevationLoss'], 'Abstieg',
-      einheit: 'm'),
+  _DetailDefinition(
+    ['elevationGain', 'totalElevationGain'],
+    'Anstieg',
+    einheit: 'm',
+  ),
+  _DetailDefinition(
+    ['elevationLoss', 'totalElevationLoss'],
+    'Abstieg',
+    einheit: 'm',
+  ),
   _DetailDefinition(['minElevation'], 'Tiefster Punkt', einheit: 'm'),
   _DetailDefinition(['maxElevation'], 'Höchster Punkt', einheit: 'm'),
   _DetailDefinition(['averagePower', 'avgPower'], 'Ø Leistung', einheit: 'W'),
   _DetailDefinition(['maxPower'], 'Max. Leistung', einheit: 'W'),
-  _DetailDefinition(['normalizedPower'], 'Normalisierte Leistung',
-      einheit: 'W'),
+  _DetailDefinition(
+    ['normalizedPower'],
+    'Normalisierte Leistung',
+    einheit: 'W',
+  ),
   _DetailDefinition(
     ['averageCadence', 'averageRunningCadenceInStepsPerMinute'],
     'Ø Kadenz',
@@ -243,8 +266,11 @@ const _detailDefinitionen = <_DetailDefinition>[
   ),
   _DetailDefinition(['movingDuration'], 'Bewegungszeit', alsDauer: true),
   _DetailDefinition(['elapsedDuration'], 'Gesamtdauer', alsDauer: true),
-  _DetailDefinition(['calories', 'totalKilocalories'], 'Kalorien',
-      einheit: 'kcal'),
+  _DetailDefinition(
+    ['calories', 'totalKilocalories'],
+    'Kalorien',
+    einheit: 'kcal',
+  ),
   _DetailDefinition(['avgStress', 'averageStress'], 'Ø Stress'),
 ];
 
@@ -329,7 +355,7 @@ class GarminAktivitaet {
           final wert = definition.alsDauer
               ? garminDauer(zahl.round())
               : '${(zahl * definition.faktor).toStringAsFixed(definition.nachkommastellen)}'
-                  '${definition.einheit.isEmpty ? '' : ' ${definition.einheit}'}';
+                    '${definition.einheit.isEmpty ? '' : ' ${definition.einheit}'}';
           ergebnis.add(GarminDetailWert(definition.label, wert));
           continue definitionen;
         }
@@ -348,12 +374,14 @@ class GarminAktivitaet {
         if (hfAvg == null) {
           final schnitt = werte.reduce((a, b) => a + b) / werte.length;
           ergebnis.add(
-              GarminDetailWert('Ø HF aus Details', '${schnitt.round()} bpm'));
+            GarminDetailWert('Ø HF aus Details', '${schnitt.round()} bpm'),
+          );
         }
         if (hfMax == null) {
           final maximum = werte.reduce((a, b) => a > b ? a : b);
-          ergebnis.add(GarminDetailWert(
-              'Max. HF aus Details', '${maximum.round()} bpm'));
+          ergebnis.add(
+            GarminDetailWert('Max. HF aus Details', '${maximum.round()} bpm'),
+          );
         }
       }
     }

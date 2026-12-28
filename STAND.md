@@ -4,8 +4,12 @@ Datum: 28.12.2026.
 
 ## Version und Freigabe
 
-- App: 1.5.0+150 für den Tag v1.5.0. Server 1.5.0 (Schema-Version 4, Write-Back).
-- Server: 1.5.0. Der produktive Short-SHA ist im Release-Nachweis festgehalten.
+- App: 1.6.0+160 für den Tag v1.6.0. Server 1.6.0 (Schema-Version 4, Write-Back).
+- Server: 1.6.0. Der produktive Short-SHA ist im Release-Nachweis festgehalten.
+- 1.6.0 bringt die getrennte Auswertung für Training und Gesundheit/Erholung,
+  responsive Detail-Sheets, beschriftete interaktive Diagramme, eine ruhigere
+  Gesundheitsseite, daten-erhaltende Datumsmigration und die getrennte Übernahme
+  des vorhandenen Serververlaufs.
 - 1.5.0 ergänzt Supplement-Tracker, Momentum-Karte, Körperumfänge mit
   KFA-Foto-Schätzung, Muskelkarte, Zeitsparmodus, Urlaubs- und Verletzungsmodus
   sowie den Garmin Write-Back (Gewicht, Wasser, Körperfett, Training, Cardio,
@@ -29,8 +33,42 @@ Datum: 28.12.2026.
   Setup-EXE werden über die Tag-Workflows erzeugt.
 - Android-APK und App Bundle verwenden einen dedizierten privaten
   Release-Schlüssel. Schlüsseldaten sind nicht Bestandteil des Repositories.
-- Commit, Push, Tag, Release, Backend-Deploy und die Aufnahme des portablen ZIP
-  in den Downloads-Hub wurden am 27.12.2026 ausdrücklich freigegeben.
+- Commit, Push, Tag, Release, Backend-Deploy und Downloads-Hub wurden für
+  1.6.0 am 28.12.2026 ausdrücklich freigegeben. Die Aufnahme des portablen ZIP
+  in den Downloads-Hub war bereits am 27.12.2026 freigegeben und bestanden.
+
+## Release 1.6.0: Auswertung und Gesundheit
+
+- „Statistik“ heißt in der sichtbaren Navigation jetzt „Auswertung“. Training
+  und Gesundheit/Erholung sind getrennt, Zeiträume und Detail-Sheets wirken
+  auf Kennzahlen, Muskelgruppen und beschriftete interaktive Diagramme.
+- Die Gesundheitsseite ist ruhiger gegliedert, Erfassungen sind einklappbar,
+  Einheiten und deutsche Zahlenformate sind vereinheitlicht. Unter 420 px
+  verwenden Navigation und Screenreader Kurztitel beziehungsweise Vollnamen so,
+  dass sich bei 375 px keine Labels mehr berühren.
+- „Serververlauf laden“ importiert ausschließlich `GET /api/garmin/reihe` ohne
+  externen Garmin-Abruf. Externe Aktualisierung und einjähriger Abruf bleiben
+  getrennte Aktionen. Gespeicherte Aktivitäten nutzen den VRTX-Konto-Guard.
+- Lokales Drift-Schema 4 migriert kanonische und ISO-Datumsschlüssel ohne
+  Datenverlust. Importe erhalten Nicht-null-Bestandswerte und den jeweils
+  neuesten `aktualisiert`-Zeitstempel. Strikte Datumsprüfung und der
+  PostgreSQL-DATE-Parser verhindern normalisierte oder verschobene Kalendertage.
+- Verifikation: `flutter pub get --enforce-lockfile`, BuildRunner und
+  Formatprüfung erfolgreich; Analyse mit 0 Fehlern, 0 Warnungen und 49
+  bekannten Deprecation-Hinweisen; 134/134 Flutter-Tests bestanden.
+- Visuell: 76/76 Tests und 176 stabile Goldens. Zwei Sichtprüfungsrunden,
+  abschließende Bildkontrolle und eine zusätzliche Achsenprüfung mit 10/10
+  temporären Tests und 50 Aufnahmen wurden dokumentiert. Geöffnete Stichproben
+  bestätigten lesbare Achsen ohne Überlappung. Navigationsrechtecke sind bei
+  320, 375 und 420 px durch Widget-Tests abgesichert.
+- Backend: nach frischem `npm ci` 63/63 Tests, TypeScript-Prüfung und Build
+  erfolgreich; `npm audit` ohne Befund. Actionlint, `git diff --check` und
+  Gitleaks für bereinigte Quelle, Git-Historie und Git-Konfiguration ohne Befund.
+- Read-only-Serverbestand am 28.12.2026: 300 Garmin-Tage und 299 Schlaftage
+  jeweils vom 04.03.2026 bis 28.12.2026 sowie 30 Aktivitäten vom 05.03.2026
+  bis 01.12.2026.
+- Offen bleiben physische Android-/Windows-Tests, die echte Garmin-Abnahme und
+  eine formale Kontrast-, Fokus- und Tastaturprüfung.
 
 ## Umgesetzt
 
@@ -46,8 +84,8 @@ Datum: 28.12.2026.
 - Ernährungstagebuch mit zentraler Erfassung, deterministischem Mengenparser,
   Bearbeiten, Verschieben, Löschen, Mikro-Nährstoffen, Portionen und
   Mahlzeitenvorlagen.
-- Reale dateibasierte Drift-Migration von Schemaversion 1 auf 2 sowie additive
-  Postgres-Migrationen bis Version 3 mit Update-, Delete- und Tombstone-Sync.
+- Reale dateibasierte Drift-Migrationen bis zum lokalen Schema 4 sowie additive
+  Postgres-Migrationen bis Version 4 mit Update-, Delete- und Tombstone-Sync.
 - Garmin-Sync mit Endpunktberichten, inkrementeller Historie, begrenzten
   Aktivitätsdetails und bestandsschonender Persistenz. Technischer Abbruch,
   fachlicher Teilausfall und vollständiger Erfolg werden getrennt angezeigt.

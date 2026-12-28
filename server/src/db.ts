@@ -2,8 +2,12 @@
  * Postgres-Zugriff und versionierte Migrationen. Alle Aufrufer arbeiten gegen
  * das schmale DbClient-Interface, damit Tests einen Fake-Pool einschleusen können.
  */
-import { Pool } from 'pg';
+import { Pool, types } from 'pg';
 import { liesKonfig } from './config.js';
+
+// PostgreSQL DATE ist ein Kalendertag ohne Zeitzone. Als Text bleibt er
+// in JSON eindeutig JJJJ-MM-TT statt als ISO-Zeitstempel zu erscheinen.
+types.setTypeParser(1082, (wert: string) => wert);
 
 export type AbfrageErgebnis = { rows: any[]; rowCount: number };
 

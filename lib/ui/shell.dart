@@ -16,7 +16,7 @@ import 'training/aktive_trainingsleiste.dart';
 import 'training/training_hub_screen.dart';
 
 /// Navigationshülle im MCI-Stil: Dashboard, vereinigtes Training, Ernährung,
-/// Statistiken und Garmin-Gesundheit. Unten ziehen oder der 5-Minuten-Takt
+/// Auswertung und Garmin-Gesundheit. Unten ziehen oder der 5-Minuten-Takt
 /// halten die Garmin-Daten aktuell, solange die App im Vordergrund ist.
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
@@ -41,10 +41,18 @@ class _AppShellState extends ConsumerState<AppShell> {
     (Icons.space_dashboard_outlined, Icons.space_dashboard, 'Dashboard'),
     (Icons.fitness_center_outlined, Icons.fitness_center, 'Training'),
     (Icons.restaurant_outlined, Icons.restaurant, 'Ernährung'),
-    (Icons.insights_outlined, Icons.insights, 'Statistik'),
+    (Icons.insights_outlined, Icons.insights, 'Auswertung'),
     (Icons.monitor_heart_outlined, Icons.monitor_heart, 'Gesundheit'),
     (Icons.settings_outlined, Icons.settings, 'Mehr'),
   ];
+
+  static String _kurzTitel(String titel) => switch (titel) {
+    'Dashboard' => 'Start',
+    'Ernährung' => 'Essen',
+    'Auswertung' => 'Werte',
+    'Gesundheit' => 'Vital',
+    _ => titel,
+  };
 
   Timer? _liveTakt;
 
@@ -69,6 +77,23 @@ class _AppShellState extends ConsumerState<AppShell> {
     ref.read(appTabProvider.notifier).state = index;
   }
 
+  Widget _navigationZiel(int index, double breite) {
+    final eintrag = _eintraege[index];
+    final ziel = NavigationDestination(
+      icon: Icon(eintrag.$1),
+      selectedIcon: Icon(eintrag.$2),
+      label: breite < 420 ? _kurzTitel(eintrag.$3) : eintrag.$3,
+      tooltip: eintrag.$3,
+    );
+    if (breite >= 420) return ziel;
+    return Semantics(
+      button: true,
+      label: eintrag.$3,
+      onTap: () => _waehlen(index),
+      child: ExcludeSemantics(child: ziel),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final index = ref.watch(appTabProvider);
@@ -89,8 +114,9 @@ class _AppShellState extends ConsumerState<AppShell> {
                   NavigationRail(
                     selectedIndex: index,
                     onDestinationSelected: _waehlen,
-                    labelType:
-                        breite >= 1200 ? null : NavigationRailLabelType.all,
+                    labelType: breite >= 1200
+                        ? null
+                        : NavigationRailLabelType.all,
                     extended: breite >= 1200,
                     minExtendedWidth: 220,
                     leading: const Padding(
@@ -112,7 +138,9 @@ class _AppShellState extends ConsumerState<AppShell> {
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 180),
                     child: KeyedSubtree(
-                        key: ValueKey(index), child: _seiten[index]),
+                      key: ValueKey(index),
+                      child: _seiten[index],
+                    ),
                   ),
                 ),
               ],
@@ -131,20 +159,16 @@ class _AppShellState extends ConsumerState<AppShell> {
                   ? WidgetStateProperty.resolveWith((states) {
                       final scheme = Theme.of(context).colorScheme;
                       return Theme.of(context).textTheme.labelMedium?.copyWith(
-                            fontSize: 10,
-                            color: states.contains(WidgetState.selected)
-                                ? scheme.onSurface
-                                : scheme.onSurfaceVariant,
-                          );
+                        fontSize: 10,
+                        color: states.contains(WidgetState.selected)
+                            ? scheme.onSurface
+                            : scheme.onSurfaceVariant,
+                      );
                     })
                   : null,
               destinations: [
-                for (final (icon, selectedIcon, titel) in _eintraege)
-                  NavigationDestination(
-                    icon: Icon(icon),
-                    selectedIcon: Icon(selectedIcon),
-                    label: titel,
-                  ),
+                for (var index = 0; index < _eintraege.length; index++)
+                  _navigationZiel(index, breite),
               ],
             ),
     );

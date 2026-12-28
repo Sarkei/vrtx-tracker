@@ -28,6 +28,7 @@ Future<GarminSyncErgebnis?> garminSynchronisieren(
   WidgetRef ref, {
   int tage = 14,
   Duration? zeitlimit,
+  bool reiheLaden = true,
 }) async {
   final e = ref.read(einstellungenProvider);
   final api = ref.read(apiClientProvider);
@@ -38,16 +39,19 @@ Future<GarminSyncErgebnis?> garminSynchronisieren(
       await api.garminSync(tage: tage, zeitlimit: zeitlimit),
     );
     ref.read(garminLetzterSyncProvider.notifier).state = ergebnis;
-    ref.read(garminFehlerProvider.notifier).state =
-        ergebnis.ok ? null : ergebnis.kurzmeldung;
+    ref.read(garminFehlerProvider.notifier).state = ergebnis.ok
+        ? null
+        : ergebnis.kurzmeldung;
     ref.invalidate(garminStatusProvider);
     ref.invalidate(garminAktivitaetenProvider);
     ref.invalidate(gesundheitHeuteProvider);
     await ref.read(gesundheitHeuteProvider.future);
-    try {
-      await garminReiheUebernehmen(ref);
-    } catch (_) {
-      // Die Reihe ist eine Ergänzung; der Sync selbst bleibt erfolgreich.
+    if (reiheLaden) {
+      try {
+        await garminReiheUebernehmen(ref);
+      } catch (_) {
+        // Die Reihe ist eine Ergänzung; der Sync selbst bleibt erfolgreich.
+      }
     }
     if (!ergebnis.ok) {
       ref.read(garminFehlerProvider.notifier).state = ergebnis.kurzmeldung;
@@ -61,57 +65,68 @@ Future<GarminSyncErgebnis?> garminSynchronisieren(
   }
 }
 
-Future<void> _garminSynchronisierenIgnore(WidgetRef ref) async {
-  try {
-    await garminSynchronisieren(ref);
-  } catch (_) {
-    // Gesperrte oder abgelaufene Garmin-Sessions stören lokale Daten nicht.
-  }
-}
-
 /// Überträgt die beim Server gespeicherte Garmin-Reihe in die lokale
 /// Datenbank, damit der Verlauf unabhängig vom Öffnungstag der App sichtbar
-/// ist. Frischere lokale Selbstmessungen werden von Garmin-Tagen überlagert,
-/// das ist beabsichtigt: Garmin-Tage tragen ihre eigene Quelle im Datensatz.
-Future<void> garminReiheUebernehmen(WidgetRef ref) async {
+/// ist. Vorhandene Nicht-null-Werte werden durch leere Serverfelder nicht
+/// gelöscht. Die Funktion fragt ausschließlich den VRTX-Server ab und startet
+/// keinen externen Garmin-Abruf. Sie funktioniert auch bei getrennter Garmin-
+/// Verbindung, solange ein VRTX-Konto angemeldet ist.
+Future<GarminReiheErgebnis> garminReiheUebernehmen(WidgetRef ref) async {
   final e = ref.read(einstellungenProvider);
   final api = ref.read(apiClientProvider);
-  if (!e.garminVerbunden || !api.bereit) return;
+  if (!e.authModus.istKonto || !api.bereit) {
+    return const GarminReiheErgebnis(tage: 0, schlafTage: 0);
+  }
   final heute = ymd(clock.now());
   final von = ymd(clock.now().subtract(const Duration(days: 366)));
   final antwort = await api.garminReihe(von, heute);
   final db = ref.read(dbProvider);
+  final tageJeTag = <String, Map<String, dynamic>>{};
   final schlafJeTag = <String, Map<String, dynamic>>{};
-  final schlafRoh = antwort['schlaf'];
-  if (schlafRoh is List) {
-    for (final eintrag in schlafRoh) {
-      if (eintrag is Map) {
-        final datum = eintrag['datum'];
-        if (datum is String) {
-          schlafJeTag[datum.substring(0, 10)] =
-              Map<String, dynamic>.from(eintrag);
-        }
-      }
-    }
-  }
   final tageRoh = antwort['tage'];
   if (tageRoh is List) {
     for (final eintrag in tageRoh) {
       if (eintrag is! Map) continue;
       final tag = Map<String, dynamic>.from(eintrag);
-      final datum = tag['datum'];
-      if (datum is! String) continue;
-      await db.gesundheitTagSpeichern(
-        healthTagAusServer(
-          tag,
-          schlafJeTag[datum.substring(0, 10)],
-          clock.now(),
-        ),
-      );
+      final datum = datumKurz(tag['datum']);
+      if (datum == null) continue;
+      tag['datum'] = datum;
+      tageJeTag[datum] = tag;
     }
   }
+  final schlafRoh = antwort['schlaf'];
+  if (schlafRoh is List) {
+    for (final eintrag in schlafRoh) {
+      if (eintrag is! Map) continue;
+      final schlaf = Map<String, dynamic>.from(eintrag);
+      final datum = datumKurz(schlaf['datum']);
+      if (datum == null) continue;
+      schlaf['datum'] = datum;
+      schlafJeTag[datum] = schlaf;
+    }
+  }
+  final alleTage = {...tageJeTag.keys, ...schlafJeTag.keys}.toList()..sort();
+  var schlafTage = 0;
+  for (final datum in alleTage) {
+    final schlaf = schlafJeTag[datum];
+    await db.gesundheitTagSpeichern(
+      healthTagAusServer(
+        tageJeTag[datum] ?? {'datum': datum},
+        schlaf,
+        clock.now(),
+      ),
+    );
+    if (schlaf != null) schlafTage += 1;
+  }
   ref.invalidate(gesundheitReiheProvider);
+  ref.invalidate(gesundheitHeuteProvider);
   ref.invalidate(umsatzMessungProvider);
+  return GarminReiheErgebnis(
+    tage: alleTage.length,
+    schlafTage: schlafTage,
+    erstesDatum: alleTage.isEmpty ? null : alleTage.first,
+    letztesDatum: alleTage.isEmpty ? null : alleTage.last,
+  );
 }
 
 /// Lädt die Garmin-Historie in Schritten von 60 Tagen bis zum Server-Maximum
@@ -134,12 +149,23 @@ Future<String?> garminHistorieLaden(
       if (ergebnis == null) {
         return 'Historie konnte nicht geladen werden. Bitte später erneut versuchen.';
       }
-    } catch (_) {
-      return 'Garmin ist derzeit nicht erreichbar. Bereits geladene Tage bleiben gespeichert.';
+    } catch (fehler) {
+      return fehler is ApiException
+          ? fehler.meldung
+          : 'Garmin ist derzeit nicht erreichbar. Bereits geladene Tage bleiben gespeichert.';
     }
   }
   fortschritt?.call('Garmin-Historie: Übernehme die Reihe.');
-  await garminReiheUebernehmen(ref);
+  try {
+    final reihe = await garminReiheUebernehmen(ref);
+    if (reihe.tage == 0) {
+      return 'Garmin hat für diesen Zeitraum keine Verlaufsdaten geliefert. Bereits gespeicherte lokale Werte bleiben unverändert.';
+    }
+  } catch (fehler) {
+    return fehler is ApiException
+        ? fehler.meldung
+        : 'Der geladene Verlauf konnte nicht lokal übernommen werden. Bitte später erneut versuchen.';
+  }
   final e = ref.read(einstellungenProvider);
   if (!e.garminHistorieGeladen) {
     await ref
@@ -149,14 +175,6 @@ Future<String?> garminHistorieLaden(
   return null;
 }
 
-Future<void> _garminHistorieLadenIgnore(WidgetRef ref) async {
-  try {
-    await garminHistorieLaden(ref);
-  } catch (_) {
-    // Der nächste App-Start versucht den Historie-Aufbau erneut.
-  }
-}
-
 Future<void> appDiensteStarten(WidgetRef ref) async {
   final e = ref.read(einstellungenProvider);
   if (!e.initialisiert ||
@@ -164,26 +182,35 @@ Future<void> appDiensteStarten(WidgetRef ref) async {
       !e.onboardingAbgeschlossen) {
     return;
   }
-  await Future.wait([
-    pushUngesichert(ref),
-    profilSynchronisieren(ref),
-  ]);
+  await Future.wait([pushUngesichert(ref), profilSynchronisieren(ref)]);
   if (e.garminVerbunden) {
-    await _garminSynchronisierenIgnore(ref);
-    if (!e.garminHistorieGeladen) {
-      await _garminHistorieLadenIgnore(ref);
+    try {
+      await garminReiheUebernehmen(ref);
+    } catch (_) {
+      // Der vorhandene Serverbestand wird beim nächsten manuellen Laden
+      // erneut übernommen; lokale Daten bleiben in jedem Fall nutzbar.
+    }
+    try {
+      await garminSynchronisieren(ref, reiheLaden: false);
+    } catch (_) {
+      // Gesperrte oder abgelaufene Garmin-Sessions stören lokale Daten nicht.
     }
   }
 }
 
 /// Startet nach Login, Onboarding und Rückkehr in die App genau einen Lauf.
 void diensteBeiBedarfStarten(
-    WidgetRef ref, Einstellungen? alt, Einstellungen neu) {
-  final frischBereit = neu.initialisiert &&
+  WidgetRef ref,
+  Einstellungen? alt,
+  Einstellungen neu,
+) {
+  final frischBereit =
+      neu.initialisiert &&
       neu.authModus != AuthModus.unbestimmt &&
       neu.onboardingAbgeschlossen;
   if (!frischBereit) return;
-  final neuBetreten = alt == null ||
+  final neuBetreten =
+      alt == null ||
       !alt.initialisiert ||
       alt.authModus == AuthModus.unbestimmt ||
       !alt.onboardingAbgeschlossen ||

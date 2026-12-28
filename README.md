@@ -67,8 +67,8 @@ dem Wechsel ausdrücklich darauf hin.
 
 Das JWT wird nach der Migration aus SharedPreferences in den plattformsicheren
 Schlüsselspeicher verschoben. Server-seitige Garmin-Tokens bleiben verschlüsselt.
-Die Drift-Migration von Version 1 auf 2 und die additiven Postgres-Migrationen
-bis Version 3 sind durch Tests mit Bestandsdaten abgedeckt.
+Die Drift-Migrationen bis zum lokalen Schema 4 und die additiven
+Postgres-Migrationen bis Version 4 sind durch Tests mit Bestandsdaten abgedeckt.
 
 ## Architektur
 
@@ -83,28 +83,24 @@ Server (Node 20, TypeScript strict, Express, Postgres 16)
  └── OpenFoodFacts-Proxy und optionale Vision-Analyse
 ```
 
-## Qualitätsstand von Release 1.2.0 am 27.12.2026
+## Qualitätsstand von Release 1.6.0 am 28.12.2026
 
 - Flutter 3.50.4: `flutter pub get --enforce-lockfile`, BuildRunner und
   `flutter analyze --no-fatal-infos` erfolgreich. Keine Errors oder Warnings,
-  37 Deprecation-Infos.
-- Flutter: 102 von 102 normalen Tests bestanden.
+  49 bekannte Deprecation-Infos.
+- Flutter: 134 von 134 normalen Tests bestanden, einschließlich geometrischer
+  Navigationsprüfungen bei 320, 375 und 420 px.
 - Backend: frisches `npm ci`, TypeScript-Prüfung und Build erfolgreich,
-  56 von 56 Tests bestanden. `npm audit` meldet 0 Schwachstellen.
-- Visuelle Suite: 112 von 112 Tests ohne Update-Modus und 164 hash-identische
-  Goldens im Wiederholungslauf. Hell und Dunkel sowie 320, 375, 768, 1024 und
-  1440 px sind für die neuen Garmin-Zustände abgedeckt.
-- Für die Profilvorschau wurden in zwei Sichtprüfungsrunden 23 Bilder tatsächlich
-  geöffnet. Für den MFA-Hinweis folgten zwei weitere Runden mit jeweils zehn
-  Bildern. Die 320-px-Prüfungen bestätigen das letzte Ziel und den vollständigen
-  E-Mail-Hinweis ohne Überdeckung.
-- Actionlint und `git diff --check` ohne Befund. Gitleaks ohne Befund für Quelle
-  und isolierten Build. Lokale, ignorierte Signing-Daten sind davon getrennt
-  bewertet und nicht versioniert.
+  63 von 63 Tests bestanden. `npm audit` meldet 0 Schwachstellen.
+- Visuelle Suite: 76 von 76 Tests ohne Update-Modus und 176 stabile Goldens.
+  Zwei Sichtprüfungsrunden, die abschließende Bildkontrolle und eine zusätzliche
+  Achsenprüfung mit 50 Aufnahmen sind dokumentiert.
+- Actionlint und `git diff --check` ohne Befund. Gitleaks ohne Befund für Quelle,
+  Git-Historie und Git-Konfiguration. Lokale Signing-Daten bleiben separiert.
 - Die nativen Release-Artefakte und Live-Deploys werden gesondert gegen die
   tatsächlich veröffentlichten Dateien und Endpunkte geprüft.
-- Nicht ausgeführt: native Laufzeittests auf physischer Hardware und echter
-  Garmin-Livetest. Widget-Tests und Goldens ersetzen diese Prüfungen nicht.
+- Nicht ausgeführt: native Laufzeittests auf physischer Hardware, echter
+  Garmin-Livetest und formale Kontrast-, Fokus- und Tastaturprüfung.
 
 ## Releases und Selbsthosting
 
@@ -112,14 +108,14 @@ APK, App Bundle sowie portable Windows-ZIP- und Setup-EXE-Pakete werden über
 GitHub Actions für Tags `v*` erzeugt. Selbsthosting und Pflichtvariablen sind in
 `SELFHOSTING.md` beschrieben.
 
-Der aktuelle Release-Stand ist App 1.2.0+120 und Server 1.2.0.
+Der aktuelle Release-Stand ist App 1.6.0+160 und Server 1.6.0.
 Android-APK und App Bundle verwenden denselben dedizierten privaten
 Release-Schlüssel. Über den Downloads-Hub werden APK, Windows-Setup und das
 portable Windows-ZIP angeboten.
 
 ### Android-Installation
 
-1. Die APK aus dem GitHub Release `v1.2.0` auf das Android-Gerät übertragen.
+1. Die APK aus dem GitHub Release `v1.6.0` auf das Android-Gerät übertragen.
 2. Für den verwendeten Browser oder Dateimanager die Installation aus
    unbekannten Quellen einmalig erlauben.
 3. Die APK öffnen und die Installation bestätigen.

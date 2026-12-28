@@ -1,11 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:clock/clock.dart';
+
 import '../core/training_engine.dart';
+import '../core/util.dart';
 
 part 'db.g.dart';
 
@@ -74,8 +77,11 @@ class WorkoutTemplates extends Table {
 
 class TemplateExercises extends Table {
   IntColumn get id => integer().autoIncrement()();
-  IntColumn get templateId => integer()
-      .references(WorkoutTemplates, #id, onDelete: KeyAction.cascade)();
+  IntColumn get templateId => integer().references(
+    WorkoutTemplates,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
   IntColumn get exerciseId => integer().nullable()();
   TextColumn get name => text()();
   TextColumn get muscleGroup => text().nullable()();
@@ -331,39 +337,44 @@ class Einstellungen extends Table {
   Set<Column> get primaryKey => {schluessel};
 }
 
-@DriftDatabase(tables: [
-  WorkoutPlans,
-  PlanDays,
-  PlanExercises,
-  Exercises,
-  WorkoutTemplates,
-  TemplateExercises,
-  WorkoutSessions,
-  SessionSets,
-  CardioActivities,
-  Foods,
-  DiaryEntries,
-  MealTemplates,
-  MealTemplateItems,
-  SyncTombstones,
-  HealthDays,
-  KoerperLogs,
-  Supplements,
-  SupplementLogs,
-  KoerperUmfange,
-  Verletzungen,
-  Einstellungen,
-])
+@DriftDatabase(
+  tables: [
+    WorkoutPlans,
+    PlanDays,
+    PlanExercises,
+    Exercises,
+    WorkoutTemplates,
+    TemplateExercises,
+    WorkoutSessions,
+    SessionSets,
+    CardioActivities,
+    Foods,
+    DiaryEntries,
+    MealTemplates,
+    MealTemplateItems,
+    SyncTombstones,
+    HealthDays,
+    KoerperLogs,
+    Supplements,
+    SupplementLogs,
+    KoerperUmfange,
+    Verletzungen,
+    Einstellungen,
+  ],
+)
 class AppDb extends _$AppDb {
   AppDb(super.e);
   AppDb.offen({String dateiName = 'vrtx_local.sqlite'})
-      : super(_oeffnen(dateiName));
+    : super(_oeffnen(dateiName));
 
   static QueryExecutor _oeffnen(String dateiName) {
     if (!RegExp(r'^[A-Za-z0-9_.-]+$').hasMatch(dateiName) ||
         dateiName.contains('..')) {
       throw ArgumentError.value(
-          dateiName, 'dateiName', 'Ungültiger Datenbankname');
+        dateiName,
+        'dateiName',
+        'Ungültiger Datenbankname',
+      );
     }
     return LazyDatabase(() async {
       final dir = await getApplicationDocumentsDirectory();
@@ -373,81 +384,198 @@ class AppDb extends _$AppDb {
   }
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onUpgrade: (m, from, to) async {
-          if (from < 3) {
-            await m.createTable(supplements);
-            await m.createTable(supplementLogs);
-            await m.createTable(koerperUmfange);
-            await m.createTable(verletzungen);
-            await m.createTable(einstellungen);
-          }
-          if (from < 2) {
-            await m.addColumn(workoutPlans, workoutPlans.clientId);
-            await m.addColumn(workoutPlans, workoutPlans.ziel);
-            await m.addColumn(workoutPlans, workoutPlans.adaptive);
-            await m.addColumn(workoutPlans, workoutPlans.updatedAt);
-            await m.addColumn(workoutPlans, workoutPlans.deletedAt);
-            await m.addColumn(workoutPlans, workoutPlans.synced);
-            await m.addColumn(planDays, planDays.sortIndex);
-            await m.addColumn(planExercises, planExercises.exerciseId);
-            await m.addColumn(planExercises, planExercises.repsMin);
-            await m.addColumn(planExercises, planExercises.repsMax);
-            await m.addColumn(planExercises, planExercises.rpe);
-            await m.addColumn(planExercises, planExercises.notizen);
-            await m.addColumn(planExercises, planExercises.alternativeGruppe);
-            await m.addColumn(workoutSessions, workoutSessions.planDayId);
-            await m.addColumn(workoutSessions, workoutSessions.templateId);
-            await m.addColumn(workoutSessions, workoutSessions.feedbackJson);
-            await m.addColumn(workoutSessions, workoutSessions.updatedAt);
-            await m.addColumn(workoutSessions, workoutSessions.deletedAt);
-            await m.addColumn(sessionSets, sessionSets.clientId);
-            await m.addColumn(sessionSets, sessionSets.templateExerciseId);
-            await m.addColumn(sessionSets, sessionSets.durationS);
-            await m.addColumn(sessionSets, sessionSets.restSec);
-            await m.addColumn(sessionSets, sessionSets.notes);
-            await m.addColumn(sessionSets, sessionSets.updatedAt);
-            await m.addColumn(cardioActivities, cardioActivities.hfAvg);
-            await m.addColumn(cardioActivities, cardioActivities.hfMax);
-            await m.addColumn(cardioActivities, cardioActivities.updatedAt);
-            await m.addColumn(cardioActivities, cardioActivities.deletedAt);
-            await m.addColumn(foods, foods.clientId);
-            await m.addColumn(foods, foods.ballaststoffe100);
-            await m.addColumn(foods, foods.zucker100);
-            await m.addColumn(foods, foods.salz100);
-            await m.addColumn(foods, foods.portionLabel);
-            await m.addColumn(foods, foods.deletedAt);
-            await m.addColumn(diaryEntries, diaryEntries.foodId);
-            await m.addColumn(diaryEntries, diaryEntries.portionAmount);
-            await m.addColumn(diaryEntries, diaryEntries.portionUnit);
-            await m.addColumn(diaryEntries, diaryEntries.ballaststoffe);
-            await m.addColumn(diaryEntries, diaryEntries.zucker);
-            await m.addColumn(diaryEntries, diaryEntries.salz);
-            await m.addColumn(diaryEntries, diaryEntries.updatedAt);
-            await m.addColumn(diaryEntries, diaryEntries.deletedAt);
-            await m.addColumn(healthDays, healthDays.hrvStatus);
-            await m.addColumn(healthDays, healthDays.fitnessTrend);
-            await m.addColumn(healthDays, healthDays.schlafQualitaet);
-            await m.addColumn(healthDays, healthDays.schlafStress);
-            await m.addColumn(healthDays, healthDays.schlafHf);
-            await m.addColumn(healthDays, healthDays.syncStatusJson);
-            await m.createTable(exercises);
-            await m.createTable(workoutTemplates);
-            await m.createTable(templateExercises);
-            await m.createTable(mealTemplates);
-            await m.createTable(mealTemplateItems);
-            await m.createTable(syncTombstones);
-          }
-        },
-        beforeOpen: (details) async =>
-            customStatement('PRAGMA foreign_keys = ON'),
-      );
+    onUpgrade: (m, from, to) async {
+      if (from < 3) {
+        await m.createTable(supplements);
+        await m.createTable(supplementLogs);
+        await m.createTable(koerperUmfange);
+        await m.createTable(verletzungen);
+        await m.createTable(einstellungen);
+      }
+      if (from < 2) {
+        await m.addColumn(workoutPlans, workoutPlans.clientId);
+        await m.addColumn(workoutPlans, workoutPlans.ziel);
+        await m.addColumn(workoutPlans, workoutPlans.adaptive);
+        await m.addColumn(workoutPlans, workoutPlans.updatedAt);
+        await m.addColumn(workoutPlans, workoutPlans.deletedAt);
+        await m.addColumn(workoutPlans, workoutPlans.synced);
+        await m.addColumn(planDays, planDays.sortIndex);
+        await m.addColumn(planExercises, planExercises.exerciseId);
+        await m.addColumn(planExercises, planExercises.repsMin);
+        await m.addColumn(planExercises, planExercises.repsMax);
+        await m.addColumn(planExercises, planExercises.rpe);
+        await m.addColumn(planExercises, planExercises.notizen);
+        await m.addColumn(planExercises, planExercises.alternativeGruppe);
+        await m.addColumn(workoutSessions, workoutSessions.planDayId);
+        await m.addColumn(workoutSessions, workoutSessions.templateId);
+        await m.addColumn(workoutSessions, workoutSessions.feedbackJson);
+        await m.addColumn(workoutSessions, workoutSessions.updatedAt);
+        await m.addColumn(workoutSessions, workoutSessions.deletedAt);
+        await m.addColumn(sessionSets, sessionSets.clientId);
+        await m.addColumn(sessionSets, sessionSets.templateExerciseId);
+        await m.addColumn(sessionSets, sessionSets.durationS);
+        await m.addColumn(sessionSets, sessionSets.restSec);
+        await m.addColumn(sessionSets, sessionSets.notes);
+        await m.addColumn(sessionSets, sessionSets.updatedAt);
+        await m.addColumn(cardioActivities, cardioActivities.hfAvg);
+        await m.addColumn(cardioActivities, cardioActivities.hfMax);
+        await m.addColumn(cardioActivities, cardioActivities.updatedAt);
+        await m.addColumn(cardioActivities, cardioActivities.deletedAt);
+        await m.addColumn(foods, foods.clientId);
+        await m.addColumn(foods, foods.ballaststoffe100);
+        await m.addColumn(foods, foods.zucker100);
+        await m.addColumn(foods, foods.salz100);
+        await m.addColumn(foods, foods.portionLabel);
+        await m.addColumn(foods, foods.deletedAt);
+        await m.addColumn(diaryEntries, diaryEntries.foodId);
+        await m.addColumn(diaryEntries, diaryEntries.portionAmount);
+        await m.addColumn(diaryEntries, diaryEntries.portionUnit);
+        await m.addColumn(diaryEntries, diaryEntries.ballaststoffe);
+        await m.addColumn(diaryEntries, diaryEntries.zucker);
+        await m.addColumn(diaryEntries, diaryEntries.salz);
+        await m.addColumn(diaryEntries, diaryEntries.updatedAt);
+        await m.addColumn(diaryEntries, diaryEntries.deletedAt);
+        await m.addColumn(healthDays, healthDays.hrvStatus);
+        await m.addColumn(healthDays, healthDays.fitnessTrend);
+        await m.addColumn(healthDays, healthDays.schlafQualitaet);
+        await m.addColumn(healthDays, healthDays.schlafStress);
+        await m.addColumn(healthDays, healthDays.schlafHf);
+        await m.addColumn(healthDays, healthDays.syncStatusJson);
+        await m.createTable(exercises);
+        await m.createTable(workoutTemplates);
+        await m.createTable(templateExercises);
+        await m.createTable(mealTemplates);
+        await m.createTable(mealTemplateItems);
+        await m.createTable(syncTombstones);
+      }
+      if (from < 4) {
+        await gesundheitsDatumNormalisieren();
+      }
+    },
+    beforeOpen: (details) async => customStatement('PRAGMA foreign_keys = ON'),
+  );
 
-  Future<void> gesundheitTagSpeichern(HealthDaysCompanion eintrag) =>
-      into(healthDays).insertOnConflictUpdate(eintrag);
+  Future<void> gesundheitsDatumNormalisieren() async {
+    final roh = await customSelect(
+      'SELECT * FROM health_days WHERE length(tag_ymd) > 10',
+      readsFrom: {healthDays},
+    ).get();
+    final gruppen = <String, List<HealthDay>>{};
+    for (final zeile in roh) {
+      final tag = healthDays.map(zeile.data);
+      final datum = datumKurz(tag.tagYmd);
+      if (datum == null || datum == tag.tagYmd) continue;
+      gruppen.putIfAbsent(datum, () => []).add(tag);
+    }
+    for (final eintrag in gruppen.entries) {
+      final datum = eintrag.key;
+      final vorhanden = await (select(
+        healthDays,
+      )..where((t) => t.tagYmd.equals(datum))).get();
+      final alteSchluessel = eintrag.value.map((tag) => tag.tagYmd).toSet();
+      final alle = [...vorhanden, ...eintrag.value];
+      await (delete(healthDays)..where(
+            (t) => t.tagYmd.equals(datum) | t.tagYmd.isIn(alteSchluessel),
+          ))
+          .go();
+      await into(healthDays).insert(_vereinigeGesundheitstage(alle, datum));
+    }
+  }
+
+  HealthDaysCompanion _vereinigeGesundheitstage(
+    List<HealthDay> tage,
+    String datum, {
+    bool reihungBeibehalten = false,
+  }) {
+    if (!reihungBeibehalten) {
+      tage.sort((a, b) => a.aktualisiert.compareTo(b.aktualisiert));
+    }
+    final letzterStand = tage
+        .map((tag) => tag.aktualisiert)
+        .reduce((a, b) => a.isAfter(b) ? a : b);
+    T? wert<T>(T? Function(HealthDay tag) auswahl) {
+      for (final tag in tage.reversed) {
+        final gefundenerWert = auswahl(tag);
+        if (gefundenerWert != null) return gefundenerWert;
+      }
+      return null;
+    }
+
+    return HealthDaysCompanion.insert(
+      tagYmd: datum,
+      datenBis: Value(wert((tag) => tag.datenBis)),
+      schritte: Value(wert((tag) => tag.schritte)),
+      distanzM: Value(wert((tag) => tag.distanzM)),
+      etagen: Value(wert((tag) => tag.etagen)),
+      kcalAktiv: Value(wert((tag) => tag.kcalAktiv)),
+      kcalGesamt: Value(wert((tag) => tag.kcalGesamt)),
+      kcalRuhe: Value(wert((tag) => tag.kcalRuhe)),
+      hfRuhe: Value(wert((tag) => tag.hfRuhe)),
+      hfMin: Value(wert((tag) => tag.hfMin)),
+      hfMax: Value(wert((tag) => tag.hfMax)),
+      stressAvg: Value(wert((tag) => tag.stressAvg)),
+      stressMax: Value(wert((tag) => tag.stressMax)),
+      bbMax: Value(wert((tag) => tag.bbMax)),
+      bbMin: Value(wert((tag) => tag.bbMin)),
+      spo2: Value(wert((tag) => tag.spo2)),
+      atem: Value(wert((tag) => tag.atem)),
+      hrv: Value(wert((tag) => tag.hrv)),
+      hrvStatus: Value(wert((tag) => tag.hrvStatus)),
+      vo2max: Value(wert((tag) => tag.vo2max)),
+      fitnessAlter: Value(wert((tag) => tag.fitnessAlter)),
+      readiness: Value(wert((tag) => tag.readiness)),
+      readinessLevel: Value(wert((tag) => tag.readinessLevel)),
+      trainingsStatus: Value(wert((tag) => tag.trainingsStatus)),
+      fitnessTrend: Value(wert((tag) => tag.fitnessTrend)),
+      schlafDauerS: Value(wert((tag) => tag.schlafDauerS)),
+      schlafScore: Value(wert((tag) => tag.schlafScore)),
+      schlafQualitaet: Value(wert((tag) => tag.schlafQualitaet)),
+      tiefS: Value(wert((tag) => tag.tiefS)),
+      leichtS: Value(wert((tag) => tag.leichtS)),
+      remS: Value(wert((tag) => tag.remS)),
+      wachS: Value(wert((tag) => tag.wachS)),
+      schlafStress: Value(wert((tag) => tag.schlafStress)),
+      schlafHf: Value(wert((tag) => tag.schlafHf)),
+      spo2Nacht: Value(wert((tag) => tag.spo2Nacht)),
+      atemNacht: Value(wert((tag) => tag.atemNacht)),
+      syncStatusJson: Value(wert((tag) => tag.syncStatusJson)),
+      aktualisiert: letzterStand,
+    );
+  }
+
+  Future<void> gesundheitTagSpeichern(HealthDaysCompanion eintrag) async {
+    final datum = datumKurz(eintrag.tagYmd.value);
+    if (datum == null) {
+      throw FormatException(
+        'Ungültiges Gesundheitsdatum',
+        eintrag.tagYmd.value,
+      );
+    }
+    final normalisiert = eintrag.copyWith(tagYmd: Value(datum));
+    await transaction(() async {
+      final vorher = await (select(
+        healthDays,
+      )..where((t) => t.tagYmd.equals(datum))).getSingleOrNull();
+      await into(healthDays).insertOnConflictUpdate(normalisiert);
+      if (vorher == null) return;
+      final nachher = await (select(
+        healthDays,
+      )..where((t) => t.tagYmd.equals(datum))).getSingle();
+      final vereinigt = _vereinigeGesundheitstage(
+        [vorher, nachher],
+        datum,
+        reihungBeibehalten: true,
+      );
+      await (update(
+        healthDays,
+      )..where((t) => t.tagYmd.equals(datum))).write(vereinigt);
+    });
+  }
+
   Future<void> koerperSpeichern(KoerperLogsCompanion eintrag) =>
       into(koerperLogs).insertOnConflictUpdate(eintrag);
 
@@ -467,7 +595,8 @@ class AppDb extends _$AppDb {
     } else {
       query
         ..where(
-            (t) => t.name.contains(suchbegriff) | t.barcode.equals(suchbegriff))
+          (t) => t.name.contains(suchbegriff) | t.barcode.equals(suchbegriff),
+        )
         ..orderBy([(t) => OrderingTerm.asc(t.name)]);
     }
     query.limit(50);
@@ -489,9 +618,10 @@ class AppDb extends _$AppDb {
     String? portionLabel,
     String quelle = 'manuell',
   }) async {
-    final vorhanden = await (select(foods)
-          ..where((t) => t.name.equals(name) & t.deletedAt.isNull()))
-        .getSingleOrNull();
+    final vorhanden =
+        await (select(foods)
+              ..where((t) => t.name.equals(name) & t.deletedAt.isNull()))
+            .getSingleOrNull();
     final eintrag = FoodsCompanion.insert(
       name: name,
       marke: Value(marke),
@@ -511,8 +641,9 @@ class AppDb extends _$AppDb {
     if (vorhanden == null) {
       await into(foods).insert(eintrag);
     } else {
-      await (update(foods)..where((t) => t.id.equals(vorhanden.id)))
-          .write(eintrag);
+      await (update(
+        foods,
+      )..where((t) => t.id.equals(vorhanden.id))).write(eintrag);
     }
   }
 
@@ -521,25 +652,28 @@ class AppDb extends _$AppDb {
     final namen = vorhanden.map((e) => e.name).toSet();
     for (final u in standardUebungen) {
       if (namen.contains(u.name)) continue;
-      await into(exercises).insert(ExercisesCompanion.insert(
-        name: u.name,
-        muscleGroup: u.muskelgruppe,
-        equipment: u.equipment,
-        instructions: Value(u.hinweis),
-        alternativesJson: Value(jsonEncode(u.alternativen)),
-        isCustom: const Value(false),
-      ));
+      await into(exercises).insert(
+        ExercisesCompanion.insert(
+          name: u.name,
+          muscleGroup: u.muskelgruppe,
+          equipment: u.equipment,
+          instructions: Value(u.hinweis),
+          alternativesJson: Value(jsonEncode(u.alternativen)),
+          isCustom: const Value(false),
+        ),
+      );
     }
   }
 
   Future<void> tombstone(String entityType, String entityId) async {
-    await into(syncTombstones)
-        .insertOnConflictUpdate(SyncTombstonesCompanion.insert(
-      entityType: entityType,
-      entityId: entityId,
-      deletedAt: clock.now(),
-      synced: const Value(false),
-    ));
+    await into(syncTombstones).insertOnConflictUpdate(
+      SyncTombstonesCompanion.insert(
+        entityType: entityType,
+        entityId: entityId,
+        deletedAt: clock.now(),
+        synced: const Value(false),
+      ),
+    );
   }
 
   static String ymdString(DateTime d) =>

@@ -8,9 +8,10 @@ Dark-Lab-Fassung ersetzt.
 
 Die Navigation folgt dem MCI-Vorbild: Dashboard als Kommandozentrale, ein
 vereinter Trainingsbereich mit Kraft- und Cardio-Umschalter, Ernährung, ein
-eigener Statistikbereich für grafische Verläufe, die Garmin-Gesundheit und
-Einstellungen. Garmin ist die bevorzugte Live-Datenquelle (Server-Takt 10
-Minuten, App-Takt 5 Minuten im Vordergrund, Pull-to-Refresh).
+eigener Auswertungsbereich für Trainings-, Schlaf- und Gesundheitsverläufe,
+die Garmin-Gesundheit und Einstellungen. Garmin ist die bevorzugte
+Live-Datenquelle (Server-Takt 10 Minuten, App-Takt 5 Minuten im Vordergrund,
+Pull-to-Refresh).
 
 VRTX macht den aktuellen Trainingszustand und die nächste konkrete Handlung
 sofort erfassbar. Die Oberfläche ist ein kompaktes Arbeitswerkzeug, kein
@@ -71,7 +72,10 @@ vor großem leerem Kartenraum.
 - VrtxStatusBand: Lade-, Fehler-, Erfolgs- und Hinweiszustände; fachliche
   Teilausfälle werden als Hinweis mit benannten Endpunkten dargestellt.
 - VrtxFortschritt: linearer Onboarding-Fortschritt mit Schrittname.
-- VrtxKennzahl: kompakter Messwert mit einheitlicher Typografie.
+- VrtxKennzahl: kompakter Messwert mit einheitlicher Typografie; nur bei
+  vorhandener Detailaktion mit Semantics, InkWell und Detail-Chevron.
+- VrtxDetailEintrag und vrtxDetailsAnzeigen: wiederverwendbare, responsive
+  Bottom Sheets für Kennzahlen, Gesundheitswerte, Aktivitäten und Diagramme.
 - AktiveTrainingsleiste: dauerhafter Zugang zur laufenden Einheit ohne
   Doppel-Session; mobil Bottom Navigation, breit Navigation Rail.
 
@@ -101,12 +105,31 @@ Schnellerfassung, Mahlzeiten und Nährwerte bleiben auf schmalen Displays
 bedienbar. Bestätigen-Dialoge verwenden responsive Breiten. Garmin-Aktivkalorien
 werden separat ausgewiesen und nicht pauschal zum Kalorienziel addiert.
 
+### Auswertung
+
+„Training“ und „Gesundheit und Erholung“ bleiben fachlich getrennt. Der
+gewählte Zeitraum gilt für Kennzahlen, Muskelgruppen und Diagramme gleichermaßen.
+Anklickbare Karten und Diagramme öffnen Detail-Sheets statt zusätzlicher
+ständig sichtbarer Zusatzkarten auf der Seite. Linien- und Balkendiagramme
+beschriften Datums- und Werteachsen mit Einheiten, zeigen ein ruhiges Raster
+und Tooltips und
+ermöglichen Einzelwertdetails. Leerzustände erklären fehlende Messwerte ohne
+geratenen Trend. Unter 420 px verwendet die Navigation Kurztitel; Vollname,
+Tooltip und Screenreader-Bezeichnung bleiben erhalten.
+
 ### Gesundheit und Garmin
 
-Lokale Inhalte bleiben ohne Garmin sichtbar. Status, letzter Sync und
-Endpunktfehler sind getrennt erfassbar. Aktivitätskarten zeigen nur sinnvolle
-formatierte Details, keinen rohen JSON-Dump. Bei Teilausfällen bleiben
-Bestandswerte sichtbar.
+Die Seite gliedert sich in „Heute“, „Erfassen und Verwalten“ und „Garmin“.
+Formulare sind standardmäßig eingeklappt, doppelte Diagramme werden nicht
+wiederholt. Zahlen verwenden deutsche Tausender- und Dezimaltrennzeichen;
+Einheiten wie bpm, ms, kcal, ml/kg/min und „/ 100“ sind eindeutig. „Serververlauf
+laden“ liest nur den VRTX-Serverbestand. Ein externer Garmin-Abruf ist eine
+separate ausdrückliche Aktion. Lokale Inhalte bleiben ohne Garmin sichtbar.
+Status, letzter Sync und Endpunktfehler sind getrennt erfassbar.
+Aktivitätskarten zeigen nur sinnvolle formatierte Details, keinen rohen
+JSON-Dump. Bei Teilausfällen bleiben
+Bestandswerte sichtbar. Gespeicherte Aktivitäten sind über das VRTX-Konto auch
+bei getrennter Garmin-Verbindung erreichbar.
 
 ### Einstellungen
 
@@ -139,19 +162,21 @@ sowie hell und dunkel zu prüfen: Kontrast, Überläufe, Abstände, Typografie,
 Fokus, Touch-Ziele sowie Lade-, Fehler-, Leer- und Aktivzustände. Widget-Tests
 ersetzen keine native Laufzeitprüfung.
 
-Für den aktuellen Arbeitsstand am 27.12.2026 ist die visuelle Suite unter
-Flutter 3.50.4 mit 112 Tests und 164 hash-identischen Goldens ohne Update-Modus
-grün. Die Profilvorschau wurde in zwei dokumentierten Runden mit 23 tatsächlich
-geöffneten Repräsentanten geprüft. Für den MFA-Hinweis öffneten zwei weitere
-Runden jeweils alle zehn Bilder tatsächlich. Abgedeckt sind Vorschau, fehlende
-Werte, Teilausfall und der E-Mail-Hinweis in hell und dunkel bei 320, 375, 768,
-1024 und 1440 px. Die 320-px-Prüfungen zeigen das letzte Ziel sowie den
-vollständigen MFA-Hinweis ohne Überdeckung durch die Aktionsleiste. Obere
-Abrisskanten in gescrollten Zuständen wurden als normale Viewport-Kanten
-bewertet, nicht als Überdeckung.
+Für Auswertung und Gesundheit wurden zwei dokumentierte Sichtprüfungsrunden
+mit tatsächlich geöffneten Bildern abgeschlossen. Abgedeckt sind 375, 768,
+1024 und 1440 px in Hell und Dunkel sowie Detail-Sheets, Diagramme, Formulare
+und Navigation bei 320 px. Die Prüfung fand und behob umbrechende
+Navigationswörter und inkonsistente Zahlenformate.
 
-Die Flutter-Analyse meldet keine Errors oder Warnings, aber 37 Deprecation-Infos.
-102 normale Flutter-Tests und 56 Backend-Tests sind grün. Native Android-/Windows-
-Tests auf physischer Hardware und die echte Garmin-Abnahme bleiben ausdrücklich
-offen. Die nativen Release-Artefakte für 1.2.0 wurden über die Tag-Workflows
-erzeugt und gegen die veröffentlichten Dateien geprüft.
+Abschließend bestanden die Formatprüfung für elf überarbeitete UI- und
+Testdateien, BuildRunner, die Flutter-Analyse mit 0 Fehlern und 0 Warnungen
+sowie 134/134 Flutter-Tests. Die visuelle Suite bestand mit 76/76 Tests und
+176 stabilen Goldens. Die abschließende Sichtkontrolle der geänderten
+Gesundheits- und Detailbilder bestätigte die deutschen Zahlenformate ohne
+abgeschnittene Inhalte. Die zusätzliche Achsenprüfung und die geometrischen
+Navigationstests bei 320, 375 und 420 px bestätigten lesbare Achsen und
+getrennte Navigationslabels.
+
+Native Android-/Windows-Tests auf physischer Hardware, die echte Garmin-Abnahme
+und eine formale Kontrast-, Fokus- und Tastaturprüfung bleiben ausdrücklich
+offen.

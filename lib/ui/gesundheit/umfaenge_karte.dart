@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:clock/clock.dart';
+
 import '../../core/util.dart';
 import '../../data/api.dart';
 import '../../data/db.dart';
@@ -13,8 +14,8 @@ import '../../state/app_state.dart';
 import '../../state/settings.dart';
 import '../common.dart';
 
-/// Körperumfänge mit Tageseingabe, siebentägigem Verlauf und geführter
-/// KFA-Foto-Schätzung über den Server.
+/// Körperumfänge mit einklappbarer Tageseingabe, Verlaufsdetails und
+/// geführter KFA-Foto-Schätzung über den Server.
 class UmfaengeKarte extends ConsumerStatefulWidget {
   const UmfaengeKarte({super.key});
 
@@ -25,6 +26,8 @@ class UmfaengeKarte extends ConsumerStatefulWidget {
 class _UmfaengeKarteState extends ConsumerState<UmfaengeKarte> {
   final _felder = <String, TextEditingController>{};
   bool _laeuft = false;
+  bool _fotoLaeuft = false;
+  bool _felderInitialisiert = false;
   String? _meldung;
 
   static const _namen = {
@@ -46,8 +49,8 @@ class _UmfaengeKarteState extends ConsumerState<UmfaengeKarte> {
 
   @override
   void dispose() {
-    for (final c in _felder.values) {
-      c.dispose();
+    for (final controller in _felder.values) {
+      controller.dispose();
     }
     super.dispose();
   }
@@ -56,29 +59,49 @@ class _UmfaengeKarteState extends ConsumerState<UmfaengeKarte> {
       double.tryParse(_felder[schluessel]!.text.trim().replaceFirst(',', '.'));
 
   Future<void> _speichern() async {
+    final werte = {
+      'bauchCm': _wert('bauchCm'),
+      'brustCm': _wert('brustCm'),
+      'bizepsCm': _wert('bizepsCm'),
+      'oberschenkelCm': _wert('oberschenkelCm'),
+      'wadeCm': _wert('wadeCm'),
+      'halsCm': _wert('halsCm'),
+    };
+    if (werte.values.every((wert) => wert == null)) {
+      setState(() => _meldung = 'Bitte erfasse mindestens einen Umfang.');
+      return;
+    }
     setState(() {
       _laeuft = true;
       _meldung = null;
     });
-    await umfangSpeichern(
-      ref,
-      tagYmd: ymd(clock.now()),
-      bauchCm: _wert('bauchCm'),
-      brustCm: _wert('brustCm'),
-      bizepsCm: _wert('bizepsCm'),
-      oberschenkelCm: _wert('oberschenkelCm'),
-      wadeCm: _wert('wadeCm'),
-      halsCm: _wert('halsCm'),
-    );
-    if (mounted) {
-      setState(() {
-        _laeuft = false;
-        _meldung = 'Umfänge gespeichert.';
-      });
+    try {
+      await umfangSpeichern(
+        ref,
+        tagYmd: ymd(clock.now()),
+        bauchCm: werte['bauchCm'],
+        brustCm: werte['brustCm'],
+        bizepsCm: werte['bizepsCm'],
+        oberschenkelCm: werte['oberschenkelCm'],
+        wadeCm: werte['wadeCm'],
+        halsCm: werte['halsCm'],
+      );
+      if (mounted) {
+        setState(() => _meldung = 'Umfänge gespeichert.');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _meldung = 'Die Umfänge konnten nicht gespeichert werden.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _laeuft = false);
     }
   }
 
   Future<void> _kfaFoto() async {
+    if (_fotoLaeuft) return;
     final picker = ImagePicker();
     final aufnahme = await picker.pickImage(
       source: ImageSource.camera,
@@ -87,11 +110,14 @@ class _UmfaengeKarteState extends ConsumerState<UmfaengeKarte> {
       imageQuality: 85,
     );
     if (aufnahme == null) return;
-    setState(() => _meldung = 'Analysiere Foto…');
-    final bytes = await aufnahme.readAsBytes();
-    final e = ref.read(einstellungenProvider);
-    final api = ref.read(apiClientProvider);
+    setState(() {
+      _fotoLaeuft = true;
+      _meldung = 'Analysiere Foto ...';
+    });
     try {
+      final bytes = await aufnahme.readAsBytes();
+      final e = ref.read(einstellungenProvider);
+      final api = ref.read(apiClientProvider);
       final antwort = await api.kfaFoto(
         base64Encode(bytes),
         groesseCm: e.groesseCm > 0 ? e.groesseCm.round() : null,
@@ -104,144 +130,216 @@ class _UmfaengeKarteState extends ConsumerState<UmfaengeKarte> {
       final max = (antwort['bereichMax'] as num?)?.toDouble();
       final hinweis = antwort['hinweis'] as String?;
       if (kfa == null || kfa <= 0) {
-        setState(() => _meldung = hinweis ?? 'Schätzung nicht möglich.');
+        if (mounted) {
+          setState(() => _meldung = hinweis ?? 'Schätzung nicht möglich.');
+        }
         return;
       }
       await umfangSpeichern(ref, tagYmd: ymd(clock.now()), kfaProzent: kfa);
       if (!mounted) return;
-      setState(() => _meldung = 'Geschätzt: ${kfa.toStringAsFixed(1)} % KFA (zwischen ${(min ?? kfa - 1.5).toStringAsFixed(1)} und ${(max ?? kfa + 1.5).toStringAsFixed(1)} %).');
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _meldung = e.meldung);
-    } on IOException catch (_) {
-      if (mounted) setState(() => _meldung = 'Foto konnte nicht gelesen werden.');
+      setState(() {
+        _meldung =
+            'Geschätzt: ${_dezimal(kfa)} % KFA (zwischen ${_dezimal(min ?? kfa - 1.5)} und ${_dezimal(max ?? kfa + 1.5)} %). Die Foto-Schätzung ist kein medizinischer Messwert.';
+      });
+    } on ApiException catch (fehler) {
+      if (mounted) setState(() => _meldung = fehler.meldung);
+    } on IOException {
+      if (mounted) {
+        setState(() => _meldung = 'Foto konnte nicht gelesen werden.');
+      }
+    } finally {
+      if (mounted) setState(() => _fotoLaeuft = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final heute = ref.watch(umfangHeuteProvider).value;
-    final reihe = ref.watch(umfangReiheProvider).value ?? [];
+    final heute = ref.watch(umfangHeuteProvider).valueOrNull;
+    final reihe = ref.watch(umfangReiheProvider).valueOrNull ?? [];
     final textTheme = Theme.of(context).textTheme;
-    if (heute != null && _felder['bauchCm']!.text.isEmpty) {
+    final scheme = Theme.of(context).colorScheme;
+    if (!_felderInitialisiert && heute != null) {
       _felder['bauchCm']!.text = _format(heute.bauchCm);
       _felder['brustCm']!.text = _format(heute.brustCm);
       _felder['bizepsCm']!.text = _format(heute.bizepsCm);
       _felder['oberschenkelCm']!.text = _format(heute.oberschenkelCm);
       _felder['wadeCm']!.text = _format(heute.wadeCm);
       _felder['halsCm']!.text = _format(heute.halsCm);
+      _felderInitialisiert = true;
     }
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        VrtxAbschnitt(
-          'Körperumfänge',
-          beschreibung: 'Bauch, Brust, Arme und Beine im Verlauf verfolgen.',
-          trailing: TextButton.icon(
-            onPressed: _kfaFoto,
-            icon: const Icon(Icons.photo_camera_outlined),
-            label: const Text('KFA-Foto'),
-          ),
-        ),
         Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                for (final schluessel in _namen.keys)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: TextField(
-                      controller: _felder[schluessel],
-                      keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true),
-                      decoration: InputDecoration(
-                        labelText: '${_namen[schluessel]!} in cm',
-                        isDense: true,
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            key: const Key('umfaenge_expansion'),
+            leading: const Icon(Icons.straighten_outlined),
+            title: const Text('Körperumfänge'),
+            subtitle: Text(_zusammenfassung(heute)),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final breit = constraints.maxWidth >= 560;
+                        final feldBreite = breit
+                            ? (constraints.maxWidth - 12) / 2
+                            : constraints.maxWidth;
+                        return Wrap(
+                          spacing: 12,
+                          runSpacing: 8,
+                          children: [
+                            for (final schluessel in _namen.keys)
+                              SizedBox(
+                                width: feldBreite,
+                                child: TextField(
+                                  controller: _felder[schluessel],
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                  decoration: InputDecoration(
+                                    labelText: '${_namen[schluessel]!} in cm',
+                                    isDense: true,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                    if (heute?.kfaProzent != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        'KFA heute: ${_dezimal(heute!.kfaProzent!)} %',
+                        style: textTheme.bodyMedium?.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Text(
+                      'Die KFA-Foto-Schätzung ist eine Orientierung und kein medizinischer Messwert.',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
-                  ),
-                if (heute?.kfaProzent != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
+                    if (_meldung != null) ...[
+                      const SizedBox(height: 12),
+                      Text(_meldung!, style: textTheme.bodyMedium),
+                    ],
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
                       children: [
-                        const Icon(Icons.monitor_weight_outlined),
-                        const SizedBox(width: 8),
-                        Text(
-                          'KFA heute: ${heute!.kfaProzent!.toStringAsFixed(1)} %',
-                          style: textTheme.bodyMedium?.copyWith(
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
+                        FilledButton.icon(
+                          onPressed: _laeuft || _fotoLaeuft ? null : _speichern,
+                          icon: _laeuft
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.save_outlined),
+                          label: const Text('Umfänge speichern'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _fotoLaeuft || _laeuft ? null : _kfaFoto,
+                          icon: _fotoLaeuft
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.photo_camera_outlined),
+                          label: const Text('KFA-Foto'),
                         ),
                       ],
                     ),
-                  ),
-                if (_meldung != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(_meldung!, style: textTheme.bodyMedium),
-                  ),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: _laeuft ? null : _speichern,
-                    icon: _laeuft
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.save_outlined),
-                    label: const Text('Umfänge speichern'),
-                  ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
-        if (reihe.length > 1) ...[
+        if (reihe.isNotEmpty) ...[
           const SizedBox(height: 8),
-          _Verlauf(reihe: reihe.take(7).toList().reversed.toList()),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              key: const Key('umfaenge_verlauf'),
+              leading: const Icon(Icons.insights_outlined),
+              title: const Text('Verlauf und Details'),
+              subtitle: Text(
+                '${reihe.length} ${reihe.length == 1 ? 'Eintrag' : 'Einträge'} in den letzten 90 Tagen',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _verlaufAnzeigen(context, reihe),
+            ),
+          ),
         ],
+      ],
+    );
+  }
+
+  static String _zusammenfassung(KoerperUmfang? heute) {
+    if (heute == null) return 'Umfänge und KFA für heute erfassen';
+    final werte = _messungen(heute);
+    return werte.isEmpty
+        ? 'Heute noch keine Umfänge erfasst'
+        : werte.join(', ');
+  }
+
+  static List<String> _messungen(KoerperUmfang tag) => [
+    if (tag.bauchCm != null) 'Bauch ${_dezimal(tag.bauchCm!)} cm',
+    if (tag.brustCm != null) 'Brust ${_dezimal(tag.brustCm!)} cm',
+    if (tag.bizepsCm != null) 'Bizeps ${_dezimal(tag.bizepsCm!)} cm',
+    if (tag.oberschenkelCm != null)
+      'Oberschenkel ${_dezimal(tag.oberschenkelCm!)} cm',
+    if (tag.wadeCm != null) 'Wade ${_dezimal(tag.wadeCm!)} cm',
+    if (tag.halsCm != null) 'Hals ${_dezimal(tag.halsCm!)} cm',
+    if (tag.kfaProzent != null) 'KFA ${_dezimal(tag.kfaProzent!)} %',
+  ];
+
+  static Future<void> _verlaufAnzeigen(
+    BuildContext context,
+    List<KoerperUmfang> reihe,
+  ) {
+    return vrtxDetailsAnzeigen(
+      context,
+      titel: 'Körperumfänge im Verlauf',
+      untertitel:
+          'Gespeicherte Einträge der letzten 90 Tage, neuester Eintrag zuerst.',
+      eintraege: [
+        for (final tag in reihe.reversed)
+          VrtxDetailEintrag(
+            _datum(tag.tagYmd),
+            _messungen(tag).isEmpty
+                ? 'Keine Messwerte'
+                : _messungen(tag).join('\n'),
+          ),
       ],
     );
   }
 
   static String _format(double? wert) =>
       wert == null ? '' : wert.toStringAsFixed(1);
-}
 
-class _Verlauf extends StatelessWidget {
-  final List<KoerperUmfang> reihe;
+  static String _dezimal(double wert) =>
+      wert.toStringAsFixed(1).replaceAll('.', ',');
 
-  const _Verlauf({required this.reihe});
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Verlauf', style: textTheme.titleSmall),
-            const SizedBox(height: 8),
-            for (var i = 0; i < reihe.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text(
-                  '${reihe[i].tagYmd}: Bauch ${_v(reihe[i].bauchCm)}, Brust ${_v(reihe[i].brustCm)}, Bizeps ${_v(reihe[i].bizepsCm)}',
-                  style: textTheme.bodySmall?.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
+  static String _datum(String wert) {
+    final datum = datumKurz(wert) ?? wert;
+    final teile = datum.split('-');
+    return teile.length == 3 ? '${teile[2]}.${teile[1]}.${teile[0]}' : datum;
   }
-
-  static String _v(double? wert) => wert == null ? '–' : wert.toStringAsFixed(1);
 }
