@@ -122,7 +122,7 @@ class _StatistikScreenState extends ConsumerState<StatistikScreen> {
   static DateTime? _alsDatum(String wert) => DateTime.tryParse(wert);
 
   static String _gruppiert(int wert) => wert.toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'), '.');
+      RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => '.');
 
   Widget _kennzahlenUebersicht(
       List<HealthDay> fenster, List<WorkoutSession> einheiten) {
