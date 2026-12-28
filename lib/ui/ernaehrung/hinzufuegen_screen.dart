@@ -8,7 +8,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'package:clock/clock.dart';
-import '../../core/theme.dart';
 import '../../core/util.dart';
 import '../../data/db.dart';
 import '../../state/app_state.dart';
@@ -284,7 +283,7 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
                         'eigene' => Icons.cloud_done_outlined,
                         _ => Icons.public,
                       },
-                      color: VrtxFarben.akzent,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                     title: Text(e['name'] as String? ?? ''),
                     subtitle: Text(

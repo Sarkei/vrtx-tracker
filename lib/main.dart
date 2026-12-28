@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/routing.dart';
+import 'core/akzent.dart';
 import 'core/theme.dart';
 import 'services/benachrichtigungen.dart';
 import 'state/dienste.dart';
@@ -78,6 +79,7 @@ class _VrtxAppState extends ConsumerState<VrtxApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final e = ref.watch(einstellungenProvider);
     final modus = ref.watch(themeModusProvider);
+    final akzent = VrtxAkzent.ausSchluessel(e.akzent) ?? VrtxAkzent.gruen;
     ref.listen<Einstellungen>(
       einstellungenProvider,
       (alt, neu) => diensteBeiBedarfStarten(ref, alt, neu),
@@ -96,8 +98,8 @@ class _VrtxAppState extends ConsumerState<VrtxApp> with WidgetsBindingObserver {
     return MaterialApp(
       title: 'VRTX Tracker',
       debugShowCheckedModeBanner: false,
-      theme: vrtxThemeLight(),
-      darkTheme: vrtxThemeDark(),
+      theme: vrtxThemeLight(akzent),
+      darkTheme: vrtxThemeDark(akzent),
       themeMode: modus,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: const [Locale('de')],

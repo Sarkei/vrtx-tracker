@@ -11,7 +11,6 @@ import 'package:latlong2/latlong.dart';
 
 import 'package:clock/clock.dart';
 import '../../core/calc.dart';
-import '../../core/theme.dart';
 import '../../core/util.dart';
 import '../../data/db.dart';
 import '../../state/app_state.dart';
@@ -214,7 +213,7 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
                           points: [
                             for (final p in _punkte) LatLng(p[0], p[1]),
                           ],
-                          color: VrtxFarben.akzent,
+                          color: Theme.of(context).colorScheme.primary,
                           strokeWidth: 5,
                         ),
                       ],
@@ -228,7 +227,7 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
                           height: 18,
                           child: Container(
                             decoration: BoxDecoration(
-                              color: VrtxFarben.akzent,
+                              color: Theme.of(context).colorScheme.primary,
                               shape: BoxShape.circle,
                               border: Border.all(color: Colors.white, width: 3),
                             ),
@@ -277,8 +276,8 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
                       Expanded(
                         child: FilledButton.icon(
                           style: FilledButton.styleFrom(
-                            backgroundColor: VrtxFarben.akzent,
-                            foregroundColor: Colors.white,
+                            backgroundColor: Theme.of(context).colorScheme.primary,
+                            foregroundColor: Theme.of(context).colorScheme.onPrimary,
                           ),
                           onPressed:
                               _gestartet == null ? null : _speichernUndBeenden,

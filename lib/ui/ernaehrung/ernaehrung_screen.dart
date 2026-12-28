@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:clock/clock.dart';
 import '../../core/makro.dart';
-import '../../core/theme.dart';
 import '../../core/util.dart';
 import '../../data/db.dart';
 import '../../state/app_state.dart';
@@ -277,14 +276,14 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
               if (ref.read(einstellungenProvider).authModus.istKonto) ...[
                 ListTile(
                   leading:
-                      const Icon(Icons.qr_code_scanner, color: VrtxFarben.akzent),
+                      Icon(Icons.qr_code_scanner, color: Theme.of(ctx).colorScheme.primary),
                   title: const Text('Barcode scannen'),
                   subtitle:
                       const Text('Produkt per Strichcode über den Server erkennen'),
                   onTap: () => Navigator.pop(ctx, 'scan'),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.photo_camera, color: VrtxFarben.akzent),
+                  leading: Icon(Icons.photo_camera, color: Theme.of(ctx).colorScheme.primary),
                   title: const Text('Foto vom Gericht'),
                   subtitle:
                       const Text('KI-Schätzung über deinen VRTX-Server'),
@@ -292,7 +291,7 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                 ),
               ],
               ListTile(
-                leading: const Icon(Icons.search, color: VrtxFarben.akzent),
+                leading: Icon(Icons.search, color: Theme.of(ctx).colorScheme.primary),
                 title: const Text('Suchen oder manuell'),
                 subtitle: Text(
                   ref.read(einstellungenProvider).authModus.istKonto
@@ -336,7 +335,7 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
             if (mitServer) ...[
               ListTile(
                 leading:
-                    const Icon(Icons.qr_code_scanner, color: VrtxFarben.akzent),
+                    Icon(Icons.qr_code_scanner, color: Theme.of(ctx).colorScheme.primary),
                 title: const Text('Barcode scannen'),
                 subtitle: const Text(
                     'Produkt per Strichcode über den Server erkennen'),
@@ -344,14 +343,14 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
               ),
               ListTile(
                 leading:
-                    const Icon(Icons.photo_camera, color: VrtxFarben.akzent),
+                    Icon(Icons.photo_camera, color: Theme.of(ctx).colorScheme.primary),
                 title: const Text('Foto vom Gericht'),
                 subtitle: const Text('KI-Schätzung über deinen VRTX-Server'),
                 onTap: () => Navigator.pop(ctx, 'foto'),
               ),
             ],
             ListTile(
-              leading: const Icon(Icons.search, color: VrtxFarben.akzent),
+              leading: Icon(Icons.search, color: Theme.of(ctx).colorScheme.primary),
               title: const Text('Suchen oder manuell'),
               subtitle: Text(
                 mitServer

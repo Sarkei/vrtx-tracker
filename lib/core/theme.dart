@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'akzent.dart';
+
 /// Dark Lab: Graphit, Voltgrün und kompakte, gut lesbare Arbeitsdaten.
 class VrtxFarben {
   static const akzent = Color(0xFF385000);
@@ -18,8 +20,10 @@ class VrtxFarben {
   static const warnung = Color(0xFFFFB86B);
 }
 
-ThemeData vrtxThemeLight() => _theme(_lightScheme);
-ThemeData vrtxThemeDark() => _theme(_darkScheme);
+ThemeData vrtxThemeLight([VrtxAkzent akzent = VrtxAkzent.gruen]) =>
+    _theme(akzent.akzentAnwenden(_lightScheme));
+ThemeData vrtxThemeDark([VrtxAkzent akzent = VrtxAkzent.gruen]) =>
+    _theme(akzent.akzentAnwenden(_darkScheme));
 
 const _lightScheme = ColorScheme(
   brightness: Brightness.light,
@@ -113,10 +117,13 @@ ThemeData _theme(ColorScheme scheme) {
         letterSpacing: 0.1,
       ),
     ),
-    scaffoldBackgroundColor:
-        dunkel ? VrtxFarben.fensterDunkel : VrtxFarben.flaecheHell,
+    scaffoldBackgroundColor: dunkel
+        ? VrtxFarben.fensterDunkel
+        : VrtxFarben.flaecheHell,
     appBarTheme: AppBarTheme(
-      backgroundColor: dunkel ? VrtxFarben.fensterDunkel : VrtxFarben.flaecheHell,
+      backgroundColor: dunkel
+          ? VrtxFarben.fensterDunkel
+          : VrtxFarben.flaecheHell,
       foregroundColor: scheme.onSurface,
       elevation: 0,
       scrolledUnderElevation: 0,

@@ -20,16 +20,16 @@ extension AuthModusX on AuthModus {
   bool get istKonto => this == AuthModus.garmin || this == AuthModus.passwort;
 
   String get bezeichnung => switch (this) {
-        AuthModus.garmin => 'Garmin-Konto',
-        AuthModus.passwort => 'VRTX-Konto',
-        AuthModus.lokal => 'Lokales Profil',
-        AuthModus.unbestimmt => 'Nicht angemeldet',
-      };
+    AuthModus.garmin => 'Garmin-Konto',
+    AuthModus.passwort => 'VRTX-Konto',
+    AuthModus.lokal => 'Lokales Profil',
+    AuthModus.unbestimmt => 'Nicht angemeldet',
+  };
 
   static AuthModus von(String? wert) => AuthModus.values.firstWhere(
-        (modus) => modus.name == wert,
-        orElse: () => AuthModus.unbestimmt,
-      );
+    (modus) => modus.name == wert,
+    orElse: () => AuthModus.unbestimmt,
+  );
 }
 
 /// Ladezustand, Konto, Profil und Geräteeinstellungen an einer Stelle.
@@ -51,6 +51,7 @@ class Einstellungen {
   final String datenbankDatei;
   final bool profilSyncAusstehend;
   final bool dunkel;
+  final String akzent;
   final bool garminVerbunden;
   final String garminEmail;
   final bool hatPasswort;
@@ -76,6 +77,7 @@ class Einstellungen {
     this.datenbankDatei = 'vrtx_local.sqlite',
     this.profilSyncAusstehend = false,
     this.dunkel = false,
+    this.akzent = 'gruen',
     this.garminVerbunden = false,
     this.garminEmail = '',
     this.hatPasswort = false,
@@ -115,6 +117,7 @@ class Einstellungen {
     String? datenbankDatei,
     bool? profilSyncAusstehend,
     bool? dunkel,
+    String? akzent,
     bool? garminVerbunden,
     String? garminEmail,
     bool? hatPasswort,
@@ -145,6 +148,7 @@ class Einstellungen {
       datenbankDatei: datenbankDatei ?? this.datenbankDatei,
       profilSyncAusstehend: profilSyncAusstehend ?? this.profilSyncAusstehend,
       dunkel: dunkel ?? this.dunkel,
+      akzent: akzent ?? this.akzent,
       garminVerbunden: garminVerbunden ?? this.garminVerbunden,
       garminEmail: garminEmail ?? this.garminEmail,
       hatPasswort: hatPasswort ?? this.hatPasswort,
@@ -234,7 +238,8 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
       gewichtKg: _prefs.getDouble('gewicht_kg') ?? 80,
       groesseCm: _prefs.getDouble('groesse_cm') ?? 180,
       alter: _prefs.getInt('alter') ?? 22,
-      geschlecht: _prefs.getString('geschlecht') ??
+      geschlecht:
+          _prefs.getString('geschlecht') ??
           ((_prefs.getBool('wie_mann') ?? true) ? 'mann' : 'frau'),
       kalorienZiel: _prefs.getInt('kalorien_ziel') ?? 2400,
       makroStyle: _prefs.getString('makro_style') ?? 'standard',
@@ -242,7 +247,8 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
 
     final onboardingVersionBestand =
         _prefs.getInt('onboarding_version') ?? (onboarding ? 1 : 0);
-    final eigeneAngabenErkannt = onboarding ||
+    final eigeneAngabenErkannt =
+        onboarding ||
         onboardingVersionBestand > 0 ||
         profil.displayName.trim().isNotEmpty ||
         profil.ziel != 'allgemein' ||
@@ -265,8 +271,9 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
       userId: userId,
       profil: profil,
       profilHatEigeneAngaben: profilHatEigeneAngaben,
-      garminProfilVorschlag:
-          _vorschlagLesen(_prefs.getString('garmin_profil_vorschlag')),
+      garminProfilVorschlag: _vorschlagLesen(
+        _prefs.getString('garmin_profil_vorschlag'),
+      ),
       garminProfilVorschauFehler:
           _prefs.getBool('garmin_profil_vorschau_fehler') ?? false,
       onboardingAbgeschlossen: onboarding,
@@ -275,6 +282,7 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
       datenbankDatei: datenbankDatei,
       profilSyncAusstehend: _prefs.getBool('profil_sync_ausstehend') ?? false,
       dunkel: _prefs.getBool('dunkel') ?? false,
+      akzent: _prefs.getString('akzent_farbe') ?? 'gruen',
       garminVerbunden: garminVerbunden,
       garminEmail: _prefs.getString('garmin_email') ?? '',
       hatPasswort: hatPasswort,
@@ -282,8 +290,7 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
       trainingsZeit: _prefs.getString('trainings_zeit') ?? '18:00',
       erinnereWasser: _prefs.getBool('erinnere_wasser') ?? false,
       urlaubsModus: _prefs.getBool('urlaubs_modus') ?? false,
-      garminHistorieGeladen:
-          _prefs.getBool('garmin_historie_geladen') ?? false,
+      garminHistorieGeladen: _prefs.getBool('garmin_historie_geladen') ?? false,
     );
 
     if (modus == AuthModus.lokal) {
@@ -359,9 +366,12 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
               jsonEncode(neu.garminProfilVorschlag!.toJson()),
             ),
       _prefs.setBool(
-          'garmin_profil_vorschau_fehler', neu.garminProfilVorschauFehler),
+        'garmin_profil_vorschau_fehler',
+        neu.garminProfilVorschauFehler,
+      ),
       _prefs.setBool('profil_sync_ausstehend', neu.profilSyncAusstehend),
       _prefs.setBool('dunkel', neu.dunkel),
+      _prefs.setString('akzent_farbe', neu.akzent),
       _prefs.setBool('garmin_verbunden', neu.garminVerbunden),
       _prefs.setString('garmin_email', neu.garminEmail),
       _prefs.setBool('hat_passwort', neu.hatPasswort),
@@ -408,37 +418,45 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
 
   Future<void> lokalStarten() async {
     final snapshot = _lokalProfilLesen();
-    final lokalerBestandOhneSnapshot = state.authModus == AuthModus.lokal ||
+    final lokalerBestandOhneSnapshot =
+        state.authModus == AuthModus.lokal ||
         (state.authModus == AuthModus.unbestimmt &&
             state.datenbankDatei == 'vrtx_local.sqlite' &&
             state.userId == null &&
             state.token.isEmpty);
-    final datei = snapshot?.datenbankDatei ??
+    final datei =
+        snapshot?.datenbankDatei ??
         (state.datenbankDatei == 'vrtx.sqlite' && lokalerBestandOhneSnapshot
             ? 'vrtx.sqlite'
             : 'vrtx_local.sqlite');
-    await speichern(state.kopie(
-      initialisiert: true,
-      authModus: AuthModus.lokal,
-      token: '',
-      email: '',
-      userId: null,
-      profil: snapshot?.profil ??
-          (lokalerBestandOhneSnapshot ? state.profil : const ProfilDaten()),
-      profilHatEigeneAngaben: snapshot?.profilHatEigeneAngaben ??
-          (lokalerBestandOhneSnapshot && state.profilHatEigeneAngaben),
-      onboardingAbgeschlossen: snapshot?.onboardingAbgeschlossen ??
-          (lokalerBestandOhneSnapshot && state.onboardingAbgeschlossen),
-      onboardingVersion: snapshot?.onboardingVersion ??
-          (lokalerBestandOhneSnapshot ? state.onboardingVersion : 0),
-      datenbankDatei: datei,
-      garminVerbunden: false,
-      garminEmail: '',
-      hatPasswort: false,
-      garminProfilVorschlag: null,
-      garminProfilVorschauFehler: false,
-      profilSyncAusstehend: false,
-    ));
+    await speichern(
+      state.kopie(
+        initialisiert: true,
+        authModus: AuthModus.lokal,
+        token: '',
+        email: '',
+        userId: null,
+        profil:
+            snapshot?.profil ??
+            (lokalerBestandOhneSnapshot ? state.profil : const ProfilDaten()),
+        profilHatEigeneAngaben:
+            snapshot?.profilHatEigeneAngaben ??
+            (lokalerBestandOhneSnapshot && state.profilHatEigeneAngaben),
+        onboardingAbgeschlossen:
+            snapshot?.onboardingAbgeschlossen ??
+            (lokalerBestandOhneSnapshot && state.onboardingAbgeschlossen),
+        onboardingVersion:
+            snapshot?.onboardingVersion ??
+            (lokalerBestandOhneSnapshot ? state.onboardingVersion : 0),
+        datenbankDatei: datei,
+        garminVerbunden: false,
+        garminEmail: '',
+        hatPasswort: false,
+        garminProfilVorschlag: null,
+        garminProfilVorschauFehler: false,
+        profilSyncAusstehend: false,
+      ),
+    );
   }
 
   Future<void> authAntwortUebernehmen(
@@ -450,7 +468,9 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
     final id = _int(user['id']);
     if (token.isEmpty || id == null) {
       throw const ApiException(
-          'Der Server hat keine gültige Anmeldung zurückgegeben.', 0);
+        'Der Server hat keine gültige Anmeldung zurückgegeben.',
+        0,
+      );
     }
     if (state.authModus == AuthModus.lokal) {
       await _lokalProfilSichern(state);
@@ -459,7 +479,8 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
     final anzeigename = user['displayName'] as String? ?? '';
     final onboardingAbgeschlossen = user['onboardingCompleted'] == true;
     final gleicherBenutzer = state.userId == id;
-    final hatEigeneAngaben = serverProfil.isNotEmpty ||
+    final hatEigeneAngaben =
+        serverProfil.isNotEmpty ||
         anzeigename.trim().isNotEmpty ||
         onboardingAbgeschlossen ||
         (gleicherBenutzer && state.profilHatEigeneAngaben);
@@ -486,9 +507,9 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
         final gelesen = GarminProfilVorschlag.fromJson(vorschau['vorschlag']);
         vorschlag = gelesen.hatAngaben ? gelesen : null;
         final berichte = vorschau['berichte'];
-        vorschauFehler = berichte is List &&
-            berichte.any((bericht) =>
-                bericht is Map && bericht['ok'] == false);
+        vorschauFehler =
+            berichte is List &&
+            berichte.any((bericht) => bericht is Map && bericht['ok'] == false);
         if (vorschlag != null) {
           final name = vorschlag.displayName;
           if (name != null && profil.displayName.isEmpty) {
@@ -510,49 +531,58 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
     final datei = gleicherBenutzer && state.datenbankDatei == 'vrtx.sqlite'
         ? 'vrtx.sqlite'
         : 'vrtx_user_$id.sqlite';
-    await speichern(state.kopie(
-      initialisiert: true,
-      serverUrl: state.serverUrl.isEmpty ? standardServerUrl : state.serverUrl,
-      token: token,
-      email: user['email'] as String? ?? state.email,
-      authModus: modus,
-      userId: id,
-      profil: profil,
-      profilHatEigeneAngaben: hatEigeneAngaben,
-      garminProfilVorschlag: vorschlag,
-      garminProfilVorschauFehler: vorschauFehler,
-      onboardingAbgeschlossen: onboardingAbgeschlossen,
-      onboardingVersion: _int(user['onboardingVersion']) ?? 0,
-      datenbankDatei: datei,
-      profilSyncAusstehend: false,
-      garminVerbunden: user['garminVerbunden'] == true,
-      garminEmail: user['garminEmail'] as String? ?? '',
-      hatPasswort: user['hatPasswort'] == true,
-    ));
+    await speichern(
+      state.kopie(
+        initialisiert: true,
+        serverUrl: state.serverUrl.isEmpty
+            ? standardServerUrl
+            : state.serverUrl,
+        token: token,
+        email: user['email'] as String? ?? state.email,
+        authModus: modus,
+        userId: id,
+        profil: profil,
+        profilHatEigeneAngaben: hatEigeneAngaben,
+        garminProfilVorschlag: vorschlag,
+        garminProfilVorschauFehler: vorschauFehler,
+        onboardingAbgeschlossen: onboardingAbgeschlossen,
+        onboardingVersion: _int(user['onboardingVersion']) ?? 0,
+        datenbankDatei: datei,
+        profilSyncAusstehend: false,
+        garminVerbunden: user['garminVerbunden'] == true,
+        garminEmail: user['garminEmail'] as String? ?? '',
+        hatPasswort: user['hatPasswort'] == true,
+      ),
+    );
   }
 
   Future<void> garminVerknuepfungUebernehmen(
-      Map<String, dynamic> antwort) async {
+    Map<String, dynamic> antwort,
+  ) async {
     final user = _map(antwort['user']);
-    await speichern(state.kopie(
-      garminVerbunden: true,
-      garminEmail: user['garminEmail'] as String? ?? state.garminEmail,
-      hatPasswort: user['hatPasswort'] == true,
-      garminProfilVorschlag: null,
-      garminProfilVorschauFehler: false,
-    ));
+    await speichern(
+      state.kopie(
+        garminVerbunden: true,
+        garminEmail: user['garminEmail'] as String? ?? state.garminEmail,
+        hatPasswort: user['hatPasswort'] == true,
+        garminProfilVorschlag: null,
+        garminProfilVorschauFehler: false,
+      ),
+    );
   }
 
   Future<void> profilLokalAbschliessen(ProfilDaten profil) async {
-    await speichern(state.kopie(
-      profil: profil,
-      profilHatEigeneAngaben: true,
-      garminProfilVorschlag: null,
-      garminProfilVorschauFehler: false,
-      onboardingAbgeschlossen: true,
-      onboardingVersion: 1,
-      profilSyncAusstehend: state.authModus.istKonto,
-    ));
+    await speichern(
+      state.kopie(
+        profil: profil,
+        profilHatEigeneAngaben: true,
+        garminProfilVorschlag: null,
+        garminProfilVorschauFehler: false,
+        onboardingAbgeschlossen: true,
+        onboardingVersion: 1,
+        profilSyncAusstehend: state.authModus.istKonto,
+      ),
+    );
   }
 
   Future<void> profilSyncErledigt() async {
@@ -563,18 +593,20 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
     if (state.authModus == AuthModus.lokal) {
       await _lokalProfilSichern(state);
     }
-    await speichern(state.kopie(
-      authModus: AuthModus.unbestimmt,
-      token: '',
-      email: '',
-      userId: null,
-      garminVerbunden: false,
-      garminEmail: '',
-      hatPasswort: false,
-      garminProfilVorschlag: null,
-      garminProfilVorschauFehler: false,
-      profilSyncAusstehend: false,
-    ));
+    await speichern(
+      state.kopie(
+        authModus: AuthModus.unbestimmt,
+        token: '',
+        email: '',
+        userId: null,
+        garminVerbunden: false,
+        garminEmail: '',
+        hatPasswort: false,
+        garminProfilVorschlag: null,
+        garminProfilVorschauFehler: false,
+        profilSyncAusstehend: false,
+      ),
+    );
   }
 }
 
@@ -606,8 +638,9 @@ class _LokalProfilSnapshot {
       profilHatEigeneAngaben: json['profilHatEigeneAngaben'] as bool,
       onboardingAbgeschlossen: json['onboardingAbgeschlossen'] as bool,
       onboardingVersion: _int(json['onboardingVersion']) ?? 0,
-      datenbankDatei:
-          datei == 'vrtx.sqlite' ? 'vrtx.sqlite' : 'vrtx_local.sqlite',
+      datenbankDatei: datei == 'vrtx.sqlite'
+          ? 'vrtx.sqlite'
+          : 'vrtx_local.sqlite',
     );
   }
 }
@@ -636,7 +669,8 @@ int? _userIdAusJwt(String token) {
     final teile = token.split('.');
     if (teile.length != 3) return null;
     final payload = jsonDecode(
-        utf8.decode(base64Url.decode(base64Url.normalize(teile[1]))));
+      utf8.decode(base64Url.decode(base64Url.normalize(teile[1]))),
+    );
     return _int((payload as Map<String, dynamic>)['sub']);
   } catch (_) {
     return null;
@@ -645,7 +679,8 @@ int? _userIdAusJwt(String token) {
 
 final einstellungenProvider =
     NotifierProvider<EinstellungenNotifier, Einstellungen>(
-        EinstellungenNotifier.new);
+      EinstellungenNotifier.new,
+    );
 
 final apiClientProvider = Provider<ApiClient>((ref) {
   final client = ApiClient();

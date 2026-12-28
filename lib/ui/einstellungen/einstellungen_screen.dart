@@ -8,6 +8,8 @@ import '../../main.dart';
 import '../../state/app_state.dart';
 import '../../state/dienste.dart';
 import '../../state/settings.dart';
+
+import 'akzent_karte.dart';
 import '../common.dart';
 
 /// Getrennte Bereiche für Profil, Konto, Sync, Garmin und Gerät. Kein Bereich
@@ -70,9 +72,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
     } catch (fehler) {
       _zeigeStatus(
         VrtxStatusArt.fehler,
-        fehler is ApiException
-            ? fehler.meldung
-            : 'Die Aktion konnte nicht abgeschlossen werden. Bitte versuche es erneut.',
+        fehler is ApiException ? fehler.meldung : 'Die Aktion konnte nicht abgeschlossen werden. Bitte versuche es erneut.',
       );
     } finally {
       if (mounted) setState(() => _arbeit = false);
@@ -332,9 +332,8 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
             onPressed: () {
               final fehler = serverUrlFehler(_serverDialog.text);
               if (fehler != null) {
-                ScaffoldMessenger.of(
-                  dialogContext,
-                ).showSnackBar(SnackBar(content: Text(fehler)));
+                ScaffoldMessenger.of(dialogContext)
+                    .showSnackBar(SnackBar(content: Text(fehler)));
                 return;
               }
               Navigator.pop(dialogContext, _serverDialog.text.trim());
@@ -362,8 +361,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
           children: [
             const VrtxSeitenKopf(
               titel: 'Einstellungen',
-              beschreibung:
-                  'Profil, Konto und Datenquellen sind getrennt. Abmelden löscht keine lokalen Daten.',
+              beschreibung: 'Profil, Konto und Datenquellen sind getrennt. Abmelden löscht keine lokalen Daten.',
             ),
             if (_status != null) ...[
               VrtxStatusBand(art: _statusArt!, text: _status!),
@@ -403,10 +401,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                           ? 'Garmin-Verbrauch Ø ${messung.round()} kcal'
                           : 'Schätzung (Mifflin-St Jeor)',
                     ),
-                    _ProfilZeile(
-                      'Ernährungsstil',
-                      e.makroStyle.name,
-                    ),
+                    _ProfilZeile('Ernährungsstil', e.makroStyle.name),
                     _ProfilZeile(
                       'Körperdaten',
                       '${e.gewichtKg.toStringAsFixed(1)} kg  |  ${e.groesseCm.toStringAsFixed(0)} cm  |  ${e.alter} Jahre',
@@ -429,8 +424,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
             ),
             const VrtxAbschnitt(
               'VRTX-Konto und Synchronisation',
-              beschreibung:
-                  'Das VRTX-Konto ist vom Garmin-Konto getrennt. Der Server gehört zu deinem VRTX-Backend.',
+              beschreibung: 'Das VRTX-Konto ist vom Garmin-Konto getrennt. Der Server gehört zu deinem VRTX-Backend.',
             ),
             Card(
               child: Padding(
@@ -540,15 +534,15 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
             ),
             const VrtxAbschnitt(
               'Garmin und Live-Sync',
-              beschreibung:
-                  'Optionale Datenquelle für Schritte, Schlaf und Gesundheitswerte.',
+              beschreibung: 'Optionale Datenquelle für Schritte, Schlaf und Gesundheitswerte.',
             ),
             const Card(
               child: ListTile(
                 leading: Icon(Icons.sync_outlined),
                 title: Text('Live-Sync'),
                 subtitle: Text(
-                    'Der Server ruft Garmin alle 10 Minuten ab; die App synchronisiert bei jedem Start, alle 5 Minuten im Vordergrund und beim Nach-unten-Ziehen von Dashboard und Gesundheit.'),
+                  'Der Server ruft Garmin alle 10 Minuten ab; die App synchronisiert bei jedem Start, alle 5 Minuten im Vordergrund und beim Nach-unten-Ziehen von Dashboard und Gesundheit.',
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -713,7 +707,8 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                               .read(einstellungenProvider.notifier)
                               .speichern(e.kopie(trainingsZeit: wert.trim()));
                           ben.konfiguriere(
-                            trainingsErinnerung: e.erinnereTraining && !e.urlaubsModus,
+                            trainingsErinnerung:
+                                e.erinnereTraining && !e.urlaubsModus,
                             trainingsZeit: wert.trim(),
                             wasserErinnerung: e.erinnereWasser,
                           );
@@ -724,7 +719,8 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                     secondary: const Icon(Icons.beach_access_outlined),
                     title: const Text('Urlaubsmodus'),
                     subtitle: const Text(
-                        'Pausiert den Trainingsplan und alle Erinnerungen.'),
+                      'Pausiert den Trainingsplan und alle Erinnerungen.',
+                    ),
                     value: e.urlaubsModus,
                     onChanged: (an) async {
                       await ref
@@ -746,7 +742,8 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                           .read(einstellungenProvider.notifier)
                           .speichern(e.kopie(erinnereWasser: an));
                       ben.konfiguriere(
-                        trainingsErinnerung: e.erinnereTraining && !e.urlaubsModus,
+                        trainingsErinnerung:
+                            e.erinnereTraining && !e.urlaubsModus,
                         trainingsZeit: e.trainingsZeit,
                         wasserErinnerung: an,
                       );
@@ -769,6 +766,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                     .speichern(e.kopie(dunkel: an)),
               ),
             ),
+            const AkzentKarte(),
             const VrtxAbschnitt('Sitzung'),
             Card(
               child: ListTile(

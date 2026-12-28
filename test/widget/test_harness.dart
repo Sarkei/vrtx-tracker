@@ -7,37 +7,40 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vrtx_tracker/core/akzent.dart';
 import 'package:vrtx_tracker/core/theme.dart';
 import 'package:vrtx_tracker/data/api.dart';
 import 'package:vrtx_tracker/state/settings.dart';
 
-const MethodChannel secureChannel =
-    MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+const MethodChannel secureChannel = MethodChannel(
+  'plugins.it_nomads.com/flutter_secure_storage',
+);
 
 void mockSecureStorage(Map<String, String> speicher) {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(secureChannel, (call) async {
-    final argumente = call.arguments as Map<Object?, Object?>? ?? {};
-    final schluessel = argumente['key'] as String?;
-    switch (call.method) {
-      case 'read':
-        return schluessel == null ? null : speicher[schluessel];
-      case 'write':
-        speicher[schluessel!] = argumente['value'] as String;
-        return null;
-      case 'delete':
-        if (schluessel != null) speicher.remove(schluessel);
-        return null;
-      case 'deleteAll':
-        speicher.clear();
-        return null;
-      default:
-        return null;
-    }
-  });
-  addTearDown(() => TestDefaultBinaryMessengerBinding
-      .instance.defaultBinaryMessenger
-      .setMockMethodCallHandler(secureChannel, null));
+        final argumente = call.arguments as Map<Object?, Object?>? ?? {};
+        final schluessel = argumente['key'] as String?;
+        switch (call.method) {
+          case 'read':
+            return schluessel == null ? null : speicher[schluessel];
+          case 'write':
+            speicher[schluessel!] = argumente['value'] as String;
+            return null;
+          case 'delete':
+            if (schluessel != null) speicher.remove(schluessel);
+            return null;
+          case 'deleteAll':
+            speicher.clear();
+            return null;
+          default:
+            return null;
+        }
+      });
+  addTearDown(
+    () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(secureChannel, null),
+  );
 }
 
 ApiClient mockApi(
@@ -48,8 +51,9 @@ ApiClient mockApi(
   return ApiClient(
     client: MockClient((request) async {
       anfragen.add(request);
-      final antwort =
-          antworten.isEmpty ? <String, dynamic>{} : antworten.removeAt(0);
+      final antwort = antworten.isEmpty
+          ? <String, dynamic>{}
+          : antworten.removeAt(0);
       return http.Response(jsonEncode(antwort), status);
     }),
   );
@@ -76,18 +80,17 @@ Future<void> pumpMitEinstellungen(
   await tester.pumpWidget(
     ProviderScope(
       overrides: overrides,
-      child: MaterialApp(
-        theme: vrtxThemeLight(),
-        darkTheme: vrtxThemeDark(),
-        themeMode: dunkel ? ThemeMode.dark : ThemeMode.light,
-        home: Consumer(
-          builder: (context, ref, _) {
-            if (!ref.watch(einstellungenProvider).initialisiert) {
-              return const SizedBox.shrink();
-            }
-            return home;
-          },
-        ),
+      child: Consumer(
+        builder: (context, ref, _) {
+          final e = ref.watch(einstellungenProvider);
+          final akzent = VrtxAkzent.ausSchluessel(e.akzent) ?? VrtxAkzent.gruen;
+          return MaterialApp(
+            theme: vrtxThemeLight(akzent),
+            darkTheme: vrtxThemeDark(akzent),
+            themeMode: dunkel ? ThemeMode.dark : ThemeMode.light,
+            home: e.initialisiert ? home : const SizedBox.shrink(),
+          );
+        },
       ),
     ),
   );
