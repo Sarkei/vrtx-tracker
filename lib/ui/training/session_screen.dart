@@ -125,6 +125,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
   int _pauseRest = 0;
   int _pauseGesamt = 0;
   String? _adaptationsText;
+  String? _verletzungsText;
   String? _geladenerName;
 
   @override
@@ -154,7 +155,22 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
             .get();
         _saetze.addAll(rows.map(_SatzEditable.ausDb));
       } else {
-        final plan = await _planungLaden(db);
+        var plan = await _planungLaden(db);
+        final aktiveVerletzungen = await (db.select(db.verletzungen)
+              ..where((t) => t.deletedAt.isNull()))
+            .get();
+        if (aktiveVerletzungen.isNotEmpty) {
+          final heute = ymd(clock.now());
+          final gefiltert = plan
+              .where((u) =>
+                  !verletzt(aktiveVerletzungen, u.muskelgruppe, heute))
+              .toList();
+          if (gefiltert.length != plan.length) {
+            _verletzungsText =
+                'Verletzungsschutz: ${plan.length - gefiltert.length} Übung(en) wegen aktiver Verletzung ausgeblendet.';
+          }
+          plan = gefiltert;
+        }
         if (plan.isEmpty &&
             (widget.templateId != null || widget.planId != null)) {
           throw StateError(
@@ -636,6 +652,58 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
     if (mounted) Navigator.pop(context);
   }
 
+  Future<void> _zeitSparAnwenden() async {
+    final db = _db;
+    if (db == null || _session == null || _session!.endedAt != null) return;
+    final bestaetigt = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Zeitsparmodus anwenden?'),
+        content: const Text(
+            'Die Einheit wird auf einen Satz je Übung verkürzt. Überzählige Sätze werden entfernt, Pausen auf höchstens 60 Sekunden gekürzt.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Verkürzen'),
+          ),
+        ],
+      ),
+    );
+    if (bestaetigt != true) return;
+    final ersteJeUebung = <String>{};
+    final behalten = <_SatzEditable>[];
+    for (final satz in _saetze) {
+      if (satz.done || !ersteJeUebung.contains(satz.exercise)) {
+        ersteJeUebung.add(satz.exercise);
+        behalten.add(satz);
+      }
+    }
+    final entfernen =
+        _saetze.where((s) => !behalten.contains(s)).toList();
+    for (final satz in entfernen) {
+      if (satz.id != null) {
+        await (db.delete(db.sessionSets)
+              ..where((t) => t.id.equals(satz.id!)))
+            .go();
+      }
+    }
+    for (final satz in behalten) {
+      satz.restSec = math.min(satz.restSec, 60);
+      if (satz.id != null) {
+        await (db.update(db.sessionSets)
+              ..where((t) => t.id.equals(satz.id!)))
+            .write(SessionSetsCompanion(restSec: Value(satz.restSec)));
+      }
+    }
+    _saetze.clear();
+    _saetze.addAll(behalten);
+    if (mounted) setState(() {});
+  }
+
   Future<void> _discard() async {
     final bestaetigt = await showDialog<bool>(
       context: context,
@@ -712,6 +780,13 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
         title: Text(session.name),
         actions: [
           IconButton(
+            tooltip: 'Zeitsparmodus: auf einen Satz je Übung verkürzen',
+            onPressed: session.endedAt == null && _saetze.length > 1
+                ? _zeitSparAnwenden
+                : null,
+            icon: const Icon(Icons.timer_outlined),
+          ),
+          IconButton(
             tooltip: 'Einheit verwerfen',
             onPressed: session.endedAt == null ? _discard : null,
             icon: const Icon(Icons.delete_outline),
@@ -750,6 +825,16 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         _adaptationsText!,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                  if (_verletzungsText != null) ...[
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _verletzungsText!,
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ),

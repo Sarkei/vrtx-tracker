@@ -351,6 +351,110 @@ Future<void> _pushBestandSync(WidgetRef ref) async {
     }
   }
 
+  final supplementListe = await (db.select(db.supplements)
+        ..where((t) => t.synced.equals(false)))
+      .get();
+  final supplementLogs = await (db.select(db.supplementLogs)
+        ..where((t) => t.synced.equals(false)))
+      .get();
+  if (supplementListe.isNotEmpty || supplementLogs.isNotEmpty) {
+    final namen = {
+      for (final x in supplementListe) x.id: x.clientId,
+    };
+    try {
+      await api.pushSupplements({
+        'supplements': supplementListe
+            .map((x) => {
+                  'clientId': x.clientId,
+                  'name': x.name,
+                  'dosisMg': x.dosisMg,
+                  'aktiv': x.aktiv,
+                  'geloescht': x.deletedAt != null,
+                  'updatedIso': x.updatedAt.toIso8601String(),
+                })
+            .toList(),
+        'logs': supplementLogs
+            .where((x) => namen.containsKey(x.supplementId))
+            .map((x) => {
+                  'supplementClientId': namen[x.supplementId],
+                  'tagYmd': x.tagYmd,
+                  'genommen': x.genommen,
+                  'updatedIso': x.updatedAt.toIso8601String(),
+                })
+            .toList(),
+      });
+      for (final x in supplementListe) {
+        await (db.update(db.supplements)..where((t) => t.id.equals(x.id)))
+            .write(const SupplementsCompanion(synced: Value(true)));
+      }
+      for (final x in supplementLogs) {
+        await (db.update(db.supplementLogs)
+              ..where((t) =>
+                  t.supplementId.equals(x.supplementId) &
+                  t.tagYmd.equals(x.tagYmd)))
+            .write(const SupplementLogsCompanion(synced: Value(true)));
+      }
+    } on ApiException catch (e) {
+      ref.read(syncStatusProvider.notifier).state = e.meldung;
+      return;
+    }
+  }
+
+  final umfaenge = await (db.select(db.koerperUmfange)
+        ..where((t) => t.synced.equals(false)))
+      .get();
+  if (umfaenge.isNotEmpty) {
+    try {
+      await api.pushUmfaenge(umfaenge
+          .map((u) => {
+                'tagYmd': u.tagYmd,
+                'bauchCm': u.bauchCm,
+                'brustCm': u.brustCm,
+                'bizepsCm': u.bizepsCm,
+                'oberschenkelCm': u.oberschenkelCm,
+                'wadeCm': u.wadeCm,
+                'halsCm': u.halsCm,
+                'kfaProzent': u.kfaProzent,
+                'updatedIso': u.updatedAt.toIso8601String(),
+              })
+          .toList());
+      for (final u in umfaenge) {
+        await (db.update(db.koerperUmfange)
+              ..where((t) => t.tagYmd.equals(u.tagYmd)))
+            .write(const KoerperUmfangeCompanion(synced: Value(true)));
+      }
+    } on ApiException catch (e) {
+      ref.read(syncStatusProvider.notifier).state = e.meldung;
+      return;
+    }
+  }
+
+  final verletzungen = await (db.select(db.verletzungen)
+        ..where((t) => t.synced.equals(false)))
+      .get();
+  if (verletzungen.isNotEmpty) {
+    try {
+      await api.pushVerletzungen(verletzungen
+          .map((v) => {
+                'clientId': v.clientId,
+                'bereich': v.bereich,
+                'vonYmd': v.vonYmd,
+                'bisYmd': v.bisYmd,
+                'notiz': v.notiz,
+                'geloescht': v.deletedAt != null,
+                'updatedIso': v.updatedAt.toIso8601String(),
+              })
+          .toList());
+      for (final v in verletzungen) {
+        await (db.update(db.verletzungen)..where((t) => t.id.equals(v.id)))
+            .write(const VerletzungenCompanion(synced: Value(true)));
+      }
+    } on ApiException catch (e) {
+      ref.read(syncStatusProvider.notifier).state = e.meldung;
+      return;
+    }
+  }
+
   final eintraege = await (db.select(db.diaryEntries)
         ..where((t) => t.synced.equals(false)))
       .get();
@@ -538,4 +642,299 @@ final koerperProvider = StreamProvider<KoerperLog?>((ref) {
   final heute = ymd(clock.now());
   final query = db.select(db.koerperLogs)..where((t) => t.tagYmd.equals(heute));
   return query.watchSingleOrNull();
+});
+
+
+/* -------------------------------------------------------- Supplements */
+
+final supplementsProvider = StreamProvider<List<Supplement>>((ref) {
+  final db = ref.watch(dbProvider);
+  final query = db.select(db.supplements)
+    ..where((t) => t.deletedAt.isNull())
+    ..orderBy([(t) => OrderingTerm.asc(t.name)]);
+  return query.watch();
+});
+
+final supplementLogsTagProvider =
+    StreamProvider.family<List<SupplementLog>, String>((ref, tagYmd) {
+  final db = ref.watch(dbProvider);
+  final query = db.select(db.supplementLogs)
+    ..where((t) => t.tagYmd.equals(tagYmd));
+  return query.watch();
+});
+
+String neueClientId(String praefix) {
+  final jetzt = clock.now().microsecondsSinceEpoch.toRadixString(36);
+  final zufall = clock.now().microsecondsSinceEpoch % 1679616;
+  return '${praefix}_$jetzt${zufall.toRadixString(36)}';
+}
+
+Future<void> supplementAnlegen(
+  WidgetRef ref, {
+  required String name,
+  double? dosisMg,
+}) async {
+  final db = ref.read(dbProvider);
+  await db.into(db.supplements).insert(SupplementsCompanion.insert(
+    clientId: neueClientId('sup'),
+    name: name,
+    dosisMg: Value(dosisMg),
+  ));
+}
+
+Future<void> supplementLoeschen(WidgetRef ref, Supplement supplement) async {
+  final db = ref.read(dbProvider);
+  await (db.update(db.supplements)..where((t) => t.id.equals(supplement.id)))
+      .write(SupplementsCompanion(
+    deletedAt: Value(clock.now()),
+    aktiv: const Value(false),
+    synced: const Value(false),
+    updatedAt: Value(clock.now()),
+  ));
+  await db.tombstone('supplement', supplement.clientId);
+}
+
+Future<void> supplementLogSetzen(
+  WidgetRef ref, {
+  required Supplement supplement,
+  required String tagYmd,
+  required bool genommen,
+}) async {
+  final db = ref.read(dbProvider);
+  await db.into(db.supplementLogs).insertOnConflictUpdate(
+        SupplementLogsCompanion.insert(
+          supplementId: supplement.id,
+          tagYmd: tagYmd,
+          genommen: Value(genommen),
+          updatedAt: Value(clock.now()),
+          synced: const Value(false),
+        ),
+      );
+}
+
+/* ----------------------------------------------------- Koerperumfange */
+
+final umfangHeuteProvider = StreamProvider<KoerperUmfang?>((ref) {
+  final db = ref.watch(dbProvider);
+  final heute = ymd(clock.now());
+  final query = db.select(db.koerperUmfange)
+    ..where((t) => t.tagYmd.equals(heute));
+  return query.watchSingleOrNull();
+});
+
+final umfangReiheProvider = StreamProvider<List<KoerperUmfang>>((ref) {
+  final db = ref.watch(dbProvider);
+  final von = ymd(clock.now().subtract(const Duration(days: 90)));
+  final query = db.select(db.koerperUmfange)
+    ..where((t) => t.tagYmd.isBiggerOrEqualValue(von))
+    ..orderBy([(t) => OrderingTerm.asc(t.tagYmd)]);
+  return query.watch();
+});
+
+Future<void> umfangSpeichern(
+  WidgetRef ref, {
+  required String tagYmd,
+  double? bauchCm,
+  double? brustCm,
+  double? bizepsCm,
+  double? oberschenkelCm,
+  double? wadeCm,
+  double? halsCm,
+  double? kfaProzent,
+}) async {
+  final db = ref.read(dbProvider);
+  await db.into(db.koerperUmfange).insertOnConflictUpdate(
+        KoerperUmfangeCompanion.insert(
+          tagYmd: tagYmd,
+          updatedAt: clock.now(),
+          bauchCm: Value(bauchCm),
+          brustCm: Value(brustCm),
+          bizepsCm: Value(bizepsCm),
+          oberschenkelCm: Value(oberschenkelCm),
+          wadeCm: Value(wadeCm),
+          halsCm: Value(halsCm),
+          kfaProzent: Value(kfaProzent),
+          synced: const Value(false),
+        ),
+      );
+}
+
+/* ------------------------------------------------------- Verletzungen */
+
+final verletzungenProvider = StreamProvider<List<Verletzung>>((ref) {
+  final db = ref.watch(dbProvider);
+  final query = db.select(db.verletzungen)
+    ..where((t) => t.deletedAt.isNull())
+    ..orderBy([(t) => OrderingTerm.desc(t.vonYmd)]);
+  return query.watch();
+});
+
+/// Wahr, wenn eine aktive Verletzung den Bereich abdeckt.
+bool verletzt(List<Verletzung> liste, String bereich, String tagYmd) {
+  for (final v in liste) {
+    if (v.deletedAt != null) continue;
+    final sollBereich = v.bereich.toLowerCase();
+    if (sollBereich != bereich.toLowerCase() && sollBereich != 'alle') continue;
+    if (tagYmd.compareTo(v.vonYmd) < 0) continue;
+    if (v.bisYmd != null && tagYmd.compareTo(v.bisYmd!) > 0) continue;
+    return true;
+  }
+  return false;
+}
+
+Future<void> verletzungSpeichern(
+  WidgetRef ref, {
+  Verletzung? bestehend,
+  required String bereich,
+  required String vonYmd,
+  String? bisYmd,
+  String? notiz,
+}) async {
+  final db = ref.read(dbProvider);
+  final daten = VerletzungenCompanion.insert(
+    clientId:
+        bestehend?.clientId ?? neueClientId('ver'),
+    bereich: bereich,
+    vonYmd: vonYmd,
+    bisYmd: Value(bisYmd),
+    notiz: Value(notiz),
+    updatedAt: Value(clock.now()),
+    synced: const Value(false),
+  );
+  if (bestehend == null) {
+    await db.into(db.verletzungen).insert(daten);
+  } else {
+    await (db.update(db.verletzungen)
+          ..where((t) => t.id.equals(bestehend.id)))
+        .write(daten);
+  }
+}
+
+Future<void> verletzungLoeschen(WidgetRef ref, Verletzung verletzung) async {
+  final db = ref.read(dbProvider);
+  await (db.update(db.verletzungen)
+        ..where((t) => t.id.equals(verletzung.id)))
+      .write(VerletzungenCompanion(
+    deletedAt: Value(clock.now()),
+    synced: const Value(false),
+    updatedAt: Value(clock.now()),
+  ));
+  await db.tombstone('verletzung', verletzung.clientId);
+}
+
+/* -------------------------------------------------------- Muskelkarte */
+
+final muskelkarteProvider =
+    FutureProvider<Map<String, int>>((ref) async {
+  final db = ref.watch(dbProvider);
+  final von = clock.now().subtract(const Duration(days: 7));
+  final sessionen = await (db.select(db.workoutSessions)
+        ..where((t) =>
+            t.deletedAt.isNull() &
+            t.startedAt.isBiggerOrEqualValue(von)))
+      .get();
+  final gruppen = <String, int>{};
+  if (sessionen.isEmpty) return gruppen;
+  final uebungen = await db.select(db.exercises).get();
+  final nameZuGruppe = {
+    for (final u in uebungen) u.name.toLowerCase(): u.muscleGroup,
+  };
+  for (final s in sessionen) {
+    final saetze = await (db.select(db.sessionSets)
+          ..where((t) =>
+              t.sessionId.equals(s.id) & t.done.equals(true)))
+        .get();
+    for (final satz in saetze) {
+      final gruppe =
+          nameZuGruppe[satz.exercise.toLowerCase()] ?? 'Sonstiges';
+      gruppen[gruppe] = (gruppen[gruppe] ?? 0) + 1;
+    }
+  }
+  return gruppen;
+});
+
+/* --------------------------------------------------- Momentum/Streak */
+
+class MomentumDaten {
+  final int trainingsTage7;
+  final int ernaehrungsTage7;
+  final int supplementTage7;
+  final int streak;
+  const MomentumDaten({
+    required this.trainingsTage7,
+    required this.ernaehrungsTage7,
+    required this.supplementTage7,
+    required this.streak,
+  });
+}
+
+final momentumProvider = FutureProvider<MomentumDaten>((ref) async {
+  final db = ref.watch(dbProvider);
+  final heute = clock.now();
+  final tage = [for (var i = 6; i >= 0; i--) ymd(heute.subtract(Duration(days: i)))];
+  var trainingsTage = 0;
+  var ernaehrungsTage = 0;
+  var supplementTage = 0;
+  for (final tag in tage) {
+    final session = await (db.select(db.workoutSessions)
+          ..where((t) =>
+              t.deletedAt.isNull() &
+              t.startedAt.isBiggerOrEqualValue(DateTime.parse(tag)) &
+              t.startedAt.isSmallerOrEqualValue(
+                  DateTime.parse(tag).add(const Duration(days: 1)))))
+        .get();
+    if (session.any((s) => s.endedAt != null)) trainingsTage += 1;
+    final eintraege = await (db.select(db.diaryEntries)
+          ..where((t) =>
+              t.tagYmd.equals(tag) & t.deletedAt.isNull()))
+        .get();
+    if (eintraege.isNotEmpty) {
+      ernaehrungsTage += 1;
+      final logs = await (db.select(db.supplementLogs)
+            ..where((t) =>
+                t.tagYmd.equals(tag) & t.genommen.equals(true)))
+          .get();
+      if (logs.isNotEmpty) supplementTage += 1;
+    }
+  }
+  var streak = 0;
+  for (var i = 0; i < 90; i++) {
+    final tag = ymd(heute.subtract(Duration(days: i)));
+    final session = await (db.select(db.workoutSessions)
+          ..where((t) =>
+              t.deletedAt.isNull() &
+              t.startedAt.isBiggerOrEqualValue(DateTime.parse(tag)) &
+              t.startedAt.isSmallerOrEqualValue(
+                  DateTime.parse(tag).add(const Duration(days: 1)))))
+        .get();
+    final eintraege = await (db.select(db.diaryEntries)
+          ..where((t) =>
+              t.tagYmd.equals(tag) & t.deletedAt.isNull()))
+        .get();
+    final aktiv =
+        session.any((s) => s.endedAt != null) || eintraege.isNotEmpty;
+    if (aktiv) {
+      streak += 1;
+    } else if (i > 0) {
+      break;
+    }
+  }
+  return MomentumDaten(
+    trainingsTage7: trainingsTage,
+    ernaehrungsTage7: ernaehrungsTage,
+    supplementTage7: supplementTage,
+    streak: streak,
+  );
+});
+
+/* ------------------------------------------------- Garmin Write-Back */
+
+final writebackStatusProvider = FutureProvider<Map<String, dynamic>>((ref) async {
+  final api = ref.watch(apiClientProvider);
+  if (!api.bereit) return {};
+  try {
+    return await api.writebackStatus();
+  } catch (_) {
+    return {};
+  }
 });

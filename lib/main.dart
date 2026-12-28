@@ -64,7 +64,7 @@ class _VrtxAppState extends ConsumerState<VrtxApp> with WidgetsBindingObserver {
       final benachrichtigungen = ref.read(benachrichtigungsProvider);
       await benachrichtigungen.initialisieren();
       benachrichtigungen.konfiguriere(
-        trainingsErinnerung: e.erinnereTraining,
+        trainingsErinnerung: e.erinnereTraining && !e.urlaubsModus,
         trainingsZeit: e.trainingsZeit,
         wasserErinnerung: e.erinnereWasser,
       );

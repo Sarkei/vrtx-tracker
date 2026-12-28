@@ -1,6 +1,8 @@
 /// Makro-Stile und Zielwerte. Bewusst ohne Flutter-Abhängigkeit, damit sie
 /// in Unit-Tests ohne Emulator geprüft werden können.
 
+library;
+
 enum MakroStyle { standard, highProtein, lowCarb, keto, lowFat, carbCycling }
 
 extension MakroStyleX on MakroStyle {

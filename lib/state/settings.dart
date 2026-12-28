@@ -57,6 +57,7 @@ class Einstellungen {
   final bool erinnereTraining;
   final String trainingsZeit;
   final bool erinnereWasser;
+  final bool urlaubsModus;
   final bool garminHistorieGeladen;
 
   const Einstellungen({
@@ -81,6 +82,7 @@ class Einstellungen {
     this.erinnereTraining = false,
     this.trainingsZeit = '18:00',
     this.erinnereWasser = false,
+    this.urlaubsModus = false,
     this.garminHistorieGeladen = false,
   });
 
@@ -119,6 +121,7 @@ class Einstellungen {
     bool? erinnereTraining,
     String? trainingsZeit,
     bool? erinnereWasser,
+    bool? urlaubsModus,
     bool? garminHistorieGeladen,
   }) {
     return Einstellungen(
@@ -148,6 +151,7 @@ class Einstellungen {
       erinnereTraining: erinnereTraining ?? this.erinnereTraining,
       trainingsZeit: trainingsZeit ?? this.trainingsZeit,
       erinnereWasser: erinnereWasser ?? this.erinnereWasser,
+      urlaubsModus: urlaubsModus ?? this.urlaubsModus,
       garminHistorieGeladen:
           garminHistorieGeladen ?? this.garminHistorieGeladen,
     );
@@ -277,6 +281,7 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
       erinnereTraining: _prefs.getBool('erinnere_training') ?? false,
       trainingsZeit: _prefs.getString('trainings_zeit') ?? '18:00',
       erinnereWasser: _prefs.getBool('erinnere_wasser') ?? false,
+      urlaubsModus: _prefs.getBool('urlaubs_modus') ?? false,
       garminHistorieGeladen:
           _prefs.getBool('garmin_historie_geladen') ?? false,
     );
@@ -363,6 +368,7 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
       _prefs.setBool('erinnere_training', neu.erinnereTraining),
       _prefs.setString('trainings_zeit', neu.trainingsZeit),
       _prefs.setBool('erinnere_wasser', neu.erinnereWasser),
+      _prefs.setBool('urlaubs_modus', neu.urlaubsModus),
       _prefs.setString('makro_style', neu.profil.makroStyle),
       _prefs.setBool('garmin_historie_geladen', neu.garminHistorieGeladen),
     ]);

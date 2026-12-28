@@ -13,6 +13,7 @@ import '../../state/app_state.dart';
 import '../../state/dienste.dart';
 import '../../state/settings.dart';
 import '../common.dart';
+import 'momentum_karte.dart';
 import '../shell.dart';
 
 /// Persönliche Kommandozentrale. Lokale Inhalte stehen immer vorn, Garmin ist
@@ -117,6 +118,8 @@ class StartScreen extends ConsumerWidget {
               onWasser: () =>
                   _wasserHinzufuegen(ref, koerper.valueOrNull?.wasserMl ?? 0),
             ),
+            const SizedBox(height: 16),
+            const MomentumKarte(),
             if (cardio.valueOrNull?.isNotEmpty == true) ...[
               const VrtxAbschnitt('Letzte Aktivität'),
               _LetzteAktivitaet(

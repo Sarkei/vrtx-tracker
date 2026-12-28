@@ -198,7 +198,11 @@ void main() {
     expect(await db.select(db.syncTombstones).get(), hasLength(1));
     expect((await db.select(db.workoutPlans).getSingle()).name, 'Altplan');
 
+    expect(await db.select(db.supplements).get(), hasLength(0));
+    expect(await db.select(db.koerperUmfange).get(), hasLength(0));
+    expect(await db.select(db.verletzungen).get(), hasLength(0));
+
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data.values.first, 2);
+    expect(version.data.values.first, 3);
   });
 }

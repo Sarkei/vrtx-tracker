@@ -4,8 +4,12 @@ Datum: 28.12.2026.
 
 ## Version und Freigabe
 
-- App: 1.4.2+142 für den Tag v1.4.2. Server unverändert 1.4.0.
-- Server: 1.4.0. Der produktive Short-SHA ist im Release-Nachweis festgehalten.
+- App: 1.5.0+150 für den Tag v1.5.0. Server 1.5.0 (Schema-Version 4, Write-Back).
+- Server: 1.5.0. Der produktive Short-SHA ist im Release-Nachweis festgehalten.
+- 1.5.0 ergänzt Supplement-Tracker, Momentum-Karte, Körperumfänge mit
+  KFA-Foto-Schätzung, Muskelkarte, Zeitsparmodus, Urlaubs- und Verletzungsmodus
+  sowie den Garmin Write-Back (Gewicht, Wasser, Körperfett, Training, Cardio,
+  Ernährung; Ernährung erfordert Garmin Connect+).
 - 1.4.2 gestaltet die Tagesübersicht der Ernährung (Kalorienring mit
   Makrobalken), die Trainingsstartseite (Hero-Karte, Heute geplant) und die
   Cardio-Aktivitätsauswahl (Kartengitter) im MCI-Stil um.

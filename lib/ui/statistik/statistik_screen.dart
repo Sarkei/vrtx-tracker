@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/db.dart';
 import '../../state/app_state.dart';
 import '../common.dart';
+import 'muskelkarte.dart';
 
 /// Statistikbereich im MCI-Stil: grafische Auswertungen der Trainingsleistung,
 /// der Garmin-Kennzahlen und des Kalorienverbrauchs über wählbare Bereiche.
@@ -60,6 +61,11 @@ class _StatistikScreenState extends ConsumerState<StatistikScreen> {
               ],
             ),
             const SizedBox(height: 16),
+            const VrtxAbschnitt('Muskelkarte',
+                beschreibung:
+                    'Erledigte Sätze je Muskelgruppe der letzten sieben Tage.'),
+            const Muskelkarte(),
+            const SizedBox(height: 16),
             _kennzahlenUebersicht(fenster, einheitenFenster),
             const SizedBox(height: 16),
             _TagesKarte(
@@ -106,7 +112,7 @@ class _StatistikScreenState extends ConsumerState<StatistikScreen> {
             _WochenKarte(einheiten: einheitenFenster),
             if (fenster.isEmpty && einheitenFenster.isEmpty) ...[
               const SizedBox(height: 8),
-              VrtxLeerZustand(
+              const VrtxLeerZustand(
                 icon: Icons.insights_outlined,
                 titel: 'Noch keine Statistikdaten',
                 text:
@@ -238,7 +244,7 @@ class _TagesKarte extends StatelessWidget {
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
-                    '${min.toStringAsFixed(1)}${einheit} – ${max.toStringAsFixed(1)}${einheit}',
+                    '${min.toStringAsFixed(1)}$einheit – ${max.toStringAsFixed(1)}$einheit',
                     textAlign: TextAlign.right,
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,

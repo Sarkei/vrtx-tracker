@@ -14,6 +14,8 @@ import '../../state/settings.dart';
 import '../common.dart';
 import '../shell.dart';
 import 'garmin_panel.dart';
+import 'umfaenge_karte.dart';
+import 'writeback_panel.dart';
 
 /// Lokale Körper- und Aktivitätsdaten haben Vorrang. Garmin-Inhalte erscheinen
 /// nur bei Verbindung oder tatsächlich gespeicherten Werten.
@@ -328,6 +330,10 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
               VrtxStatusBand(art: VrtxStatusArt.info, text: garminFehler),
             ],
             const VrtxAbschnitt('Deine Aktivitäten'),
+            const SizedBox(height: 16),
+            const UmfaengeKarte(),
+            const SizedBox(height: 8),
+            const WritebackPanel(),
             Card(
               child: Column(
                 children: [

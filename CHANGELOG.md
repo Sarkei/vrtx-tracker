@@ -5,6 +5,23 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
 
 ## [Unreleased]
 
+## [1.5.0] - 28.12.2026
+
+### Neu
+- Supplement-Tracker: tägliche Checkboxen je Supplement (z. B. Kreatin) mit Verwaltung, Dosis und Sync
+- Momentum-Karte auf dem Startbildschirm: Wochenfortschritt für Training, Ernährung und Supplemente plus Streak
+- Körperumfänge (Bauch, Brust, Bizeps, Oberschenkel, Wade, Hals) mit Verlauf im Gesundheitsbereich
+- KFA-Foto-Schätzung: geführte Aufnahme, Analyse über den Server, Ergebnis mit Unsicherheitsbereich
+- Muskelkarte in der Statistik: erledigte Sätze je Muskelgruppe der letzten sieben Tage mit Erholungsempfehlung
+- Zeitsparmodus: laufende Einheit auf einen Satz je Übung verkürzen, Pausen kappen
+- Urlaubsmodus: pausiert Plan und Erinnerungen
+- Verletzungsmodus: aktive Verletzungen blenden betroffene Übungen beim Einheitenstart aus
+- Garmin Write-Back: Gewicht, Wasser, Körperfett, Kraft- und Cardio-Einheiten sowie Ernährung werden zurück an Garmin Connect übertragen (Ernährung erfordert Garmin Connect+); Warteschlange mit Status im Gesundheitsbereich
+
+### Geändert
+- Server-Schema auf Version 4 erweitert (Supplemente, Umfänge, Verletzungen, Write-Back-Warteschlange)
+- Backend-Version auf 1.5.0 angehoben
+
 ## [1.4.2], 28.12.2026
 
 ### Geändert

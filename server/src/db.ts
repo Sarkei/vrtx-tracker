@@ -23,7 +23,7 @@ export function erstellePool(): Pool {
   });
 }
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 async function versionSetzen(db: DbClient, version: number): Promise<void> {
   await db.query(
@@ -266,5 +266,72 @@ export async function migration(db: DbClient): Promise<void> {
       );
     `);
     await versionSetzen(db, 3);
+  }
+
+  if (aktuell < 4) {
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS supplements (
+        id serial primary key,
+        user_id integer not null references users(id) on delete cascade,
+        client_id text not null,
+        name text not null,
+        dosis_mg numeric,
+        aktiv boolean not null default true,
+        updated_at timestamptz not null default now(),
+        deleted_at timestamptz,
+        unique(user_id, client_id)
+      );
+      CREATE TABLE IF NOT EXISTS supplement_logs (
+        id serial primary key,
+        user_id integer not null references users(id) on delete cascade,
+        supplement_id integer not null references supplements(id) on delete cascade,
+        tag_ymd text not null,
+        genommen boolean not null default false,
+        updated_at timestamptz not null default now(),
+        unique(user_id, supplement_id, tag_ymd)
+      );
+      CREATE TABLE IF NOT EXISTS koerper_umfaenge (
+        id serial primary key,
+        user_id integer not null references users(id) on delete cascade,
+        tag_ymd text not null,
+        bauch_cm numeric,
+        brust_cm numeric,
+        bizeps_cm numeric,
+        oberschenkel_cm numeric,
+        wade_cm numeric,
+        hals_cm numeric,
+        kfa_prozent numeric,
+        updated_at timestamptz not null default now(),
+        unique(user_id, tag_ymd)
+      );
+      CREATE TABLE IF NOT EXISTS verletzungen (
+        id serial primary key,
+        user_id integer not null references users(id) on delete cascade,
+        client_id text not null,
+        bereich text not null,
+        von_ymd text not null,
+        bis_ymd text,
+        notiz text,
+        updated_at timestamptz not null default now(),
+        deleted_at timestamptz,
+        unique(user_id, client_id)
+      );
+      CREATE TABLE IF NOT EXISTS garmin_write_jobs (
+        id serial primary key,
+        user_id integer not null references users(id) on delete cascade,
+        typ text not null,
+        dedup_id text not null,
+        payload jsonb not null default '{}'::jsonb,
+        status text not null default 'offen',
+        versuche integer not null default 0,
+        fehler text,
+        erstellt timestamptz not null default now(),
+        erledigt timestamptz,
+        unique(user_id, typ, dedup_id)
+      );
+      CREATE INDEX IF NOT EXISTS garmin_write_jobs_aktiv
+        ON garmin_write_jobs (user_id, status, id);
+    `);
+    await versionSetzen(db, 4);
   }
 }

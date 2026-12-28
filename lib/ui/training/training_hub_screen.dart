@@ -6,12 +6,14 @@ import 'package:clock/clock.dart';
 import '../../core/util.dart';
 import '../../data/db.dart';
 import '../../state/app_state.dart';
+import '../../state/settings.dart';
 import '../cardio/cardio_screen.dart';
 import '../common.dart';
 import 'plan_generator_dialog.dart';
 import 'session_screen.dart';
 import 'template_editor_screen.dart';
 import 'training_screen.dart' show PlanEditorScreen;
+import 'verletzungs_karte.dart';
 
 /// Dark-Lab-Trainingszentrale: aktive Einheit, Vorlagen, Pläne und Verlauf.
 class TrainingHubScreen extends ConsumerStatefulWidget {
@@ -164,6 +166,7 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
   }
 
   Widget _kraftSeite(BuildContext context) {
+    final e = ref.watch(einstellungenProvider);
     final aktiv = ref.watch(aktiveSessionProvider);
     final vorlagen = ref.watch(trainingsVorlagenProvider);
     final plaene = ref.watch(plaeneProvider);
@@ -174,11 +177,17 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
     return VrtxPage(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
-            VrtxSeitenKopf(
+            const VrtxSeitenKopf(
               titel: 'Training',
               beschreibung:
                   'Trainiere frei, nach Vorlage oder mit einem adaptiven Wochenplan. Deine aktive Einheit bleibt gespeichert.',
             ),
+            if (e.urlaubsModus)
+              const VrtxStatusBand(
+                art: VrtxStatusArt.info,
+                text:
+                    'Urlaubsmodus aktiv: Der Trainingsplan pausiert, Erinnerungen sind aus. Alle Daten bleiben erhalten.',
+              ),
             if (aktiveSession != null)
               Card(
                 elevation: 0,
@@ -318,6 +327,10 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
               },
               orElse: () => const SizedBox.shrink(),
             ),
+            const VrtxAbschnitt('Verletzungen',
+                beschreibung:
+                    'Aktive Verletzungen blenden betroffene Übungen beim Start einer Einheit aus.'),
+            const VerletzungsKarte(),
             const VrtxAbschnitt('Deine Vorlagen',
                 beschreibung:
                     'Wiederverwendbare Workouts mit Sätzen, Wiederholungsbereichen und Pausen.'),

@@ -23,8 +23,8 @@ class MigrationsDb implements DbClient {
 test('Migration aktualisiert Bestandsdaten von Version 1 auf 3 additiv', async () => {
   const db = new MigrationsDb(1);
   await migration(db);
-  assert.equal(db.version, 3);
-  assert.equal(SCHEMA_VERSION, 3);
+  assert.equal(db.version, 4);
+  assert.equal(SCHEMA_VERSION, 4);
   assert.ok(db.queries.some((sql) => sql.includes('ALTER COLUMN passwort_hash DROP NOT NULL')));
   assert.ok(db.queries.some((sql) => sql.includes('ADD COLUMN IF NOT EXISTS auth_provider')));
   assert.ok(db.queries.some((sql) => sql.includes('CREATE TABLE IF NOT EXISTS training_vorlagen')));
@@ -36,25 +36,25 @@ test('Migration aktualisiert Bestandsdaten von Version 1 auf 3 additiv', async (
 test('Migration Version 2 auf 3 erhält Bestandsdaten und ergänzt Sync-Tombstones', async () => {
   const db = new MigrationsDb(2);
   await migration(db);
-  assert.equal(db.version, 3);
+  assert.equal(db.version, 4);
   assert.ok(db.queries.some((sql) => sql.includes('CREATE TABLE IF NOT EXISTS sync_tombstones')));
   assert.ok(db.queries.some((sql) => sql.includes('ADD COLUMN IF NOT EXISTS ballaststoffe')));
   assert.ok(!db.queries.some((sql) => sql.includes('ALTER COLUMN passwort_hash DROP NOT NULL')));
 });
 
-test('Migration durchläuft bei einer neuen Datenbank Basis und Version 3', async () => {
+test('Migration durchläuft bei einer neuen Datenbank Basis und Version 4', async () => {
   const db = new MigrationsDb(0);
   await migration(db);
-  assert.equal(db.version, 3);
+  assert.equal(db.version, 4);
   assert.ok(db.queries.some((sql) => sql.includes('CREATE TABLE IF NOT EXISTS users')));
   assert.ok(db.queries.some((sql) => sql.includes('CREATE TABLE IF NOT EXISTS trainings_sess')));
   assert.ok(db.queries.some((sql) => sql.includes('CREATE TABLE IF NOT EXISTS garmin_sync_status')));
 });
 
 test('Migration ist bei aktuellem Schema ein No-op außer der Versionsabfrage', async () => {
-  const db = new MigrationsDb(3);
+  const db = new MigrationsDb(4);
   await migration(db);
-  assert.equal(db.version, 3);
+  assert.equal(db.version, 4);
   assert.ok(!db.queries.some((sql) => sql.startsWith('ALTER TABLE')));
   assert.ok(!db.queries.some((sql) => sql.startsWith('CREATE TABLE IF NOT EXISTS users')));
 });

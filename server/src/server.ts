@@ -27,9 +27,10 @@ import {
 } from './garmin-store.js';
 import { registriereAuthUndProfil } from './auth.js';
 import { offSuche, offBarcode } from './off.js';
-import { analysiereFoto } from './vision.js';
+import { analysiereFoto, analysiereKfaFoto } from './vision.js';
 import { starteHintergrundZeitplan } from './timer.js';
 import { registriereSyncV2 } from './sync-v2.js';
+import { jobEinreihen, verarbeiteUserJobs, writebackUebersicht } from './garmin-write.js';
 
 type AuthRequest = Request & { userId?: number };
 
@@ -528,6 +529,15 @@ export function erstelleApp(
             satz.restSec ?? 90, satz.notes ?? null, satz.updatedIso ?? null],
         );
       }
+      try {
+        await jobEinreihen(db, req.userId, 'strength_activity', s.clientId, {
+          startIso: s.startIso,
+          name: s.name,
+          dauerMin: s.dauerS != null ? Math.max(1, Math.round(s.dauerS / 60)) : 45,
+        });
+      } catch {
+        /* Queue-Fehler blockiert den Sync nicht. */
+      }
       gespeichert += 1;
     }
     senden(res, 200, { gespeichert });
@@ -574,6 +584,17 @@ export function erstelleApp(
           a.kcal ?? null, a.hfAvg ?? null, a.hfMax ?? null, a.notizen ?? null,
           JSON.stringify(a.track), a.updatedIso ?? null],
       );
+      try {
+        await jobEinreihen(db, req.userId, 'cardio_activity', a.clientId, {
+          typ: a.typ,
+          startIso: a.startIso,
+          name: 'Cardio (' + a.clientId.slice(0, 6) + ')',
+          distanzKm: a.distanzM > 0 ? Math.round(a.distanzM / 10) / 100 : 0,
+          dauerMin: a.dauerS > 0 ? Math.max(1, Math.round(a.dauerS / 60)) : 0,
+        });
+      } catch {
+        /* Queue-Fehler blockiert den Sync nicht. */
+      }
       gespeichert += 1;
     }
     senden(res, 200, { gespeichert });
@@ -632,6 +653,19 @@ export function erstelleApp(
           e.ballaststoffe ?? null, e.zucker ?? null, e.salz ?? null,
           e.updatedIso ?? null],
       );
+      try {
+        await jobEinreihen(db, req.userId, 'nutrition', e.clientId, {
+          datum: e.datum,
+          mahlzeit: e.mahlzeit,
+          name: e.name,
+          kcal: e.kcal,
+          eiweiss: e.eiweiss ?? null,
+          kohlenhydrate: e.kohlenhydrate ?? null,
+          fett: e.fett ?? null,
+        });
+      } catch {
+        /* Queue-Fehler blockiert den Sync nicht. */
+      }
       gespeichert += 1;
     }
     senden(res, 200, { gespeichert });
@@ -661,7 +695,211 @@ export function erstelleApp(
        )`,
       [req.userId, geparst.data.datum, geparst.data.gewichtKg ?? null, geparst.data.wasserMl ?? null],
     );
+    try {
+      if (geparst.data.gewichtKg !== undefined) {
+        await jobEinreihen(db, req.userId, 'weigh_in', geparst.data.datum, {
+          gewichtKg: geparst.data.gewichtKg,
+          datum: geparst.data.datum,
+        });
+      }
+      if (geparst.data.wasserMl !== undefined) {
+        await jobEinreihen(db, req.userId, 'hydration', geparst.data.datum, {
+          wasserMl: geparst.data.wasserMl,
+          datum: geparst.data.datum,
+        });
+      }
+    } catch {
+      /* Queue-Fehler blockiert den Sync nicht. */
+    }
     senden(res, 200, { ok: true });
+  });
+
+  /* -------------------------------------- Neue Entitäten 1.5.0 (Backup) */
+
+  const supplementSchema = z.object({
+    supplements: z.array(z.object({
+      clientId: z.string().min(6).max(80),
+      name: z.string().min(1).max(200),
+      dosisMg: z.number().min(0).max(100000).optional(),
+      aktiv: z.boolean(),
+      geloescht: z.boolean().optional(),
+      updatedIso: z.string().max(80).optional(),
+    })).max(100),
+    logs: z.array(z.object({
+      supplementClientId: z.string().min(6).max(80),
+      tagYmd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      genommen: z.boolean(),
+      updatedIso: z.string().max(80).optional(),
+    })).max(1000),
+  });
+
+  app.post('/api/sync/supplements', auth, schreibLimit, async (req: AuthRequest, res) => {
+    const geparst = supplementSchema.safeParse(req.body);
+    if (!geparst.success) {
+      fehler(res, 'Supplement-Daten unvollständig oder ungültig.');
+      return;
+    }
+    let gespeichert = 0;
+    for (const sup of geparst.data.supplements) {
+      await db.query(
+        `INSERT INTO supplements (
+           user_id, client_id, name, dosis_mg, aktiv, updated_at, deleted_at
+         ) VALUES ($1,$2,$3,$4,$5,COALESCE($6, now()),$7)
+         ON CONFLICT (user_id, client_id) DO UPDATE SET
+           name = EXCLUDED.name, dosis_mg = EXCLUDED.dosis_mg, aktiv = EXCLUDED.aktiv,
+           updated_at = COALESCE(EXCLUDED.updated_at, now()), deleted_at = EXCLUDED.deleted_at`,
+        [req.userId, sup.clientId, sup.name, sup.dosisMg ?? null, sup.aktiv,
+          sup.updatedIso ?? null, sup.geloescht ? new Date().toISOString() : null],
+      );
+      gespeichert += 1;
+    }
+    for (const log of geparst.data.logs) {
+      await db.query(
+        `INSERT INTO supplement_logs (
+           user_id, supplement_id, tag_ymd, genommen, updated_at
+         ) SELECT $1, s.id, $2, $3, COALESCE($4, now()) FROM supplements s
+         WHERE s.user_id = $1 AND s.client_id = $5 AND s.deleted_at IS NULL
+         ON CONFLICT (user_id, supplement_id, tag_ymd) DO UPDATE SET
+           genommen = EXCLUDED.genommen, updated_at = COALESCE(EXCLUDED.updated_at, now())`,
+        [req.userId, log.tagYmd, log.genommen, log.updatedIso ?? null, log.supplementClientId],
+      );
+      gespeichert += 1;
+    }
+    senden(res, 200, { gespeichert });
+  });
+
+  const umfaengeSchema = z.object({
+    eintraege: z.array(z.object({
+      tagYmd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      bauchCm: z.number().min(0).max(300).optional(),
+      brustCm: z.number().min(0).max(300).optional(),
+      bizepsCm: z.number().min(0).max(300).optional(),
+      oberschenkelCm: z.number().min(0).max(300).optional(),
+      wadeCm: z.number().min(0).max(300).optional(),
+      halsCm: z.number().min(0).max(300).optional(),
+      kfaProzent: z.number().min(0).max(70).optional(),
+      updatedIso: z.string().max(80).optional(),
+    })).max(400),
+  });
+
+  app.post('/api/sync/umfaenge', auth, schreibLimit, async (req: AuthRequest, res) => {
+    const geparst = umfaengeSchema.safeParse(req.body);
+    if (!geparst.success) {
+      fehler(res, 'Umfangsdaten unvollständig oder ungültig.');
+      return;
+    }
+    let gespeichert = 0;
+    for (const u of geparst.data.eintraege) {
+      await db.query(
+        `INSERT INTO koerper_umfaenge (
+           user_id, tag_ymd, bauch_cm, brust_cm, bizeps_cm, oberschenkel_cm,
+           wade_cm, hals_cm, kfa_prozent, updated_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,COALESCE($10, now()))
+         ON CONFLICT (user_id, tag_ymd) DO UPDATE SET
+           bauch_cm = COALESCE(EXCLUDED.bauch_cm, koerper_umfaenge.bauch_cm),
+           brust_cm = COALESCE(EXCLUDED.brust_cm, koerper_umfaenge.brust_cm),
+           bizeps_cm = COALESCE(EXCLUDED.bizeps_cm, koerper_umfaenge.bizeps_cm),
+           oberschenkel_cm = COALESCE(EXCLUDED.oberschenkel_cm, koerper_umfaenge.oberschenkel_cm),
+           wade_cm = COALESCE(EXCLUDED.wade_cm, koerper_umfaenge.wade_cm),
+           hals_cm = COALESCE(EXCLUDED.hals_cm, koerper_umfaenge.hals_cm),
+           kfa_prozent = COALESCE(EXCLUDED.kfa_prozent, koerper_umfaenge.kfa_prozent),
+           updated_at = COALESCE(EXCLUDED.updated_at, now())`,
+        [req.userId, u.tagYmd, u.bauchCm ?? null, u.brustCm ?? null, u.bizepsCm ?? null,
+          u.oberschenkelCm ?? null, u.wadeCm ?? null, u.halsCm ?? null,
+          u.kfaProzent ?? null, u.updatedIso ?? null],
+      );
+      if (u.kfaProzent !== undefined) {
+        try {
+          const g = await db.query(
+            'SELECT gewicht_kg FROM koerper WHERE user_id = $1 AND gewicht_kg IS NOT NULL ORDER BY datum DESC LIMIT 1',
+            [req.userId],
+          );
+          const gewicht = g.rows[0]?.gewicht_kg;
+          if (gewicht !== undefined && gewicht !== null) {
+            await jobEinreihen(db, req.userId, 'body_composition', u.tagYmd, {
+              gewichtKg: Number(gewicht),
+              kfaProzent: u.kfaProzent,
+            });
+          }
+        } catch {
+          /* Queue-Fehler blockiert den Sync nicht. */
+        }
+      }
+      gespeichert += 1;
+    }
+    senden(res, 200, { gespeichert });
+  });
+
+  const verletzungsSchema = z.object({
+    eintraege: z.array(z.object({
+      clientId: z.string().min(6).max(80),
+      bereich: z.string().min(1).max(100),
+      vonYmd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      bisYmd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      notiz: z.string().max(4000).optional(),
+      geloescht: z.boolean().optional(),
+      updatedIso: z.string().max(80).optional(),
+    })).max(100),
+  });
+
+  app.post('/api/sync/verletzungen', auth, schreibLimit, async (req: AuthRequest, res) => {
+    const geparst = verletzungsSchema.safeParse(req.body);
+    if (!geparst.success) {
+      fehler(res, 'Verletzungsdaten unvollständig oder ungültig.');
+      return;
+    }
+    let gespeichert = 0;
+    for (const v of geparst.data.eintraege) {
+      await db.query(
+        `INSERT INTO verletzungen (
+           user_id, client_id, bereich, von_ymd, bis_ymd, notiz, updated_at, deleted_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7, now()),$8)
+         ON CONFLICT (user_id, client_id) DO UPDATE SET
+           bereich = EXCLUDED.bereich, von_ymd = EXCLUDED.von_ymd,
+           bis_ymd = EXCLUDED.bis_ymd, notiz = EXCLUDED.notiz,
+           updated_at = COALESCE(EXCLUDED.updated_at, now()), deleted_at = EXCLUDED.deleted_at`,
+        [req.userId, v.clientId, v.bereich, v.vonYmd, v.bisYmd ?? null,
+          v.notiz ?? null, v.updatedIso ?? null,
+          v.geloescht ? new Date().toISOString() : null],
+      );
+      gespeichert += 1;
+    }
+    senden(res, 200, { gespeichert });
+  });
+
+  /* ------------------------------------------- Garmin Write-Back Status */
+
+  app.get('/api/garmin/writeback', auth, async (req: AuthRequest, res) => {
+    senden(res, 200, await writebackUebersicht(db, req.userId));
+  });
+
+  app.post('/api/garmin/writeback', auth, schreibLimit, async (req: AuthRequest, res) => {
+    const ergebnis = await verarbeiteUserJobs(konfig, db, req.userId);
+    senden(res, 200, { ok: true, ...ergebnis, uebersicht: await writebackUebersicht(db, req.userId) });
+  });
+
+  /* ----------------------------------------------- KFA-Foto-Schätzung */
+
+  app.post('/api/vision/kfa', auth, schreibLimit, async (req: AuthRequest, res) => {
+    const koerper = req.body as Record<string, unknown>;
+    const bild = typeof koerper?.bildBase64 === 'string' ? koerper.bildBase64 : '';
+    if (!bild || bild.length < 100) {
+      fehler(res, 'Foto fehlt.');
+      return;
+    }
+    const zahl = (v: unknown): number | undefined =>
+      typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined;
+    try {
+      const ergebnis = await analysiereKfaFoto(bild, konfig, {
+        groesseCm: zahl(koerper.groesseCm),
+        gewichtKg: zahl(koerper.gewichtKg),
+        alter: zahl(koerper.alter),
+        geschlecht: typeof koerper.geschlecht === 'string' ? koerper.geschlecht : undefined,
+      });
+      senden(res, 200, ergebnis);
+    } catch (e) {
+      fehler(res, e instanceof Error ? e.message : 'Analyse fehlgeschlagen.');
+    }
   });
 
   registriereSyncV2({ app, db, auth, schreibLimit });

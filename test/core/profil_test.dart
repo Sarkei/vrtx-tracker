@@ -176,7 +176,7 @@ void main() {
       });
       expect(unbekannt.makroStyle, 'standard');
       expect(
-        ProfilDaten().copyWith(makroStyle: 'low_carb').makroStyle,
+        const ProfilDaten().copyWith(makroStyle: 'low_carb').makroStyle,
         'low_carb',
       );
     });

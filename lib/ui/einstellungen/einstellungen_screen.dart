@@ -543,11 +543,11 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
               beschreibung:
                   'Optionale Datenquelle für Schritte, Schlaf und Gesundheitswerte.',
             ),
-            Card(
+            const Card(
               child: ListTile(
-                leading: const Icon(Icons.sync_outlined),
-                title: const Text('Live-Sync'),
-                subtitle: const Text(
+                leading: Icon(Icons.sync_outlined),
+                title: Text('Live-Sync'),
+                subtitle: Text(
                     'Der Server ruft Garmin alle 10 Minuten ab; die App synchronisiert bei jedem Start, alle 5 Minuten im Vordergrund und beim Nach-unten-Ziehen von Dashboard und Gesundheit.'),
               ),
             ),
@@ -713,13 +713,30 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                               .read(einstellungenProvider.notifier)
                               .speichern(e.kopie(trainingsZeit: wert.trim()));
                           ben.konfiguriere(
-                            trainingsErinnerung: e.erinnereTraining,
+                            trainingsErinnerung: e.erinnereTraining && !e.urlaubsModus,
                             trainingsZeit: wert.trim(),
                             wasserErinnerung: e.erinnereWasser,
                           );
                         },
                       ),
                     ),
+                  SwitchListTile(
+                    secondary: const Icon(Icons.beach_access_outlined),
+                    title: const Text('Urlaubsmodus'),
+                    subtitle: const Text(
+                        'Pausiert den Trainingsplan und alle Erinnerungen.'),
+                    value: e.urlaubsModus,
+                    onChanged: (an) async {
+                      await ref
+                          .read(einstellungenProvider.notifier)
+                          .speichern(e.kopie(urlaubsModus: an));
+                      ben.konfiguriere(
+                        trainingsErinnerung: e.erinnereTraining && !an,
+                        trainingsZeit: e.trainingsZeit,
+                        wasserErinnerung: e.erinnereWasser,
+                      );
+                    },
+                  ),
                   SwitchListTile(
                     secondary: const Icon(Icons.water_drop_outlined),
                     title: const Text('Wassererinnerung'),
@@ -729,7 +746,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                           .read(einstellungenProvider.notifier)
                           .speichern(e.kopie(erinnereWasser: an));
                       ben.konfiguriere(
-                        trainingsErinnerung: e.erinnereTraining,
+                        trainingsErinnerung: e.erinnereTraining && !e.urlaubsModus,
                         trainingsZeit: e.trainingsZeit,
                         wasserErinnerung: an,
                       );

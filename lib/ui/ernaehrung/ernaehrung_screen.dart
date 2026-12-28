@@ -14,6 +14,7 @@ import '../../state/settings.dart';
 import '../common.dart';
 import 'ernaehrung_editor.dart';
 import 'hinzufuegen_screen.dart';
+import 'supplement_karte.dart';
 
 /// Ernährungstagebuch mit Datumsnavigation, schneller Erfassung, bearbeitbaren
 /// Einträgen, Mikro-Nährstoffen und wiederverwendbaren Mahlzeitenvorlagen.
@@ -230,6 +231,8 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
               const SizedBox(height: 12),
             ],
             if (syncStatus.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const SupplementKarte(),
               const SizedBox(height: 16),
               Text(syncStatus, style: Theme.of(context).textTheme.bodySmall),
             ],
@@ -581,7 +584,7 @@ class _RingPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final stroke = 13.0;
+    const stroke = 13.0;
     final radius = (size.shortestSide - stroke) / 2;
     final mitte = Offset(size.width / 2, size.height / 2);
     final trackPaint = Paint()

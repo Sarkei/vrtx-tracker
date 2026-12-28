@@ -274,6 +274,63 @@ class KoerperLogs extends Table {
   Set<Column> get primaryKey => {tagYmd};
 }
 
+class Supplements extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get clientId => text()();
+  TextColumn get name => text()();
+  RealColumn get dosisMg => real().nullable()();
+  BoolColumn get aktiv => boolean().withDefault(const Constant(true))();
+  BoolColumn get synced => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+}
+
+class SupplementLogs extends Table {
+  IntColumn get supplementId => integer()();
+  TextColumn get tagYmd => text()();
+  BoolColumn get genommen => boolean().withDefault(const Constant(false))();
+  BoolColumn get synced => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+  @override
+  Set<Column> get primaryKey => {supplementId, tagYmd};
+}
+
+@DataClassName('KoerperUmfang')
+class KoerperUmfange extends Table {
+  TextColumn get tagYmd => text()();
+  RealColumn get bauchCm => real().nullable()();
+  RealColumn get brustCm => real().nullable()();
+  RealColumn get bizepsCm => real().nullable()();
+  RealColumn get oberschenkelCm => real().nullable()();
+  RealColumn get wadeCm => real().nullable()();
+  RealColumn get halsCm => real().nullable()();
+  RealColumn get kfaProzent => real().nullable()();
+  BoolColumn get synced => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get updatedAt => dateTime()();
+  @override
+  Set<Column> get primaryKey => {tagYmd};
+}
+
+@DataClassName('Verletzung')
+class Verletzungen extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get clientId => text()();
+  TextColumn get bereich => text()();
+  TextColumn get vonYmd => text()();
+  TextColumn get bisYmd => text().nullable()();
+  TextColumn get notiz => text().nullable()();
+  BoolColumn get synced => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+}
+
+class Einstellungen extends Table {
+  TextColumn get schluessel => text()();
+  TextColumn get wert => text()();
+  @override
+  Set<Column> get primaryKey => {schluessel};
+}
+
 @DriftDatabase(tables: [
   WorkoutPlans,
   PlanDays,
@@ -291,6 +348,11 @@ class KoerperLogs extends Table {
   SyncTombstones,
   HealthDays,
   KoerperLogs,
+  Supplements,
+  SupplementLogs,
+  KoerperUmfange,
+  Verletzungen,
+  Einstellungen,
 ])
 class AppDb extends _$AppDb {
   AppDb(super.e);
@@ -311,11 +373,18 @@ class AppDb extends _$AppDb {
   }
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onUpgrade: (m, from, to) async {
+          if (from < 3) {
+            await m.createTable(supplements);
+            await m.createTable(supplementLogs);
+            await m.createTable(koerperUmfange);
+            await m.createTable(verletzungen);
+            await m.createTable(einstellungen);
+          }
           if (from < 2) {
             await m.addColumn(workoutPlans, workoutPlans.clientId);
             await m.addColumn(workoutPlans, workoutPlans.ziel);

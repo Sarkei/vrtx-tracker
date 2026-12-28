@@ -6,6 +6,7 @@ import type { Konfig } from './config.js';
 import type { DbClient } from './db.js';
 import { entschluesseln } from './krypto.js';
 import { garminFehlerKurz, tagVoll, type GarminEndpunktReport } from './garmin.js';
+import { verarbeiteUserJobs } from './garmin-write.js';
 import {
   schlafSpeichern,
   syncStatusSpeichern,
@@ -58,6 +59,9 @@ export async function tick(konfig: Konfig, db: DbClient): Promise<{ nutzer: numb
         const berichte: GarminEndpunktReport[] = [];
         const heute = await tagVoll(tokens, ymdHeute(), { leicht: plan.heuteLeicht }, refreshSpeichern);
         await tagSpeichern(db, userId, heute);
+        await verarbeiteUserJobs(konfig, db, userId).catch((e: unknown) => {
+          console.warn('[timer] Write-Back für Nutzer ' + userId + ' fehlgeschlagen:', garminFehlerKurz(e));
+        });
         await schlafSpeichern(db, userId, heute);
         berichte.push(...(heute.berichte ?? []).map((bericht) => ({
           ...bericht,

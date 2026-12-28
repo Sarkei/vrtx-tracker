@@ -236,6 +236,33 @@ class ApiClient {
     body: {'loeschungen': loeschungen},
   );
 
+  Future<Map<String, dynamic>> pushSupplements(
+    Map<String, dynamic> daten,
+  ) => _anfrage('POST', '/api/sync/supplements', body: daten);
+  Future<Map<String, dynamic>> pushUmfaenge(
+    List<Map<String, dynamic>> eintraege,
+  ) => _anfrage('POST', '/api/sync/umfaenge', body: {'eintraege': eintraege});
+  Future<Map<String, dynamic>> pushVerletzungen(
+    List<Map<String, dynamic>> eintraege,
+  ) => _anfrage('POST', '/api/sync/verletzungen', body: {'eintraege': eintraege});
+  Future<Map<String, dynamic>> writebackStatus() =>
+      _anfrage('GET', '/api/garmin/writeback');
+  Future<Map<String, dynamic>> writebackJetzt() =>
+      _anfrage('POST', '/api/garmin/writeback');
+  Future<Map<String, dynamic>> kfaFoto(
+    String bildBase64, {
+    int? groesseCm,
+    double? gewichtKg,
+    int? alter,
+    String? geschlecht,
+  }) =>
+      _anfrage('POST', '/api/vision/kfa', body: {
+        'bildBase64': bildBase64,
+        'groesseCm': groesseCm,
+        'gewichtKg': gewichtKg,
+        'alter': alter,
+        'geschlecht': geschlecht,
+      });
   Future<Map<String, dynamic>> pushKoerper(Map<String, dynamic> daten) =>
       _anfrage('POST', '/api/koerper', body: daten);
 }
