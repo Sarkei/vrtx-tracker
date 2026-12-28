@@ -1,12 +1,18 @@
 # Stand
 
-Datum: 27.12.2026.
+Datum: 28.12.2026.
 
 ## Version und Freigabe
 
-- App: 1.3.0+130 für den Tag v1.3.0.
-- Server: 1.3.0. Der produktive Short-SHA ist im Release-Nachweis festgehalten.
-- 1.3.0 bringt die 365-Tage-Garmin-Historie mit lokalem Reihen-Übernahm,
+- App: 1.4.0+140 für den Tag v1.4.0.
+- Server: 1.4.0. Der produktive Short-SHA ist im Release-Nachweis festgehalten.
+- 1.4.0 richtet die Navigation nach dem MCI-Vorbild aus (Dashboard, vereintes
+  Training mit Kraft- und Cardio-Umschalter, Ernährung, neuer Statistikbereich,
+  Gesundheit, Mehr) und macht Garmin zur Live-Datenquelle: Server-Takt alle 10
+  Minuten, App-Synchronisation bei Start, alle 5 Minuten im Vordergrund und per
+  Nach-unten-Ziehen. Das Dashboard zeigt Schlafstunden und Ruhepuls zusätzlich
+  in der Garmin-Kachelübersicht.
+- 1.3.0 brachte die 365-Tage-Garmin-Historie mit lokalem Reihen-Übernahm,
   das dynamische Kalorienziel aus gemessenem Verbrauch, Größe und Alter als
   editierbare Garmin-Vorschläge sowie sechs Makro-Stile mit Tageszielen in der
   Ernährungs-Ansicht. Android-APK, App Bundle, portable Windows-ZIP und

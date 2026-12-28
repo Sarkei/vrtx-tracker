@@ -207,12 +207,33 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: VrtxPage(
-          children: [
+        child: RefreshIndicator(
+          onRefresh: _garminSyncQuiet,
+          child: VrtxPage(
+            children: [
             const VrtxSeitenKopf(
               titel: 'Gesundheit und Körper',
               beschreibung:
                   'Erfasse deine eigenen Werte und sieh optionale Garmin-Daten an einem Ort.',
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  Icon(Icons.sync,
+                      size: 14,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Live-Sync mit Garmin: Server-Takt alle 10 Minuten, App-Takt alle 5 Minuten im Vordergrund. Ziehe nach unten zum sofortigen Abruf.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                    ),
+                  ),
+                ],
+              ),
             ),
             Card(
               child: Padding(
@@ -339,7 +360,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                     subtitle: const Text(
                         'Eigene GPS- und Cardio-Daten bleiben ohne Garmin nutzbar.'),
                     trailing: const Icon(Icons.arrow_forward),
-                    onTap: () => ref.read(appTabProvider.notifier).state = 2,
+                    onTap: () => ref.read(appTabProvider.notifier).state = 1,
                   ),
                 ],
               ),
@@ -451,9 +472,19 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
               ],
             ],
           ],
+          ),
         ),
       ),
     );
+  }
+
+  Future<void> _garminSyncQuiet() async {
+    try {
+      await garminSynchronisieren(ref);
+    } catch (_) {
+      // Pull-to-Refresh schluckt technische Fehler still; der naechste Takt
+      // oder der manuelle Abruf im Garmin-Panel meldet sie sichtbar.
+    }
   }
 }
 

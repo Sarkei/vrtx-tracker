@@ -1,10 +1,16 @@
 # Design Contract: VRTX Tracker Dark Lab
 
-Stand: 27.12.2026. Verbindliche visuelle Richtung für den aktuellen Umbau.
+Stand: 28.12.2026. Verbindliche visuelle Richtung für den aktuellen Umbau.
 Die frühere Richtung „Ruhige Präzision“ aus dem 1.1-Vertrag ist durch diese
 Dark-Lab-Fassung ersetzt.
 
 ## Richtung
+
+Die Navigation folgt dem MCI-Vorbild: Dashboard als Kommandozentrale, ein
+vereinter Trainingsbereich mit Kraft- und Cardio-Umschalter, Ernährung, ein
+eigener Statistikbereich für grafische Verläufe, die Garmin-Gesundheit und
+Einstellungen. Garmin ist die bevorzugte Live-Datenquelle (Server-Takt 10
+Minuten, App-Takt 5 Minuten im Vordergrund, Pull-to-Refresh).
 
 VRTX macht den aktuellen Trainingszustand und die nächste konkrete Handlung
 sofort erfassbar. Die Oberfläche ist ein kompaktes Arbeitswerkzeug, kein

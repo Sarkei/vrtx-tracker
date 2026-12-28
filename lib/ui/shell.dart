@@ -4,18 +4,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/widget_dienst.dart';
+import '../state/dienste.dart';
 import '../state/settings.dart';
-import 'cardio/cardio_screen.dart';
 import 'common.dart';
 import 'einstellungen/einstellungen_screen.dart';
 import 'ernaehrung/ernaehrung_screen.dart';
 import 'gesundheit/gesundheit_screen.dart';
 import 'start/start_screen.dart';
+import 'statistik/statistik_screen.dart';
 import 'training/aktive_trainingsleiste.dart';
 import 'training/training_hub_screen.dart';
 
-/// Navigationshülle mit Bottom Bar auf schmalen und Seitenschiene auf breiten
-/// Oberflächen. Sie wird erst nach Authentifizierung und Onboarding gezeigt.
+/// Navigationshülle im MCI-Stil: Dashboard, vereinigtes Training, Ernährung,
+/// Statistiken und Garmin-Gesundheit. Unten ziehen oder der 5-Minuten-Takt
+/// halten die Garmin-Daten aktuell, solange die App im Vordergrund ist.
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
 
@@ -29,25 +31,38 @@ class _AppShellState extends ConsumerState<AppShell> {
   static const _seiten = [
     StartScreen(),
     TrainingHubScreen(),
-    CardioScreen(),
     ErnaehrungScreen(),
+    StatistikScreen(),
     GesundheitScreen(),
     EinstellungenScreen(),
   ];
 
   static const _eintraege = [
-    (Icons.today_outlined, Icons.today, 'Start'),
+    (Icons.space_dashboard_outlined, Icons.space_dashboard, 'Dashboard'),
     (Icons.fitness_center_outlined, Icons.fitness_center, 'Training'),
-    (Icons.directions_run_outlined, Icons.directions_run, 'Cardio'),
     (Icons.restaurant_outlined, Icons.restaurant, 'Ernährung'),
-    (Icons.monitor_heart_outlined, Icons.monitor_heart, 'Werte'),
+    (Icons.insights_outlined, Icons.insights, 'Statistik'),
+    (Icons.monitor_heart_outlined, Icons.monitor_heart, 'Gesundheit'),
     (Icons.settings_outlined, Icons.settings, 'Mehr'),
   ];
+
+  Timer? _liveTakt;
 
   @override
   void initState() {
     super.initState();
     unawaited(WidgetDienst.initialisieren());
+    _liveTakt = Timer.periodic(const Duration(minutes: 5), (_) {
+      if (!mounted) return;
+      if (!ref.read(einstellungenProvider).garminVerbunden) return;
+      unawaited(garminSynchronisieren(ref));
+    });
+  }
+
+  @override
+  void dispose() {
+    _liveTakt?.cancel();
+    super.dispose();
   }
 
   void _waehlen(int index) {

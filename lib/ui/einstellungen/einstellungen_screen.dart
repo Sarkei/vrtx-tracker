@@ -539,10 +539,19 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
               ),
             ),
             const VrtxAbschnitt(
-              'Garmin',
+              'Garmin und Live-Sync',
               beschreibung:
                   'Optionale Datenquelle für Schritte, Schlaf und Gesundheitswerte.',
             ),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.sync_outlined),
+                title: const Text('Live-Sync'),
+                subtitle: const Text(
+                    'Der Server ruft Garmin alle 10 Minuten ab; die App synchronisiert bei jedem Start, alle 5 Minuten im Vordergrund und beim Nach-unten-Ziehen von Dashboard und Gesundheit.'),
+              ),
+            ),
+            const SizedBox(height: 16),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(20),

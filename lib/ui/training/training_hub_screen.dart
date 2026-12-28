@@ -13,8 +13,16 @@ import 'template_editor_screen.dart';
 import 'training_screen.dart' show PlanEditorScreen;
 
 /// Dark-Lab-Trainingszentrale: aktive Einheit, Vorlagen, Pläne und Verlauf.
-class TrainingHubScreen extends ConsumerWidget {
+class TrainingHubScreen extends ConsumerStatefulWidget {
   const TrainingHubScreen({super.key});
+
+  @override
+  ConsumerState<TrainingHubScreen> createState() =>
+      _TrainingHubScreenState();
+}
+
+class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
+  String _bereich = 'kraft';
   static const _wochentage = [
     'Montag',
     'Dienstag',
@@ -115,7 +123,46 @@ class TrainingHubScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(
+                      value: 'kraft',
+                      icon: Icon(Icons.fitness_center_outlined),
+                      label: Text('Kraft')),
+                  ButtonSegment(
+                      value: 'cardio',
+                      icon: Icon(Icons.directions_run_outlined),
+                      label: Text('Cardio')),
+                ],
+                selected: {_bereich},
+                onSelectionChanged: (auswahl) =>
+                    setState(() => _bereich = auswahl.first),
+              ),
+            ),
+            Expanded(
+              child: IndexedStack(
+                index: _bereich == 'kraft' ? 0 : 1,
+                children: [
+                  _kraftSeite(context),
+                  const CardioScreen(),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _kraftSeite(BuildContext context) {
     final aktiv = ref.watch(aktiveSessionProvider);
     final vorlagen = ref.watch(trainingsVorlagenProvider);
     final plaene = ref.watch(plaeneProvider);
@@ -123,20 +170,13 @@ class TrainingHubScreen extends ConsumerWidget {
     final syncStatus = ref.watch(syncStatusProvider);
     final aktiveSession = aktiv.valueOrNull;
 
-    return Scaffold(
-      body: SafeArea(
-        child: VrtxPage(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-          children: [
+    return VrtxPage(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      children: [
             VrtxSeitenKopf(
               titel: 'Training',
               beschreibung:
                   'Trainiere frei, nach Vorlage oder mit einem adaptiven Wochenplan. Deine aktive Einheit bleibt gespeichert.',
-              aktion: IconButton.filledTonal(
-                tooltip: 'Cardio öffnen',
-                onPressed: () => _open(context, const CardioScreen()),
-                icon: const Icon(Icons.directions_run),
-              ),
             ),
             if (aktiveSession != null)
               Container(
@@ -401,8 +441,6 @@ class TrainingHubScreen extends ConsumerWidget {
                   child: Text(syncStatus,
                       style: Theme.of(context).textTheme.bodySmall)),
           ],
-        ),
-      ),
     );
   }
 }

@@ -5,6 +5,27 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
 
 ## [Unreleased]
 
+## [1.4.0], 28.12.2026
+
+### Geändert
+- Navigation im MCI-Stil: Dashboard, vereintes Training (Kraft und Cardio in
+  einem Bereich mit Umschalter), Ernährung, neuer Bereich Statistiken,
+  Gesundheit und Mehr. Das Dashboard erhielt den MCI-Aufbau mit
+  Kennzahlenübersicht, Trainingskarte und Garmin-Kacheln für Schlaf und
+  Ruhepuls.
+- Training und Cardio sind keine getrennten Tabs mehr; Cardio ist im
+  Trainingsbereich über den Umschalter erreichbar.
+
+### Hinzugefügt
+- Neuer Statistikbereich: Kennzahlenübersicht (Ø Schritte, Ø Schlaf, Ø
+  Verbrauch, Einheiten) und Verläufe für Schritte, Kalorienverbrauch, Schlaf,
+  Ruhepuls sowie abgeschlossene Einheiten pro Woche, jeweils für 7, 30, 90
+  und 365 Tage.
+- Garmin-Live-Sync: Der Server ruft den heutigen Tag jetzt alle 10 Minuten ab
+  (zuvor 30). Die App synchronisiert bei jedem Start, zusätzlich alle 5
+  Minuten im Vordergrund sowie über Nach-unten-Ziehen auf Dashboard und
+  Gesundheit.
+
 ## [1.3.0], 27.12.2026
 
 ### Hinzugefügt

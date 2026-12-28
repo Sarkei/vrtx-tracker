@@ -1,5 +1,5 @@
 /**
- * Hintergrundzeitplan: heute alle 30 Minuten, vollständige Werte und gestern
+ * Hintergrundzeitplan: heute alle 10 Minuten, vollständige Werte und gestern
  * nur alle sechs Stunden. Ohne gültige Tokens wird nie neu angemeldet.
  */
 import type { Konfig } from './config.js';
@@ -98,10 +98,10 @@ export async function tick(konfig: Konfig, db: DbClient): Promise<{ nutzer: numb
 }
 
 export function starteHintergrundZeitplan(konfig: Konfig, db: DbClient): void {
-  const alle30 = setInterval(() => {
+  const alle10 = setInterval(() => {
     void tick(konfig, db);
-  }, 30 * 60_000);
-  alle30.unref();
+  }, 10 * 60_000);
+  alle10.unref();
   /* Erster Lauf fünf Sekunden nach dem Start, damit der Health-Poll zuerst grün sieht. */
   setTimeout(() => {
     void tick(konfig, db);

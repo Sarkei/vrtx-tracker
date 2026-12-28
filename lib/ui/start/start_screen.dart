@@ -80,8 +80,10 @@ class StartScreen extends ConsumerWidget {
 
     return Scaffold(
       body: SafeArea(
-        child: VrtxPage(
-          children: [
+        child: RefreshIndicator(
+          onRefresh: () => _garminSyncQuiet(ref),
+          child: VrtxPage(
+            children: [
             VrtxSeitenKopf(
               titel: '$gruss, $name.',
               beschreibung:
@@ -105,7 +107,7 @@ class StartScreen extends ConsumerWidget {
               kohlenhydrate: kohlenhydrate,
               fett: fett,
               mahlzeiten: eintraege.length,
-              onPressed: () => ref.read(appTabProvider.notifier).state = 3,
+              onPressed: () => ref.read(appTabProvider.notifier).state = 2,
             ),
             const SizedBox(height: 16),
             _KoerperKarte(
@@ -119,7 +121,7 @@ class StartScreen extends ConsumerWidget {
               const VrtxAbschnitt('Letzte Aktivität'),
               _LetzteAktivitaet(
                 aktivitaet: cardio.valueOrNull!.first,
-                onPressed: () => ref.read(appTabProvider.notifier).state = 2,
+                onPressed: () => ref.read(appTabProvider.notifier).state = 1,
               ),
             ],
             if (e.garminVerbunden) ...[
@@ -146,7 +148,7 @@ class StartScreen extends ConsumerWidget {
               else ...[
                 LayoutBuilder(
                   builder: (context, constraints) => GridView.count(
-                    crossAxisCount: constraints.maxWidth < 560 ? 2 : 4,
+                    crossAxisCount: constraints.maxWidth < 560 ? 2 : 3,
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     mainAxisSpacing: 12,
@@ -175,8 +177,38 @@ class StartScreen extends ConsumerWidget {
                         label: 'Body Battery',
                         wert: tag.bbMax == null ? '-' : '${tag.bbMax} %',
                       ),
+                      VrtxKennzahl(
+                        icon: Icons.bedtime,
+                        label: 'Schlaf',
+                        wert: tag.schlafDauerS == null
+                            ? '-'
+                            : '${(tag.schlafDauerS! / 3600).toStringAsFixed(1)} h',
+                      ),
+                      VrtxKennzahl(
+                        icon: Icons.favorite_border,
+                        label: 'Ruhepuls',
+                        wert: tag.hfRuhe == null ? '-' : '${tag.hfRuhe} bpm',
+                      ),
                     ],
                   ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(Icons.sync,
+                        size: 14,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Live-Sync mit Garmin: Server-Takt alle 10 Minuten, App-Takt alle 5 Minuten im Vordergrund. Ziehe diese Seite nach unten zum sofortigen Abruf.',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color:
+                                  Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                      ),
+                    ),
+                  ],
                 ),
                 if (_hatTagesform(tag)) ...[
                   const SizedBox(height: 12),
@@ -185,9 +217,19 @@ class StartScreen extends ConsumerWidget {
               ],
             ],
           ],
+          ),
         ),
       ),
     );
+  }
+
+  static Future<void> _garminSyncQuiet(WidgetRef ref) async {
+    try {
+      await garminSynchronisieren(ref);
+    } catch (_) {
+      // Pull-to-Refresh schluckt technische Fehler; der naechste Takt
+      // oder ein manueller Abruf meldet sie sichtbar.
+    }
   }
 
   static String _zahl(Object? wert) => wert == null ? '-' : '$wert';
