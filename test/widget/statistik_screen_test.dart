@@ -42,10 +42,10 @@ void main() {
     );
 
     expect(find.text('Statistiken'), findsOneWidget);
-    expect(find.text('Ø Schritte pro Tag'), findsOneWidget);
-    expect(find.text('Ø Schlaf pro Tag'), findsOneWidget);
-    expect(find.text('Ø Verbrauch pro Tag'), findsOneWidget);
-    expect(find.text('Einheiten im Bereich'), findsOneWidget);
+    expect(find.text('Ø Schritte/Tag'), findsOneWidget);
+    expect(find.text('Ø Schlaf/Tag'), findsOneWidget);
+    expect(find.text('Ø kcal/Tag'), findsOneWidget);
+    expect(find.text('Einheiten'), findsOneWidget);
     expect(find.text('Schritte pro Tag'), findsOneWidget);
     expect(find.text('Kalorienverbrauch pro Tag'), findsOneWidget);
     expect(find.text('Schlaf pro Tag'), findsOneWidget);

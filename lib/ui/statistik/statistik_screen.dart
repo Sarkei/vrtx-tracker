@@ -121,6 +121,9 @@ class _StatistikScreenState extends ConsumerState<StatistikScreen> {
 
   static DateTime? _alsDatum(String wert) => DateTime.tryParse(wert);
 
+  static String _gruppiert(int wert) => wert.toString().replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'), '.');
+
   Widget _kennzahlenUebersicht(
       List<HealthDay> fenster, List<WorkoutSession> einheiten) {
     final schritte = [
@@ -148,28 +151,28 @@ class _StatistikScreenState extends ConsumerState<StatistikScreen> {
         children: [
           VrtxKennzahl(
             icon: Icons.directions_walk,
-            label: 'Ø Schritte pro Tag',
+            label: 'Ø Schritte/Tag',
             wert: schritte.isEmpty
                 ? '-'
-                : durchschnitt(schritte).round().toString(),
+                : _gruppiert(durchschnitt(schritte).round()),
           ),
           VrtxKennzahl(
             icon: Icons.bedtime_outlined,
-            label: 'Ø Schlaf pro Tag',
+            label: 'Ø Schlaf/Tag',
             wert: schlaf.isEmpty
                 ? '-'
-                : '${durchschnitt(schlaf).toStringAsFixed(1)} h',
+                : '${durchschnitt(schlaf).toStringAsFixed(1).replaceAll('.', ',')} h',
           ),
           VrtxKennzahl(
             icon: Icons.local_fire_department_outlined,
-            label: 'Ø Verbrauch pro Tag',
+            label: 'Ø kcal/Tag',
             wert: verbrauch.isEmpty
                 ? '-'
-                : '${durchschnitt(verbrauch).round()} kcal',
+                : _gruppiert(durchschnitt(verbrauch).round()),
           ),
           VrtxKennzahl(
             icon: Icons.fitness_center_outlined,
-            label: 'Einheiten im Bereich',
+            label: 'Einheiten',
             wert: '${einheiten.length}',
           ),
         ],
