@@ -4,8 +4,11 @@ Datum: 28.12.2026.
 
 ## Version und Freigabe
 
-- App: 1.6.0+160 für den Tag v1.6.0. Server 1.6.0 (Schema-Version 4, Write-Back).
+- App: 1.7.0+170 für den Tag v1.7.0. Server bleibt unverändert 1.6.0 (Schema-Version 4, Write-Back).
 - Server: 1.6.0. Der produktive Short-SHA ist im Release-Nachweis festgehalten.
+- 1.7.0 trennt Vital und Trainingsstatistiken, ergänzt Garmin-Vollbilddetails,
+  vereinheitlicht den Gesamtverbrauch und überarbeitet Suche, Kamera, Scanner,
+  Plangenerator und Akzentfarben. Backend-Code und App-Symbole bleiben unverändert.
 - 1.6.0 bringt die getrennte Auswertung für Training und Gesundheit/Erholung,
   responsive Detail-Sheets, beschriftete interaktive Diagramme, eine ruhigere
   Gesundheitsseite, daten-erhaltende Datumsmigration und die getrennte Übernahme
@@ -36,6 +39,41 @@ Datum: 28.12.2026.
 - Commit, Push, Tag, Release, Backend-Deploy und Downloads-Hub wurden für
   1.6.0 am 28.12.2026 ausdrücklich freigegeben. Die Aufnahme des portablen ZIP
   in den Downloads-Hub war bereits am 27.12.2026 freigegeben und bestanden.
+- Commit, Push, Tag, GitHub-Release mit nativen Downloads und Downloads-Hub-
+  Verifikation sind für 1.7.0 ausdrücklich freigegeben. Kein Play-Store-Release,
+  kein Backend-Deploy und keine Änderung an App-Icon oder Hub-Symbol.
+
+
+## Release 1.7.0: Vital, Statistiken und zuverlässige Erfassung
+
+- Die fünf Hauptreiter trennen Start, Training, Essen, Vital und Statistiken.
+  Einstellungen sind eine Vollbildroute über ein gemeinsames Zahnrad.
+- Vital priorisiert den Heute-Block und bündelt Garmin-Tagesdaten. Jede
+  Garmin-Kachel öffnet eine Vollbilddetailseite mit zugehörigen Werten,
+  Zeitraum, Diagramm und vorhandener Historie. Statistiken enthält nur Training.
+- Dashboard, Ernährung und Android-Widget verwenden den Garmin-Gesamtverbrauch.
+  Das Essensbudget bleibt Ziel minus Aufnahme. Es gibt keine erfundenen
+  Intrady-Zeitreihen; der Tageswert folgt der vorhandenen Synchronisation.
+- Die Ernährungssuche reagiert während der Eingabe mit Debounce und
+  Revisionsschutz. Foto startet direkt die Kamera. Der Scanner kontrolliert
+  Lifecycle und Controller-Wechsel und zeigt Fehler statt Schwarz.
+- Der Plangenerator ist eine Vollbildseite mit Ruhetagen und direktem
+  Planeditor-Übergang. Orange und Rot sind rechnerisch und visuell getrennt,
+  die Akzentflächen messen 48 × 48 px.
+- Finaler Quelltext-Nachweis: 33 geänderte oder neue Dart-Dateien formatiert
+  und geprüft, BuildRunner mit 48 Ausgaben, 156/156 Flutter-Tests und 150/150
+  visuelle Tests ohne Update-Modus. Alle 224 Golden-Hashes blieben stabil.
+  Analyse mit 0 Fehlern, 0 Warnungen und 58 bekannten Deprecation-Infos.
+- Backend mit frischem `npm ci`, TypeScript, Build, 63/63 Tests und
+  `npm audit` mit 0 Schwachstellen. Actionlint, `git diff --check`,
+  statische Callback-Inventur und Gitleaks ohne Befund.
+- Vier weitere Korrekturzyklen in der Abschlussphase: Cardio-Einstellungen-
+  Zugang, deterministische Onboarding-Testdatenbank, vollständige Golden-
+  Übernahme und zwei Lint-Korrekturen. Der finale Gesamtzyklus wurde danach
+  vollständig wiederholt und bestand ohne Update-Modus.
+- Offen bleiben physische Android-/Windows-Tests, echte Kamera- und
+  Barcode-Nutzung, echte Netzwerkwiederholung, echter Garmin-Login und
+  Liveabnahme sowie eine formale Fokus- und Tastaturprüfung.
 
 ## Release 1.6.0: Auswertung und Gesundheit
 
@@ -74,7 +112,7 @@ Datum: 28.12.2026.
 
 - Zentraler Einstieg mit Garmin-Login und MFA sowie VRTX-Registrierung,
   VRTX-Login und rein lokaler Nutzung.
-- Vierstufiges Onboarding, personalisiertes Profil, Kalorienziel und
+- Fünfstufiges Onboarding, personalisiertes Profil, Kalorienziel und
   identitätsspezifische lokale Datenbanken.
 - Trainingsbibliothek, wiederverwendbare Vorlagen, regelbasierter Plangenerator,
   persistent angelegte Trainingseinheiten, Resume über die aktive

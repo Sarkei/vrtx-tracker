@@ -4,37 +4,69 @@ Stand: 28.12.2026. Der erste Abschnitt beschreibt den aktuellen, geprüften
 Arbeitsstand. Die späteren Abschnitte halten das Bestandsprodukt und historische
 Release-Abnahmen fest. PLAN-2.0 beschreibt das weitergehende Zielbild.
 
-## Aktueller Arbeitsstand: Auswertung und Gesundheit
+## Aktueller Arbeitsstand: Vital, Statistiken und Erfassung
 
-Status: App 1.6.0+160 und Backend 1.6.0. Release 1.6.0 einschließlich Commit,
-Push, Tag, nativer Builds, Downloads-Hub und Backend-Deploy ist freigegeben.
+Status: App 1.7.0+170 und unverändertes Backend 1.6.0. Release 1.7.0 einschließlich
+Commit, Push, Tag, nativer Downloads und Downloads-Hub-Verifikation ist freigegeben.
+Ein Backend-Deploy und ein Play-Store-Release sind nicht Bestandteil.
 
-Die bisherige Statistik heißt jetzt „Auswertung“, weil sie Training, Schlaf,
-Gesundheit und Erholung gemeinsam auswertet. Die Bereiche 7 Tage, 30 Tage,
-90 Tage und 12 Monate trennen „Training“ und „Gesundheit und Erholung“.
-Kennzahlen, Muskelgruppen und Diagramme öffnen responsive Detail-Sheets.
-Linien- und Balkendiagramme besitzen Datums- und Werteachsen, Einheiten,
-Raster, Tooltips und Einzelwertdetails. Die Muskelgruppenauswertung folgt dem
-gewählten Zeitraum und gibt keine irreführende allgemeine Wochenempfehlung.
+Die fünf Hauptreiter lauten Start, Training, Essen, Vital und Statistiken.
+Einstellungen öffnen über ein gemeinsames Zahnrad als Vollbildroute. Vital
+priorisiert den heutigen Tag und bündelt die Garmin-Tagesdaten. Statistiken
+enthält ausschließlich Trainingseinheiten, Trainingszeit, Muskelgruppen und
+Wochenumfang. Eigene Messungen bleiben ein separater sekundärer Bereich.
 
-Die Gesundheitsseite ist in „Heute“, „Erfassen und Verwalten“ und „Garmin“
-gegliedert. Erfassungsformulare sind standardmäßig eingeklappt. Gesundheits-
-und Aktivitätsdetails verwenden deutsche Zahlenformate und eindeutige
-Einheiten. „Serververlauf laden“ importiert ausschließlich den vorhandenen
-VRTX-Serverbestand über `GET /api/garmin/reihe` und löst keinen externen
-Garmin-Abruf aus. „Bei Garmin aktualisieren“ und der optionale einjährige
-Abruf bleiben separate, ausdrücklich externe Aktionen. Gespeicherte
-Aktivitäten bleiben über ein angemeldetes VRTX-Konto auch bei getrennter
-Garmin-Verbindung abrufbar.
+Jede Garmin-Kachel öffnet eine Vollbilddetailseite mit aktuellem Tageswert,
+zugehörigen Werten, Zeitraum, beschriftetem Diagramm und vorhandener Historie.
+Die App erhält Tageswerte, keine Intrady-Zeitreihen. Es werden keine stündlichen
+Verläufe erfunden oder interpoliert. Die Aktualisierung folgt der vorhandenen
+Synchronisation, typischerweise im 5-Minuten-App-Takt, und ist keine
+kontinuierliche Direktverbindung zur Uhr.
 
-Das lokale Drift-Schema 4 vereinigt kanonische und ISO-Datumsschlüssel
-daten-erhaltend. Leere Importfelder löschen keine Nicht-null-Bestandswerte;
-auch ein älterer Import darf neue Nicht-null-Werte übernehmen, während der
-jeweils neueste `aktualisiert`-Zeitstempel erhalten bleibt. Die Datumsprüfung
-akzeptiert nur echte Kalendertage und strikte ISO-Zeitstempel. PostgreSQL-
-DATE-Werte werden serverseitig als unveränderte Kalendertage gelesen.
+Dashboard, Ernährung und Android-Widget verwenden denselben Garmin-Gesamtverbrauch.
+Das Essensbudget bleibt separat und berechnet sich als Ziel minus aufgenommene
+Kalorien. Ein fehlender Garmin-Wert entfernt den Widget-Wert, ein echter Wert 0
+bleibt erhalten. Widget-Aktualisierungen folgen auch Provider-Änderungen.
 
-## Verifikation von Release 1.6.0
+Die Lebensmittelsuche zeigt während der Eingabe nach kurzer Verzögerung lokale
+und Online-Treffer und verwirft veraltete Antworten. Foto öffnet direkt einmalig
+die Kamera, Galerie bleibt eine Alternative. Der Barcode-Scanner kontrolliert
+Lifecycle und Controller-Wechsel und zeigt Lade-, Berechtigungs-, Fehler- und
+Wiederholungszustände statt eines schwarzen Standardbildes.
+
+Der Trainingsplangenerator ist eine Vollbildseite mit getrennter Konfiguration,
+Vorschau und Speicherung. Trainingstage werden mit Ruhetagen verteilt. Nach dem
+Speichern öffnet direkt der vorhandene Planeditor. Orange und Rot verwenden in
+beiden Designs eindeutige Farbwerte; alle Akzent-Auswahlflächen messen
+48 × 48 px.
+
+## Verifikation von Release 1.7.0
+
+Vor Commit und Tag wurden mit Flutter 3.50.4 und Dart 3.14.4 alle 33
+geänderten oder neuen Dart-Dateien formatiert und ohne weitere Änderung
+geprüft. `flutter pub get --enforce-lockfile`, BuildRunner mit 48 Ausgaben,
+`flutter analyze --no-fatal-infos` und `git diff --check` waren erfolgreich.
+Die Analyse meldet 0 Fehler, 0 Warnungen und 58 bekannte Deprecation-Infos.
+156/156 Flutter-Tests und 150/150 visuelle Tests bestanden ohne Update-Modus.
+Alle 224 Golden-Hashes waren vor und nach dem Lauf byteidentisch.
+
+Der Backend-Nachlauf bestand frisches `npm ci`, TypeScript, Build, 63/63 Tests
+und `npm audit` mit 0 Schwachstellen. Actionlint, die statische Inventur von
+204 UI-Callbacks, `git diff --check` und Gitleaks waren ohne Befund.
+
+Die Abschlussphase umfasste vier weitere Korrekturzyklen: den fehlenden
+Einstellungen-Zugang in Cardio, die deterministische Onboarding-Testdatenbank,
+die bei der Sichtprüfung entdeckte unvollständige Golden-Übernahme und zwei
+Lint-Korrekturen im visuellen Testcode. Nach jeder produktseitigen Korrektur
+wurde der vollständige Zyklus wiederholt. Der abschließende Cardio-Kontaktabzug
+mit zehn Ansichten und sechs Onboarding-Übersichten mit allen 66
+Kopfänderungen wurden tatsächlich geöffnet und sichtgeprüft.
+
+Native Workflows, Release-Artefakte und die Downloads-Hub-Anzeige werden in der
+Release-Pipeline gesondert gegen die tatsächlich ausgelieferten Dateien
+geprüft. Physische Geräte-, Kamera-, Widget- und Garmin-Livetests bleiben offen.
+
+## Historischer Verifikationsabschnitt Release 1.6.0
 
 Am 28.12.2026 bestanden 134/134 Flutter-Tests, 76/76 visuelle Tests mit 176
 stabilen Goldens und 63/63 Backend-Tests nach frischem `npm ci`. BuildRunner,
@@ -113,24 +145,23 @@ Training, Cardio, Ernährung, Körperdaten und Erinnerungen funktionieren lokal.
 ## Aktueller sichtbarer Umfang
 
 1. Initialisierung, zentrales Routing und drei getrennte Zugänge.
-2. Vierstufiges Onboarding mit Validierung und modusspezifischem Abschluss.
+2. Fünfstufiges Onboarding mit Validierung und modusspezifischem Abschluss.
 3. Personalisierte Startseite mit lokalen Inhalten und optionalem Garmin-Bereich.
 4. Trainingsbibliothek, Vorlageneditor, Plangenerator, persistente Einheiten,
    Resume, Satzbearbeitung, Pausen und Verlauf.
 5. Regelbasierte adaptive Empfehlungen und Progressive Overload nach erfasstem
    Trainingsfeedback. Schmerzen und Warnsignale führen nicht zu automatisch
    höherer Belastung.
-6. Ernährungstagebuch mit vier Mahlzeiten, Schnellerfassung, Portionen,
-   Mikro-Nährstoffen, Bearbeiten, Verschieben, Löschen und Mahlzeitenvorlagen.
-7. Auswertung mit getrennten Trainings- und Gesundheitsbereichen, wählbaren
-   Zeiträumen, interaktiven Diagrammen, Muskelgruppen und Detail-Sheets.
-8. Ruhige Gesundheitsseite mit Tageswerten, einklappbarer Erfassung, lokalen
-   Körper-, Wasser-, Trainings- und Cardio-Inhalten sowie getrennten Aktionen
-   für VRTX-Serverbestand und externen Garmin-Abruf.
-9. Dark-Lab-Darstellung, responsive Navigation mit Kurztiteln unter 420 px und
-   aktive Trainingsleiste.
-10. Einstellungen für Profil, VRTX-Konto und Sync, Garmin, Erinnerungen,
-    Darstellung, Onboarding und Abmeldung.
+6. Ernährungstagebuch mit vier Mahlzeiten, Echtzeit-Suche, Portionen,
+   Mikro-Nährstoffen, Kamera, Barcode, Bearbeiten, Verschieben, Löschen und
+   Mahlzeitenvorlagen.
+7. Statistiken ausschließlich für Trainingseinheiten, Trainingszeit,
+   Muskelgruppen und Wochenumfang.
+8. Vital mit Garmin-Tageswerten, Vollbilddetails, Zeiträumen und Historien sowie
+   separater eigener Messung und getrennten Server- und Garmin-Aktionen.
+9. Dark-Lab-Darstellung, fünf responsive Hauptreiter und aktive Trainingsleiste.
+10. Einstellungen als Vollbildroute für Profil, VRTX-Konto und Sync, Garmin,
+    Erinnerungen, Darstellung, Onboarding und Abmeldung.
 
 ## Konten und Daten
 

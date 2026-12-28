@@ -1,13 +1,16 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/util.dart';
 import '../services/widget_dienst.dart';
+import '../state/app_state.dart';
 import '../state/dienste.dart';
 import '../state/settings.dart';
 import 'common.dart';
-import 'einstellungen/einstellungen_screen.dart';
+import 'einstellungen/einstellungen_action.dart';
 import 'ernaehrung/ernaehrung_screen.dart';
 import 'gesundheit/gesundheit_screen.dart';
 import 'start/start_screen.dart';
@@ -15,9 +18,8 @@ import 'statistik/statistik_screen.dart';
 import 'training/aktive_trainingsleiste.dart';
 import 'training/training_hub_screen.dart';
 
-/// Navigationshülle im MCI-Stil: Dashboard, vereinigtes Training, Ernährung,
-/// Auswertung und Garmin-Gesundheit. Unten ziehen oder der 5-Minuten-Takt
-/// halten die Garmin-Daten aktuell, solange die App im Vordergrund ist.
+/// Navigationshuelle mit fuenf klaren Hauptbereichen. Einstellungen ist eine
+/// eigene Vollbildroute und belegt keinen engen Bottom-Navigation-Platz.
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
 
@@ -32,27 +34,22 @@ class _AppShellState extends ConsumerState<AppShell> {
     StartScreen(),
     TrainingHubScreen(),
     ErnaehrungScreen(),
-    StatistikScreen(),
     GesundheitScreen(),
-    EinstellungenScreen(),
+    StatistikScreen(),
   ];
 
   static const _eintraege = [
-    (Icons.space_dashboard_outlined, Icons.space_dashboard, 'Dashboard'),
-    (Icons.fitness_center_outlined, Icons.fitness_center, 'Training'),
-    (Icons.restaurant_outlined, Icons.restaurant, 'Ernährung'),
-    (Icons.insights_outlined, Icons.insights, 'Auswertung'),
-    (Icons.monitor_heart_outlined, Icons.monitor_heart, 'Gesundheit'),
-    (Icons.settings_outlined, Icons.settings, 'Mehr'),
+    (Icons.space_dashboard_outlined, Icons.space_dashboard, 'Start', 'Start'),
+    (
+      Icons.fitness_center_outlined,
+      Icons.fitness_center,
+      'Training',
+      'Training',
+    ),
+    (Icons.restaurant_outlined, Icons.restaurant, 'Ernährung', 'Essen'),
+    (Icons.monitor_heart_outlined, Icons.monitor_heart, 'Vital', 'Vital'),
+    (Icons.insights_outlined, Icons.insights, 'Statistiken', 'Statistiken'),
   ];
-
-  static String _kurzTitel(String titel) => switch (titel) {
-    'Dashboard' => 'Start',
-    'Ernährung' => 'Essen',
-    'Auswertung' => 'Werte',
-    'Gesundheit' => 'Vital',
-    _ => titel,
-  };
 
   Timer? _liveTakt;
 
@@ -64,6 +61,9 @@ class _AppShellState extends ConsumerState<AppShell> {
       if (!mounted) return;
       if (!ref.read(einstellungenProvider).garminVerbunden) return;
       unawaited(garminSynchronisieren(ref));
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_widgetsAktualisieren());
     });
   }
 
@@ -77,31 +77,70 @@ class _AppShellState extends ConsumerState<AppShell> {
     ref.read(appTabProvider.notifier).state = index;
   }
 
-  Widget _navigationZiel(int index, double breite) {
-    final eintrag = _eintraege[index];
-    final ziel = NavigationDestination(
-      icon: Icon(eintrag.$1),
-      selectedIcon: Icon(eintrag.$2),
-      label: breite < 420 ? _kurzTitel(eintrag.$3) : eintrag.$3,
-      tooltip: eintrag.$3,
+  Future<void> _widgetsAktualisieren() async {
+    final datum = ymd(clock.now());
+    final tag = ref.read(gesundheitHeuteProvider).valueOrNull;
+    final eintraege = ref.read(tagebuchProvider(datum)).valueOrNull ?? [];
+    final e = ref.read(einstellungenProvider);
+    final plaene =
+        ref.read(plaeneProvider).valueOrNull ?? const <PlanMitTagen>[];
+    final trainingHeute = [
+      for (final eintrag in plaene)
+        for (final tag in eintrag.tage)
+          if (tag.weekday == clock.now().weekday) (eintrag.plan, tag),
+    ];
+    await WidgetDienst.trainingAktualisieren(
+      titel: trainingHeute.isEmpty
+          ? 'Kein Training geplant'
+          : trainingHeute.first.$1.name,
+      details: trainingHeute.isEmpty
+          ? 'Ruhetag'
+          : '${trainingHeute.first.$2.label ?? 'Geplante Trainingseinheit'}\n'
+                '${trainingHeute.length > 1 ? '+ ${trainingHeute.length - 1} weitere Einheiten' : ''}',
     );
-    if (breite >= 420) return ziel;
-    return Semantics(
-      button: true,
-      label: eintrag.$3,
-      onTap: () => _waehlen(index),
-      child: ExcludeSemantics(child: ziel),
+    await WidgetDienst.tagesformAktualisieren(
+      schritte: tag?.schritte,
+      kcalGesamt: tag?.kcalGesamt,
+      kcalAktiv: tag?.kcalAktiv,
+      schlafScore: tag?.schlafScore,
+      bodyBattery: tag?.bbMax,
+      stressAvg: tag?.stressAvg,
+    );
+    await WidgetDienst.kalorienAktualisieren(
+      gegessen: eintraege.fold<double>(
+        0,
+        (summe, eintrag) => summe + eintrag.kcal,
+      ),
+      ziel: e.kalorienZiel.toDouble(),
+      garminGesamt: tag?.kcalGesamt?.toDouble(),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final index = ref.watch(appTabProvider);
+    final index = ref
+        .watch(appTabProvider)
+        .clamp(0, _seiten.length - 1)
+        .toInt();
     ref.listen<Einstellungen>(einstellungenProvider, (alt, neu) {
       if (neu.authModus == AuthModus.unbestimmt) {
         ref.read(appTabProvider.notifier).state = 0;
       }
+      unawaited(_widgetsAktualisieren());
     });
+    final datum = ymd(clock.now());
+    ref.listen(
+      gesundheitHeuteProvider,
+      (alt, neu) => unawaited(_widgetsAktualisieren()),
+    );
+    ref.listen(
+      tagebuchProvider(datum),
+      (alt, neu) => unawaited(_widgetsAktualisieren()),
+    );
+    ref.listen(
+      plaeneProvider,
+      (alt, neu) => unawaited(_widgetsAktualisieren()),
+    );
     final breite = MediaQuery.sizeOf(context).width;
     final breit = breite >= 900;
     return Scaffold(
@@ -124,13 +163,27 @@ class _AppShellState extends ConsumerState<AppShell> {
                       child: VrtxWortmarke(kompakt: true),
                     ),
                     destinations: [
-                      for (final (icon, selectedIcon, titel) in _eintraege)
+                      for (final (icon, selectedIcon, titel, _) in _eintraege)
                         NavigationRailDestination(
                           icon: Icon(icon),
                           selectedIcon: Icon(selectedIcon),
                           label: Text(titel),
                         ),
                     ],
+                    trailing: Expanded(
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: IconButton(
+                            key: const Key('rail_einstellungen_action'),
+                            tooltip: 'Einstellungen öffnen',
+                            onPressed: () => einstellungenOeffnen(context),
+                            icon: const Icon(Icons.settings_outlined),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                   const VerticalDivider(width: 1),
                 ],
@@ -155,11 +208,12 @@ class _AppShellState extends ConsumerState<AppShell> {
               selectedIndex: index,
               onDestinationSelected: _waehlen,
               labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              labelTextStyle: breite < 420
+              labelTextStyle: breite < 360
                   ? WidgetStateProperty.resolveWith((states) {
                       final scheme = Theme.of(context).colorScheme;
                       return Theme.of(context).textTheme.labelMedium?.copyWith(
-                        fontSize: 10,
+                        fontSize: 11,
+                        letterSpacing: 0,
                         color: states.contains(WidgetState.selected)
                             ? scheme.onSurface
                             : scheme.onSurfaceVariant,
@@ -167,8 +221,13 @@ class _AppShellState extends ConsumerState<AppShell> {
                     })
                   : null,
               destinations: [
-                for (var index = 0; index < _eintraege.length; index++)
-                  _navigationZiel(index, breite),
+                for (final (icon, selectedIcon, titel, kurz) in _eintraege)
+                  NavigationDestination(
+                    icon: Icon(icon),
+                    selectedIcon: Icon(selectedIcon),
+                    label: breite < 420 ? kurz : titel,
+                    tooltip: titel,
+                  ),
               ],
             ),
     );

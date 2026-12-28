@@ -20,9 +20,9 @@ Anmelde- und Datenquelle, niemals eine Voraussetzung für die App.
 3. Nur auf diesem Gerät: Kein Konto, kein Server und keine Netzwerkverbindung
    erforderlich. Alle lokalen Funktionen und das Onboarding bleiben verfügbar.
 
-Nach der Anmeldung führt ein vierstufiges Onboarding durch Profil und Hauptziel,
-Trainingserfahrung und Trainingstage, Körperdaten sowie Kalorienziel und
-modusspezifischen Abschluss. Das Onboarding lässt sich später wiederholen.
+Nach der Anmeldung führt ein fünfstufiges Onboarding durch Profil und Hauptziel,
+Trainingserfahrung und Trainingstage, Körperdaten, Ernährungsstil sowie
+Kalorienziel und modusspezifischen Abschluss. Das Onboarding lässt sich später wiederholen.
 
 Nach einem Garmin-Login werden ein zuverlässiger Name und die späteste
 plausible Wiegung als editierbare Vorschläge mit Herkunft und Wiegedatum
@@ -37,24 +37,27 @@ Verknüpfen von Garmin in den Einstellungen.
 
 ## Funktionen
 
-- Personalisierte Startseite mit Tagesbudget, Mahlzeiten, Makros, geplantem
-  Training, Körperdaten, Wasser und letzten Aktivitäten.
-- Trainingsbibliothek, wiederverwendbare Vorlagen, regelbasierter Plangenerator,
-  Satz-Player, Pausen, Verlauf und eine aktive Trainingsleiste zum Fortsetzen.
+- Personalisierte Startseite mit Tagesbudget, Garmin-Gesamtverbrauch, Mahlzeiten,
+  Makros, geplantem Training, Körperdaten, Wasser und letzten Aktivitäten.
+  Garmin-Kacheln öffnen Vollbilddetails mit Diagramm und vorhandener Historie.
+- Trainingsbibliothek, wiederverwendbare Vorlagen, regelbasierter
+  Vollbild-Plangenerator mit Ruhetagen, Satz-Player, Pausen, Verlauf, direkter
+  Planeditor-Übergang und eine aktive Trainingsleiste zum Fortsetzen.
 - Adaptive Trainingsempfehlungen auf Basis von Schlaf, Muskelkater, Schmerzen
   und Satzleistung, einschließlich Progressive Overload und Deload. Die
   Empfehlungen sind regelbasiert und keine medizinische Beurteilung.
 - GPS-Cardio für Laufen, Radfahren, Wandern und weitere Aktivitäten, inklusive
   Live-Karte, Distanz, Dauer und Pace.
-- Ernährungstagebuch mit Schnellerfassung, natürlichen Mengenangaben,
-  Mahlzeiten, Makros und Mikro-Nährstoffen, eigenen Lebensmitteln, Suche,
-  Barcode, optionaler Foto-Analyse und Mahlzeitenvorlagen.
-- Lokale Gesundheits- und Körpererfassung ohne Garmin. Garmin-Status,
-  Endpunktberichte und Aktivitätsdetails erscheinen nur als optionaler
-  Zusatzbereich; Teilausfälle werden nicht als vollständiger Erfolg gemeldet.
-- Verständlich getrennte Einstellungen für Profil, VRTX-Konto und
-  Synchronisation, Garmin, Erinnerungen und Darstellung.
-- Android-Home-Screen-Widgets sowie Trainings- und Wassererinnerungen.
+- Ernährungstagebuch mit Echtzeit-Suche, natürlichen Mengenangaben, Mahlzeiten,
+  Makros und Mikro-Nährstoffen, eigenen Lebensmitteln, direkt startender Kamera,
+  robustem Barcode-Scanner, optionaler Foto-Analyse und Mahlzeitenvorlagen.
+- Vital bündelt lokale Messungen und optionale Garmin-Tagesdaten. Statistiken
+  enthält ausschließlich Training. Teilausfälle werden nicht als vollständiger
+  Erfolg gemeldet; es werden keine Intrady-Verläufe erfunden.
+- Einstellungen als Vollbildroute für Profil, VRTX-Konto und Synchronisation,
+  Garmin, Erinnerungen und Darstellung mit klar getrennten Akzentfarben.
+- Android-Home-Screen-Widgets mit Garmin-Gesamtverbrauch sowie Trainings- und
+  Wassererinnerungen.
 
 ## Konten und lokale Daten
 
@@ -83,24 +86,24 @@ Server (Node 20, TypeScript strict, Express, Postgres 16)
  └── OpenFoodFacts-Proxy und optionale Vision-Analyse
 ```
 
-## Qualitätsstand von Release 1.6.0 am 28.12.2026
+## Qualitätsstand von Release 1.7.0 am 28.12.2026
 
-- Flutter 3.50.4: `flutter pub get --enforce-lockfile`, BuildRunner und
-  `flutter analyze --no-fatal-infos` erfolgreich. Keine Errors oder Warnings,
-  49 bekannte Deprecation-Infos.
-- Flutter: 134 von 134 normalen Tests bestanden, einschließlich geometrischer
-  Navigationsprüfungen bei 320, 375 und 420 px.
-- Backend: frisches `npm ci`, TypeScript-Prüfung und Build erfolgreich,
-  63 von 63 Tests bestanden. `npm audit` meldet 0 Schwachstellen.
-- Visuelle Suite: 76 von 76 Tests ohne Update-Modus und 176 stabile Goldens.
-  Zwei Sichtprüfungsrunden, die abschließende Bildkontrolle und eine zusätzliche
-  Achsenprüfung mit 50 Aufnahmen sind dokumentiert.
-- Actionlint und `git diff --check` ohne Befund. Gitleaks ohne Befund für Quelle,
-  Git-Historie und Git-Konfiguration. Lokale Signing-Daten bleiben separiert.
-- Die nativen Release-Artefakte und Live-Deploys werden gesondert gegen die
-  tatsächlich veröffentlichten Dateien und Endpunkte geprüft.
-- Nicht ausgeführt: native Laufzeittests auf physischer Hardware, echter
-  Garmin-Livetest und formale Kontrast-, Fokus- und Tastaturprüfung.
+Flutter 3.50.4 und Dart 3.14.4: 33 geänderte oder neue Dart-Dateien
+formatiert und geprüft, BuildRunner mit 48 Ausgaben, 156/156 Flutter-Tests und
+150/150 visuelle Tests ohne Update-Modus. Alle 224 Golden-Hashes blieben im
+Wiederholungslauf byteidentisch. Die Analyse meldet 0 Fehler, 0 Warnungen und
+58 bekannte Deprecation-Infos.
+
+Backend: frisches `npm ci`, TypeScript, Build, 63/63 Tests und `npm audit`
+mit 0 Schwachstellen. Actionlint, `git diff --check`, die statische Inventur
+von 204 UI-Callbacks und Gitleaks waren ohne Befund. Die Abschlussphase mit
+vier weiteren Korrekturzyklen und die tatsächliche Sichtprüfung des
+Cardio-Kontaktabzugs sowie aller 66 Onboarding-Kopfänderungen sind in
+`AUDIT-1.7.0.md` dokumentiert.
+
+Native Release-Workflows und Download-Artefakte werden gesondert geprüft.
+Physische Android-/Windows-Tests, echte Kamera- und Barcode-Nutzung, echte
+Netzwerkwiederholung und der echte Garmin-Login bleiben offen.
 
 ## Releases und Selbsthosting
 
@@ -108,14 +111,14 @@ APK, App Bundle sowie portable Windows-ZIP- und Setup-EXE-Pakete werden über
 GitHub Actions für Tags `v*` erzeugt. Selbsthosting und Pflichtvariablen sind in
 `SELFHOSTING.md` beschrieben.
 
-Der aktuelle Release-Stand ist App 1.6.0+160 und Server 1.6.0.
+Der aktuelle Release-Stand ist App 1.7.0+170 und unveränderter Server 1.6.0.
 Android-APK und App Bundle verwenden denselben dedizierten privaten
 Release-Schlüssel. Über den Downloads-Hub werden APK, Windows-Setup und das
 portable Windows-ZIP angeboten.
 
 ### Android-Installation
 
-1. Die APK aus dem GitHub Release `v1.6.0` auf das Android-Gerät übertragen.
+1. Die APK aus dem GitHub Release `v1.7.0` auf das Android-Gerät übertragen.
 2. Für den verwendeten Browser oder Dateimanager die Installation aus
    unbekannten Quellen einmalig erlauben.
 3. Die APK öffnen und die Installation bestätigen.

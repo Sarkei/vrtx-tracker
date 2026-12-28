@@ -25,7 +25,8 @@ class WidgetDienst {
     int? stressAvg,
     double? form,
   }) async {
-    final wert = form ??
+    final wert =
+        form ??
         tagesform(
           schlafScore: schlafScore,
           bodyBattery: bodyBattery,
@@ -53,17 +54,17 @@ class WidgetDienst {
   static Future<void> kalorienAktualisieren({
     required double gegessen,
     required double ziel,
-    required double verbrannt,
+    required double? garminGesamt,
   }) async {
     await _speichern('kcal_gegessen', gegessen.round());
     await _speichern('kcal_ziel', ziel.round());
-    await _speichern('kcal_verbrannt', verbrannt.round());
+    await _speichern('kcal_gesamt', garminGesamt?.round());
     await _aktualisieren('CaloriesWidgetProvider');
   }
 
   static Future<void> _speichern(String schluessel, Object? wert) async {
     try {
-      await HomeWidget.saveWidgetData(schluessel, wert ?? 0);
+      await HomeWidget.saveWidgetData(schluessel, wert);
     } catch (_) {
       /* Plattform ohne Widgets. */
     }

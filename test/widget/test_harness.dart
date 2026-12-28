@@ -66,6 +66,7 @@ Future<void> pumpMitEinstellungen(
   List<Override> overrides = const [],
   bool dunkel = false,
   Size? groesse,
+  bool settle = true,
 }) async {
   SharedPreferences.setMockInitialValues({
     'settings_version': 2,
@@ -95,7 +96,7 @@ Future<void> pumpMitEinstellungen(
     ),
   );
   await tester.pump();
-  await tester.pumpAndSettle();
+  if (settle) await tester.pumpAndSettle();
 }
 
 ProviderContainer containerVon(WidgetTester tester) {

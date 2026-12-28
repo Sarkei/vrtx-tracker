@@ -3,16 +3,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:clock/clock.dart';
+
 import '../../core/calc.dart';
 import '../../core/profil.dart';
 import '../../core/util.dart';
 import '../../data/api.dart';
 import '../../data/db.dart';
-import '../../services/widget_dienst.dart';
 import '../../state/app_state.dart';
 import '../../state/dienste.dart';
 import '../../state/settings.dart';
 import '../common.dart';
+import '../einstellungen/einstellungen_action.dart';
+import '../gesundheit/garmin_detail.dart';
+import '../widgets/garmin_verbrauch_info.dart';
 import 'momentum_karte.dart';
 import '../shell.dart';
 
@@ -34,35 +37,18 @@ class StartScreen extends ConsumerWidget {
     final cardio = ref.watch(cardioVerlaufProvider);
     final eintraege = tagebuch.valueOrNull ?? const <DiaryEntry>[];
     final gegessen = eintraege.fold<double>(0, (summe, e) => summe + e.kcal);
-    final eiweiss =
-        eintraege.fold<double>(0, (summe, e) => summe + (e.eiweiss ?? 0));
-    final kohlenhydrate =
-        eintraege.fold<double>(0, (summe, e) => summe + (e.kohlenhydrate ?? 0));
+    final eiweiss = eintraege.fold<double>(
+      0,
+      (summe, e) => summe + (e.eiweiss ?? 0),
+    );
+    final kohlenhydrate = eintraege.fold<double>(
+      0,
+      (summe, e) => summe + (e.kohlenhydrate ?? 0),
+    );
     final fett = eintraege.fold<double>(0, (summe, e) => summe + (e.fett ?? 0));
-    final name =
-        e.displayName.isEmpty ? 'schön, dass du da bist' : e.displayName;
-
-    ref.listen(gesundheitHeuteProvider, (alt, neu) {
-      final wert = neu.valueOrNull;
-      if (wert != null) {
-        WidgetDienst.tagesformAktualisieren(
-          schritte: wert.schritte,
-          kcalGesamt: wert.kcalGesamt,
-          kcalAktiv: wert.kcalAktiv,
-          schlafScore: wert.schlafScore,
-          bodyBattery: wert.bbMax,
-          stressAvg: wert.stressAvg,
-        );
-      }
-    });
-    ref.listen(tagebuchProvider(datum), (alt, neu) {
-      final liste = neu.valueOrNull ?? const <DiaryEntry>[];
-      WidgetDienst.kalorienAktualisieren(
-        gegessen: liste.fold<double>(0, (s, e) => s + e.kcal),
-        ziel: e.kalorienZiel.toDouble(),
-        verbrannt: (tag?.kcalAktiv ?? 0).toDouble(),
-      );
-    });
+    final name = e.displayName.isEmpty
+        ? 'schön, dass du da bist'
+        : e.displayName;
 
     final trainingHeute = plaene.maybeWhen(
       data: (liste) => [
@@ -76,8 +62,8 @@ class StartScreen extends ConsumerWidget {
     final gruss = stunde < 11
         ? 'Guten Morgen'
         : stunde < 18
-            ? 'Guten Tag'
-            : 'Guten Abend';
+        ? 'Guten Tag'
+        : 'Guten Abend';
 
     return Scaffold(
       body: SafeArea(
@@ -85,141 +71,173 @@ class StartScreen extends ConsumerWidget {
           onRefresh: () => _garminSyncQuiet(ref),
           child: VrtxPage(
             children: [
-            VrtxSeitenKopf(
-              titel: '$gruss, $name.',
-              beschreibung:
-                  '${wochentage[heute.weekday - 1]}, ${heute.day}.${heute.month}.  |  Dein Ziel: ${zielNamen[e.ziel] ?? 'Allgemein fitter werden'}',
-              aktion: IconButton.filledTonal(
-                tooltip: 'Einstellungen öffnen',
-                onPressed: () => ref.read(appTabProvider.notifier).state = 5,
-                icon: const Icon(Icons.settings_outlined),
+              VrtxSeitenKopf(
+                titel: '$gruss, $name.',
+                beschreibung:
+                    '${wochentage[heute.weekday - 1]}, ${heute.day}.${heute.month}.  |  Dein Ziel: ${zielNamen[e.ziel] ?? 'Allgemein fitter werden'}',
+                aktion: const EinstellungenAction(),
               ),
-            ),
-            _TrainingKarte(
-              training: trainingHeute,
-              onPressed: () => ref.read(appTabProvider.notifier).state = 1,
-            ),
-            const SizedBox(height: 16),
-            _KalorienKarte(
-              gegessen: gegessen,
-              ziel: e.kalorienZiel.toDouble(),
-              verbrannt: (tag?.kcalAktiv ?? 0).toDouble(),
-              eiweiss: eiweiss,
-              kohlenhydrate: kohlenhydrate,
-              fett: fett,
-              mahlzeiten: eintraege.length,
-              onPressed: () => ref.read(appTabProvider.notifier).state = 2,
-            ),
-            const SizedBox(height: 16),
-            _KoerperKarte(
-              gewicht: koerper.valueOrNull?.gewichtKg,
-              wasser: koerper.valueOrNull?.wasserMl,
-              onOpen: () => ref.read(appTabProvider.notifier).state = 4,
-              onWasser: () =>
-                  _wasserHinzufuegen(ref, koerper.valueOrNull?.wasserMl ?? 0),
-            ),
-            const SizedBox(height: 16),
-            const MomentumKarte(),
-            if (cardio.valueOrNull?.isNotEmpty == true) ...[
-              const VrtxAbschnitt('Letzte Aktivität'),
-              _LetzteAktivitaet(
-                aktivitaet: cardio.valueOrNull!.first,
+              _TrainingKarte(
+                training: trainingHeute,
                 onPressed: () => ref.read(appTabProvider.notifier).state = 1,
               ),
-            ],
-            if (e.garminVerbunden) ...[
-              VrtxAbschnitt(
-                'Garmin Tagesdaten',
-                beschreibung: e.garminEmail.isEmpty
-                    ? 'Daten aus deinem verbundenen Garmin-Konto.'
-                    : 'Daten aus ${e.garminEmail}.',
-                trailing: TextButton.icon(
-                  onPressed: () => _garminSync(context, ref),
-                  icon: const Icon(Icons.sync),
-                  label: const Text('Aktualisieren'),
-                ),
+              const SizedBox(height: 16),
+              _KalorienKarte(
+                gegessen: gegessen,
+                ziel: e.kalorienZiel.toDouble(),
+                garminTag: tag,
+                eiweiss: eiweiss,
+                kohlenhydrate: kohlenhydrate,
+                fett: fett,
+                mahlzeiten: eintraege.length,
+                onPressed: () => ref.read(appTabProvider.notifier).state = 2,
               ),
-              if (tag == null)
-                VrtxLeerZustand(
-                  icon: Icons.watch_outlined,
-                  titel: 'Noch keine Garmin-Daten auf diesem Gerät',
-                  text:
-                      'Die lokalen Funktionen sind bereits nutzbar. Synchronisiere dein Konto, um Schritte, Schlaf und Gesundheitswerte zu laden.',
-                  aktionsText: 'Jetzt synchronisieren',
-                  onPressed: () => _garminSync(context, ref),
-                )
-              else ...[
-                LayoutBuilder(
-                  builder: (context, constraints) => GridView.count(
-                    crossAxisCount: constraints.maxWidth < 560 ? 2 : 3,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: constraints.maxWidth < 560 ? 1.35 : 1.15,
+              const SizedBox(height: 16),
+              _KoerperKarte(
+                gewicht: koerper.valueOrNull?.gewichtKg,
+                wasser: koerper.valueOrNull?.wasserMl,
+                onOpen: () => ref.read(appTabProvider.notifier).state = 3,
+                onWasser: () =>
+                    _wasserHinzufuegen(ref, koerper.valueOrNull?.wasserMl ?? 0),
+              ),
+              const SizedBox(height: 16),
+              const MomentumKarte(),
+              if (cardio.valueOrNull?.isNotEmpty == true) ...[
+                const VrtxAbschnitt('Letzte Aktivität'),
+                _LetzteAktivitaet(
+                  aktivitaet: cardio.valueOrNull!.first,
+                  onPressed: () => ref.read(appTabProvider.notifier).state = 1,
+                ),
+              ],
+              if (e.garminVerbunden || tag != null) ...[
+                VrtxAbschnitt(
+                  'Garmin Tagesdaten',
+                  beschreibung: !e.garminVerbunden
+                      ? 'Gespeicherte Garmin-Daten. Die Verbindung ist derzeit getrennt.'
+                      : e.garminEmail.isEmpty
+                      ? 'Daten aus deinem verbundenen Garmin-Konto.'
+                      : 'Daten aus ${e.garminEmail}.',
+                  trailing: TextButton.icon(
+                    onPressed: () => _garminSync(context, ref),
+                    icon: const Icon(Icons.sync),
+                    label: const Text('Aktualisieren'),
+                  ),
+                ),
+                if (tag == null)
+                  VrtxLeerZustand(
+                    icon: Icons.watch_outlined,
+                    titel: 'Noch keine Garmin-Daten auf diesem Gerät',
+                    text: 'Die lokalen Funktionen sind bereits nutzbar. Synchronisiere dein Konto, um Schritte, Schlaf und Gesundheitswerte zu laden.',
+                    aktionsText: 'Jetzt synchronisieren',
+                    onPressed: () => _garminSync(context, ref),
+                  )
+                else ...[
+                  LayoutBuilder(
+                    builder: (context, constraints) => GridView.count(
+                      crossAxisCount: constraints.maxWidth < 560 ? 2 : 3,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      mainAxisSpacing: 12,
+                      crossAxisSpacing: 12,
+                      childAspectRatio: constraints.maxWidth < 560
+                          ? 1.35
+                          : 1.15,
+                      children: [
+                        VrtxKennzahl(
+                          icon: Icons.directions_walk,
+                          label: 'Schritte',
+                          wert: _zahl(tag.schritte),
+                          onTap: () => garminMesswertOeffnen(
+                            context,
+                            GarminMessart.schritte,
+                          ),
+                        ),
+                        VrtxKennzahl(
+                          key: const Key('dashboard_garmin_kalorien'),
+                          icon: Icons.local_fire_department_outlined,
+                          label: 'Gesamtverbrauch',
+                          wert: tag.kcalGesamt == null
+                              ? '-'
+                              : '${ganzzahlText(tag.kcalGesamt!)} kcal',
+                          onTap: () => garminMesswertOeffnen(
+                            context,
+                            GarminMessart.kalorienGesamt,
+                          ),
+                        ),
+                        VrtxKennzahl(
+                          icon: Icons.bedtime_outlined,
+                          label: 'Schlaf-Score',
+                          wert: _zahl(tag.schlafScore),
+                          onTap: () => garminMesswertOeffnen(
+                            context,
+                            GarminMessart.schlafScore,
+                          ),
+                        ),
+                        VrtxKennzahl(
+                          icon: Icons.battery_charging_full_outlined,
+                          label: 'Body Battery',
+                          wert: tag.bbMax == null
+                              ? '-'
+                              : '${ganzzahlText(tag.bbMax!)} %',
+                          onTap: () => garminMesswertOeffnen(
+                            context,
+                            GarminMessart.bodyBattery,
+                          ),
+                        ),
+                        VrtxKennzahl(
+                          icon: Icons.bedtime,
+                          label: 'Schlaf',
+                          wert: tag.schlafDauerS == null
+                              ? '-'
+                              : '${dezimalText(tag.schlafDauerS! / 3600, 1)} h',
+                          onTap: () => garminMesswertOeffnen(
+                            context,
+                            GarminMessart.schlaf,
+                          ),
+                        ),
+                        VrtxKennzahl(
+                          icon: Icons.favorite_border,
+                          label: 'Ruhepuls',
+                          wert: tag.hfRuhe == null
+                              ? '-'
+                              : '${ganzzahlText(tag.hfRuhe!)} bpm',
+                          onTap: () => garminMesswertOeffnen(
+                            context,
+                            GarminMessart.ruhepuls,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
                     children: [
-                      VrtxKennzahl(
-                        icon: Icons.directions_walk,
-                        label: 'Schritte',
-                        wert: _zahl(tag.schritte),
+                      Icon(
+                        Icons.sync,
+                        size: 14,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
-                      VrtxKennzahl(
-                        icon: Icons.local_fire_department_outlined,
-                        label: 'Aktive Kalorien',
-                        wert: tag.kcalAktiv == null
-                            ? '-'
-                            : '${tag.kcalAktiv} kcal',
-                      ),
-                      VrtxKennzahl(
-                        icon: Icons.bedtime_outlined,
-                        label: 'Schlaf-Score',
-                        wert: _zahl(tag.schlafScore),
-                      ),
-                      VrtxKennzahl(
-                        icon: Icons.battery_charging_full_outlined,
-                        label: 'Body Battery',
-                        wert: tag.bbMax == null ? '-' : '${tag.bbMax} %',
-                      ),
-                      VrtxKennzahl(
-                        icon: Icons.bedtime,
-                        label: 'Schlaf',
-                        wert: tag.schlafDauerS == null
-                            ? '-'
-                            : '${(tag.schlafDauerS! / 3600).toStringAsFixed(1)} h',
-                      ),
-                      VrtxKennzahl(
-                        icon: Icons.favorite_border,
-                        label: 'Ruhepuls',
-                        wert: tag.hfRuhe == null ? '-' : '${tag.hfRuhe} bpm',
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Live-Sync mit Garmin: Server-Takt alle 10 Minuten, App-Takt alle 5 Minuten im Vordergrund. Ziehe diese Seite nach unten zum sofortigen Abruf.',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                        ),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Icon(Icons.sync,
-                        size: 14,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'Live-Sync mit Garmin: Server-Takt alle 10 Minuten, App-Takt alle 5 Minuten im Vordergrund. Ziehe diese Seite nach unten zum sofortigen Abruf.',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color:
-                                  Theme.of(context).colorScheme.onSurfaceVariant,
-                            ),
-                      ),
-                    ),
+                  if (_hatTagesform(tag)) ...[
+                    const SizedBox(height: 12),
+                    _TagesformKarte(tag: tag),
                   ],
-                ),
-                if (_hatTagesform(tag)) ...[
-                  const SizedBox(height: 12),
-                  _TagesformKarte(tag: tag),
                 ],
               ],
             ],
-          ],
           ),
         ),
       ),
@@ -235,7 +253,11 @@ class StartScreen extends ConsumerWidget {
     }
   }
 
-  static String _zahl(Object? wert) => wert == null ? '-' : '$wert';
+  static String _zahl(Object? wert) => switch (wert) {
+    null => '-',
+    num zahl => ganzzahlText(zahl),
+    _ => '$wert',
+  };
 
   static bool _hatTagesform(HealthDay tag) =>
       tag.schlafScore != null ||
@@ -245,11 +267,13 @@ class StartScreen extends ConsumerWidget {
 
   static Future<void> _wasserHinzufuegen(WidgetRef ref, int bisher) async {
     final db = ref.read(dbProvider);
-    await db.koerperSpeichern(KoerperLogsCompanion(
-      tagYmd: Value(ymd(clock.now())),
-      wasserMl: Value(bisher + 250),
-      updatedAt: Value(clock.now()),
-    ));
+    await db.koerperSpeichern(
+      KoerperLogsCompanion(
+        tagYmd: Value(ymd(clock.now())),
+        wasserMl: Value(bisher + 250),
+        updatedAt: Value(clock.now()),
+      ),
+    );
   }
 
   static Future<void> _garminSync(BuildContext context, WidgetRef ref) async {
@@ -259,8 +283,7 @@ class StartScreen extends ConsumerWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            ergebnis?.kurzmeldung ??
-                'Garmin ist nicht verbunden oder der Server ist nicht konfiguriert.',
+            ergebnis?.kurzmeldung ?? 'Garmin ist nicht verbunden oder der Server ist nicht konfiguriert.',
           ),
         ),
       );
@@ -268,9 +291,9 @@ class StartScreen extends ConsumerWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(fehler is ApiException
-              ? fehler.meldung
-              : 'Garmin ist derzeit nicht erreichbar. Deine lokalen Daten bleiben verfügbar.'),
+          content: Text(
+            fehler is ApiException ? fehler.meldung : 'Garmin ist derzeit nicht erreichbar. Deine lokalen Daten bleiben verfügbar.',
+          ),
         ),
       );
     }
@@ -320,12 +343,10 @@ class _TrainingKarte extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    hatTraining
-                        ? tag?.label ?? 'Geplante Trainingseinheit'
-                        : 'Nutze den Tag für eine eigene Einheit oder plane deine Woche.',
+                    hatTraining ? tag?.label ?? 'Geplante Trainingseinheit' : 'Nutze den Tag für eine eigene Einheit oder plane deine Woche.',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
@@ -346,7 +367,7 @@ class _TrainingKarte extends StatelessWidget {
 class _KalorienKarte extends StatelessWidget {
   final double gegessen;
   final double ziel;
-  final double verbrannt;
+  final HealthDay? garminTag;
   final double eiweiss;
   final double kohlenhydrate;
   final double fett;
@@ -356,7 +377,7 @@ class _KalorienKarte extends StatelessWidget {
   const _KalorienKarte({
     required this.gegessen,
     required this.ziel,
-    required this.verbrannt,
+    required this.garminTag,
     required this.eiweiss,
     required this.kohlenhydrate,
     required this.fett,
@@ -366,10 +387,8 @@ class _KalorienKarte extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final verfuegbar = ziel + verbrannt;
-    final rest = verfuegbar - gegessen;
-    final anteil =
-        verfuegbar > 0 ? (gegessen / verfuegbar).clamp(0.0, 1.0) : 0.0;
+    final budget = KalorienBudget(ziel: ziel, gegessen: gegessen);
+    final rest = budget.rest;
     final scheme = Theme.of(context).colorScheme;
     return Card(
       child: Padding(
@@ -384,8 +403,10 @@ class _KalorienKarte extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Ernährung heute',
-                          style: Theme.of(context).textTheme.titleLarge),
+                      Text(
+                        'Kalorien heute',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
                       const SizedBox(height: 4),
                       Text(
                         mahlzeiten == 0
@@ -401,26 +422,30 @@ class _KalorienKarte extends StatelessWidget {
                   children: [
                     Text(
                       '${rest.round()} kcal',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         color: rest >= 0 ? scheme.primary : scheme.error,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     Text(
-                      rest >= 0 ? 'übrig' : 'über dem Budget',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
+                      rest >= 0 ? 'Budget übrig' : 'Budget überschritten',
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: scheme.onSurfaceVariant),
                     ),
                   ],
                 ),
               ],
             ),
             const SizedBox(height: 16),
+            GarminVerbrauchInfo(
+              key: const Key('tageskalorien_garmin_info'),
+              tag: garminTag,
+            ),
+            const SizedBox(height: 16),
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
               child: LinearProgressIndicator(
-                value: anteil,
+                value: budget.anteil,
                 minHeight: 10,
                 backgroundColor: scheme.surfaceContainerHighest,
                 color: rest >= 0 ? scheme.primary : scheme.error,
@@ -428,7 +453,7 @@ class _KalorienKarte extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              '${gegessen.round()} von ${verfuegbar.round()} kcal erfasst${verbrannt > 0 ? '  |  Budget inkl. ${verbrannt.round()} kcal Aktivkalorien' : ''}',
+              '${gegessen.round()} von ${ziel.round()} kcal erfasst',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             if (mahlzeiten > 0) ...[
@@ -475,8 +500,10 @@ class _KoerperKarte extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Körper und Wasser',
-                style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              'Körper und Wasser',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
             const SizedBox(height: 16),
             Row(
               children: [
@@ -528,8 +555,11 @@ class _LokalerWert extends StatelessWidget {
   final String label;
   final String wert;
 
-  const _LokalerWert(
-      {required this.icon, required this.label, required this.wert});
+  const _LokalerWert({
+    required this.icon,
+    required this.label,
+    required this.wert,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -602,8 +632,10 @@ class _TagesformKarte extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Tagesform',
-                      style: Theme.of(context).textTheme.titleLarge),
+                  Text(
+                    'Tagesform',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     'Kombiniert Schlaf, Body Battery, Stress und Schritte. Sie ersetzt keine medizinische Beurteilung.',
@@ -615,9 +647,8 @@ class _TagesformKarte extends StatelessWidget {
             const SizedBox(width: 16),
             Text(
               '${form.round()} / 100',
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+              style: Theme.of(context).textTheme.headlineMedium
+                  ?.copyWith(color: Theme.of(context).colorScheme.primary),
             ),
           ],
         ),

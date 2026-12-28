@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:math' as math;
 import 'dart:convert';
 import 'dart:io';
 
@@ -8,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'package:clock/clock.dart';
+
 import '../../core/util.dart';
 import '../../data/db.dart';
 import '../../state/app_state.dart';
@@ -22,29 +25,123 @@ class HinzufuegenScreen extends ConsumerStatefulWidget {
   final String weg; // 'scan' | 'foto' | 'suche'
   final String mahlzeit;
   final DateTime? datum;
-  const HinzufuegenScreen(
-      {super.key, required this.weg, required this.mahlzeit, this.datum});
+  final ImagePicker? imagePicker;
+  final MobileScannerController? scannerController;
+  final MobileScannerController Function()? scannerControllerFactory;
+
+  const HinzufuegenScreen({
+    super.key,
+    required this.weg,
+    required this.mahlzeit,
+    this.datum,
+    this.imagePicker,
+    this.scannerController,
+    this.scannerControllerFactory,
+  });
 
   @override
   ConsumerState<HinzufuegenScreen> createState() => _HinzufuegenScreenState();
 }
 
-class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
+class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
+    with WidgetsBindingObserver {
   final _suche = TextEditingController();
   List<Map<String, dynamic>> _ergebnisse = [];
   bool _laedt = false;
   String? _fehler;
+  Timer? _debounce;
+  int _suchRevision = 0;
+  MobileScannerController? _scannerController;
+  bool _scannerControllerGehoertUns = false;
+  bool _scannerAngefordert = false;
+  bool _scannerStartet = false;
+  String? _scannerFehler;
+  String _aktiverWeg = 'suche';
+  bool _fotoAutoGestartet = false;
+  AppLifecycleState _lifecycle = AppLifecycleState.resumed;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _lifecycle =
+        WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed;
+    _suche.addListener(_suchtextGeaendert);
+    _scannerController = widget.scannerController;
+    _scannerControllerGehoertUns = _scannerController == null;
+  }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _suche.removeListener(_suchtextGeaendert);
+    _debounce?.cancel();
+    _suchRevision++;
+    if (_scannerControllerGehoertUns) _scannerController?.dispose();
     _suche.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _lifecycle = state;
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      unawaited(_scannerController?.stop());
+    } else if (state == AppLifecycleState.resumed &&
+        _aktiverWeg == 'scan' &&
+        _scannerAngefordert &&
+        !_laedt) {
+      unawaited(_scannerStarten());
+    }
+  }
+
+  MobileScannerController _neuerScannerController() =>
+      widget.scannerControllerFactory?.call() ??
+      MobileScannerController(autoStart: false);
+
+  void _ansichtVorbereiten(String weg) {
+    _aktiverWeg = weg;
+    if (weg == 'scan' && !Platform.isWindows) {
+      _scannerController ??= _neuerScannerController();
+      if (!_scannerAngefordert) {
+        _scannerAngefordert = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_scannerStarten());
+        });
+      }
+    }
+    if (weg == 'foto' && !_fotoAutoGestartet) {
+      _fotoAutoGestartet = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_fotoMachen());
+      });
+    }
+  }
+
+  void _suchtextGeaendert() {
+    _debounce?.cancel();
+    final revision = ++_suchRevision;
+    final begriff = _suche.text.trim();
+    if (begriff.length < 2) {
+      setState(() {
+        _ergebnisse = [];
+        _fehler = null;
+        _laedt = false;
+      });
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 320), () {
+      unawaited(_suchen(revision: revision));
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final online = ref.watch(einstellungenProvider).authModus.istKonto;
     final weg = online ? widget.weg : 'suche';
+    _ansichtVorbereiten(weg);
     return Scaffold(
       appBar: AppBar(
         title: Text(switch (weg) {
@@ -71,17 +168,162 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Text(
-              'Die Kamera- Erkennung ist auf Android verfügbar. Auf Windows bitte die Suche mit Barcodenummer verwenden.'),
+            'Die Kamera-Erkennung ist auf Android verfügbar. Auf Windows bitte die Suche mit Barcodenummer verwenden.',
+          ),
         ),
       );
     }
-    return MobileScanner(
-      onDetect: (barcode) {
-        final code = barcode.barcodes.firstOrNull?.rawValue;
-        if (code == null || _laedt) return;
-        _barcodeSuchen(code);
-      },
+    return Column(
+      children: [
+        if (_fehler != null)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: VrtxStatusBand(art: VrtxStatusArt.fehler, text: _fehler!),
+          ),
+        Expanded(child: _scannerInhalt()),
+      ],
     );
+  }
+
+  Widget _scannerInhalt() {
+    if (_scannerFehler != null) {
+      return _scannerFehlerWidget(_scannerFehler!);
+    }
+    final controller = _scannerController;
+    if (controller == null) {
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 16),
+            Text('Kamera wird gestartet …'),
+          ],
+        ),
+      );
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        KeyedSubtree(
+          key: ValueKey(controller),
+          child: MobileScanner(
+            key: const Key('barcode_scanner'),
+            controller: controller,
+            onDetect: (capture) {
+              final code = capture.barcodes.firstOrNull?.rawValue;
+              if (code == null || _laedt) return;
+              unawaited(controller.stop());
+              unawaited(_barcodeSuchen(code));
+            },
+            errorBuilder: (context, error, child) => _scannerFehlerWidget(
+              'Die Kamera konnte nicht gestartet werden. Bitte prüfe die Kamera-Berechtigung und versuche es erneut.',
+            ),
+            placeholderBuilder: (context, child) => const Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text('Kamerabild wird geladen …'),
+                ],
+              ),
+            ),
+            overlayBuilder: (context, constraints) => Center(
+              child: Container(
+                width: math.min(constraints.maxWidth * 0.8, 320),
+                height: 180,
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.primary,
+                    width: 2,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (_laedt)
+          const ColoredBox(
+            color: Color(0x66000000),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+      ],
+    );
+  }
+
+  Widget _scannerFehlerWidget(String text) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.no_photography_outlined, size: 48),
+            const SizedBox(height: 16),
+            Text(text, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: _scannerWiederholen,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Kamera erneut starten'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _scannerWiederholen() async {
+    if (!mounted) return;
+    if (_scannerControllerGehoertUns) {
+      final alterController = _scannerController;
+      _scannerController = _neuerScannerController();
+      setState(() => _scannerFehler = null);
+      if (alterController != null) {
+        try {
+          await alterController.dispose();
+        } catch (_) {
+          // Ein alter nativer Controller darf die Wiederholung nicht blockieren.
+        }
+      }
+    }
+    await _scannerStarten();
+  }
+
+  Future<void> _scannerStarten() async {
+    if (_scannerStartet ||
+        !mounted ||
+        _lifecycle == AppLifecycleState.paused ||
+        _lifecycle == AppLifecycleState.hidden ||
+        _lifecycle == AppLifecycleState.detached) {
+      return;
+    }
+    setState(() {
+      _scannerStartet = true;
+      _scannerFehler = null;
+      _fehler = null;
+    });
+    final controller = _scannerController ??= _neuerScannerController();
+    try {
+      await controller.start();
+      if (mounted) {
+        setState(() {
+          _scannerStartet = false;
+          if (controller.value.error != null) {
+            _scannerFehler = 'Die Kamera konnte nicht gestartet werden. Bitte prüfe die Kamera-Berechtigung und versuche es erneut.';
+          }
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _scannerStartet = false;
+          _scannerFehler = 'Die Kamera konnte nicht gestartet werden. Bitte prüfe die Kamera-Berechtigung und versuche es erneut.';
+        });
+      }
+    }
   }
 
   Future<void> _barcodeSuchen(String code) async {
@@ -97,8 +339,9 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
         eiweiss100: _d((antwort['lebensmittel'] as Map?)?['eiweiss100']),
         kh100: _d((antwort['lebensmittel'] as Map?)?['kohlen100']),
         fett100: _d((antwort['lebensmittel'] as Map?)?['fett100']),
-        ballaststoffe100:
-            _d((antwort['lebensmittel'] as Map?)?['ballaststoffe100']),
+        ballaststoffe100: _d(
+          (antwort['lebensmittel'] as Map?)?['ballaststoffe100'],
+        ),
         zucker100: _d((antwort['lebensmittel'] as Map?)?['zucker100']),
         salz100: _d((antwort['lebensmittel'] as Map?)?['salz100']),
         standardGramm:
@@ -107,7 +350,10 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
     } catch (e) {
       if (mounted) setState(() => _fehler = e.toString());
     } finally {
-      if (mounted) setState(() => _laedt = false);
+      if (mounted) {
+        setState(() => _laedt = false);
+        if (_aktiverWeg == 'scan') unawaited(_scannerStarten());
+      }
     }
   }
 
@@ -129,6 +375,10 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (_fehler != null) ...[
+                    VrtxStatusBand(art: VrtxStatusArt.fehler, text: _fehler!),
+                    const SizedBox(height: 16),
+                  ],
                   const Text('Foto vom Gericht aufnehmen oder auswählen.'),
                   const SizedBox(height: 16),
                   FilledButton.icon(
@@ -149,7 +399,7 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
   }
 
   Future<void> _fotoMachen({bool galerie = false}) async {
-    final picker = ImagePicker();
+    final picker = widget.imagePicker ?? ImagePicker();
     setState(() => _fotoLaeuft = true);
     try {
       final datei = await picker.pickImage(
@@ -169,7 +419,7 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
         _hinweis = antwort['hinweis'] as String?;
       });
     } catch (e) {
-      setState(() => _fehler = e.toString());
+      if (mounted) setState(() => _fehler = e.toString());
     } finally {
       if (mounted) setState(() => _fotoLaeuft = false);
     }
@@ -190,9 +440,10 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
           Card(
             child: ListTile(
               title: Text(g['name'] as String? ?? 'Gericht'),
-              subtitle:
-                  Text('${_d(g['menge_g'])?.toStringAsFixed(0) ?? '?'} g · '
-                      '${_d(g['kcal'])?.toStringAsFixed(0) ?? '?'} kcal'),
+              subtitle: Text(
+                '${_d(g['menge_g'])?.toStringAsFixed(0) ?? '?'} g · '
+                '${_d(g['kcal'])?.toStringAsFixed(0) ?? '?'} kcal',
+              ),
               trailing: FilledButton(
                 onPressed: () => _eintragEinfuegen(
                   name: g['name'] as String? ?? 'Gericht',
@@ -235,7 +486,7 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
                     suffixIcon: IconButton(
                       tooltip: 'Suchen',
                       icon: const Icon(Icons.search),
-                      onPressed: _suchen,
+                      onPressed: () => _suchen(),
                     ),
                   ),
                 ),
@@ -252,10 +503,7 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
         if (_fehler != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: VrtxStatusBand(
-              art: VrtxStatusArt.info,
-              text: _fehler!,
-            ),
+            child: VrtxStatusBand(art: VrtxStatusArt.info, text: _fehler!),
           ),
         if (_laedt)
           const Padding(
@@ -277,14 +525,11 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
               for (final e in _ergebnisse)
                 Card(
                   child: ListTile(
-                    leading: Icon(
-                      switch (e['quelle']) {
-                        'lokal' => Icons.bookmark_outline,
-                        'eigene' => Icons.cloud_done_outlined,
-                        _ => Icons.public,
-                      },
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
+                    leading: Icon(switch (e['quelle']) {
+                      'lokal' => Icons.bookmark_outline,
+                      'eigene' => Icons.cloud_done_outlined,
+                      _ => Icons.public,
+                    }, color: Theme.of(context).colorScheme.primary),
                     title: Text(e['name'] as String? ?? ''),
                     subtitle: Text(
                       '${_d(e['kcal100'])?.toStringAsFixed(0) ?? '?'} kcal je 100 g'
@@ -311,10 +556,21 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
     );
   }
 
-  Future<void> _suchen() async {
+  Future<void> _suchen({int? revision}) async {
+    _debounce?.cancel();
     final begriff = _suche.text.trim();
+    final lauf = revision ?? ++_suchRevision;
+    bool aktuell() =>
+        mounted && lauf == _suchRevision && begriff == _suche.text.trim();
+
     if (begriff.length < 2) {
-      setState(() => _fehler = 'Bitte gib mindestens zwei Zeichen ein.');
+      if (mounted) {
+        setState(() {
+          _ergebnisse = [];
+          _fehler = null;
+          _laedt = false;
+        });
+      }
       return;
     }
     setState(() {
@@ -326,14 +582,16 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
       try {
         lokaleTreffer = await ref.read(dbProvider).lebensmittelSuchen(begriff);
       } catch (_) {
-        if (mounted) {
-          setState(() => _fehler =
-              'Die lokalen Lebensmittel konnten nicht geladen werden.');
+        if (aktuell()) {
+          setState(
+            () => _fehler =
+                'Die lokalen Lebensmittel konnten nicht geladen werden.',
+          );
         }
         return;
       }
       final lokal = lokaleTreffer.map(_foodMap).toList();
-      if (!mounted) return;
+      if (!aktuell()) return;
       setState(() => _ergebnisse = lokal);
       if (!ref.read(einstellungenProvider).authModus.istKonto) return;
 
@@ -352,46 +610,50 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
         } else {
           final antwort = await api.suche(begriff);
           final eigene = ((antwort['eigene'] as List?) ?? [])
-              .map((e) => Map<String, dynamic>.from(e as Map)
-                ..['quelle'] = 'eigene'
-                ..['portionG'] = e['portion_g'])
+              .map(
+                (e) => Map<String, dynamic>.from(e as Map)
+                  ..['quelle'] = 'eigene'
+                  ..['portionG'] = e['portion_g'],
+              )
               .toList();
           final off = ((antwort['off'] as List?) ?? [])
-              .map((e) =>
-                  Map<String, dynamic>.from(e as Map)..['quelle'] = 'off')
+              .map(
+                (e) => Map<String, dynamic>.from(e as Map)..['quelle'] = 'off',
+              )
               .toList();
           onlineTreffer = [...eigene, ...off];
         }
-        if (mounted) {
-          setState(
-              () => _ergebnisse = _ohneDuplikate([...lokal, ...onlineTreffer]));
-        }
+        if (!aktuell()) return;
+        setState(
+          () => _ergebnisse = _ohneDuplikate([...lokal, ...onlineTreffer]),
+        );
       } catch (_) {
-        if (mounted) {
-          setState(() => _fehler =
-              'Die Online-Suche ist gerade nicht verfügbar. Deine lokalen Treffer bleiben nutzbar.');
+        if (aktuell()) {
+          setState(
+            () => _fehler = 'Die Online-Suche ist gerade nicht verfügbar. Deine lokalen Treffer bleiben nutzbar.',
+          );
         }
       }
     } finally {
-      if (mounted) setState(() => _laedt = false);
+      if (aktuell()) setState(() => _laedt = false);
     }
   }
 
   Map<String, dynamic> _foodMap(Food food) => {
-        'name': food.name,
-        'marke': food.marke,
-        'barcode': food.barcode,
-        'kcal100': food.kcal100,
-        'eiweiss100': food.eiweiss100,
-        'kohlen100': food.kohlen100,
-        'fett100': food.fett100,
-        'ballaststoffe100': food.ballaststoffe100,
-        'zucker100': food.zucker100,
-        'salz100': food.salz100,
-        'portionG': food.portionG,
-        'portionLabel': food.portionLabel,
-        'quelle': 'lokal',
-      };
+    'name': food.name,
+    'marke': food.marke,
+    'barcode': food.barcode,
+    'kcal100': food.kcal100,
+    'eiweiss100': food.eiweiss100,
+    'kohlen100': food.kohlen100,
+    'fett100': food.fett100,
+    'ballaststoffe100': food.ballaststoffe100,
+    'zucker100': food.zucker100,
+    'salz100': food.salz100,
+    'portionG': food.portionG,
+    'portionLabel': food.portionLabel,
+    'quelle': 'lokal',
+  };
 
   List<Map<String, dynamic>> _ohneDuplikate(List<Map<String, dynamic>> liste) {
     final gesehen = <String>{};
@@ -400,8 +662,9 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
       final barcode = eintrag['barcode']?.toString().trim() ?? '';
       final name = eintrag['name']?.toString().trim().toLowerCase() ?? '';
       final marke = eintrag['marke']?.toString().trim().toLowerCase() ?? '';
-      final schluessel =
-          barcode.isNotEmpty ? 'barcode:$barcode' : 'name:$name|$marke';
+      final schluessel = barcode.isNotEmpty
+          ? 'barcode:$barcode'
+          : 'name:$name|$marke';
       if (gesehen.add(schluessel)) ergebnis.add(eintrag);
     }
     return ergebnis;
@@ -432,8 +695,9 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
       eiweiss: eiweiss100 != null ? eiweiss100 * g / 100 : null,
       kh: kh100 != null ? kh100 * g / 100 : null,
       fett: fett100 != null ? fett100 * g / 100 : null,
-      ballaststoffe:
-          ballaststoffe100 != null ? ballaststoffe100 * g / 100 : null,
+      ballaststoffe: ballaststoffe100 != null
+          ? ballaststoffe100 * g / 100
+          : null,
       zucker: zucker100 != null ? zucker100 * g / 100 : null,
       salz: salz100 != null ? salz100 * g / 100 : null,
     );
@@ -447,7 +711,9 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
     if (eingabe == null || !mounted) return;
 
     try {
-      await ref.read(dbProvider).lebensmittelSpeichern(
+      await ref
+          .read(dbProvider)
+          .lebensmittelSpeichern(
             name: eingabe.name,
             kcal100: eingabe.kcal100,
             eiweiss100: eingabe.eiweiss100,
@@ -481,8 +747,9 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
       );
     } catch (_) {
       if (mounted) {
-        setState(() =>
-            _fehler = 'Das Lebensmittel konnte nicht gespeichert werden.');
+        setState(
+          () => _fehler = 'Das Lebensmittel konnte nicht gespeichert werden.',
+        );
       }
     }
   }
@@ -499,24 +766,28 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen> {
     double? salz,
   }) async {
     final db = ref.read(dbProvider);
-    await db.into(db.diaryEntries).insert(DiaryEntriesCompanion.insert(
-          clientId:
-              'e-${clock.now().millisecondsSinceEpoch}-${clock.now().microsecondsSinceEpoch % 100000}',
-          tagYmd: ymd(widget.datum ?? clock.now()),
-          mahlzeit: widget.mahlzeit,
-          name: name,
-          gramm: Value(gramm),
-          portionAmount: Value(gramm),
-          portionUnit: const Value('g'),
-          kcal: kcal,
-          eiweiss: Value(eiweiss),
-          kohlenhydrate: Value(kh),
-          fett: Value(fett),
-          ballaststoffe: Value(ballaststoffe),
-          zucker: Value(zucker),
-          salz: Value(salz),
-          updatedAt: Value(clock.now()),
-        ));
+    await db
+        .into(db.diaryEntries)
+        .insert(
+          DiaryEntriesCompanion.insert(
+            clientId:
+                'e-${clock.now().millisecondsSinceEpoch}-${clock.now().microsecondsSinceEpoch % 100000}',
+            tagYmd: ymd(widget.datum ?? clock.now()),
+            mahlzeit: widget.mahlzeit,
+            name: name,
+            gramm: Value(gramm),
+            portionAmount: Value(gramm),
+            portionUnit: const Value('g'),
+            kcal: kcal,
+            eiweiss: Value(eiweiss),
+            kohlenhydrate: Value(kh),
+            fett: Value(fett),
+            ballaststoffe: Value(ballaststoffe),
+            zucker: Value(zucker),
+            salz: Value(salz),
+            updatedAt: Value(clock.now()),
+          ),
+        );
     await pushUngesichert(ref);
     if (mounted) {
       ScaffoldMessenger.of(context)
@@ -547,8 +818,9 @@ class _PortionDialogState extends State<_PortionDialog> {
   @override
   void initState() {
     super.initState();
-    _gramm =
-        TextEditingController(text: widget.standardGramm.toStringAsFixed(0));
+    _gramm = TextEditingController(
+      text: widget.standardGramm.toStringAsFixed(0),
+    );
   }
 
   @override
@@ -643,7 +915,7 @@ class _ManuellDialogState extends State<_ManuellDialog> {
       _ballaststoffe,
       _zucker,
       _salz,
-      _gramm
+      _gramm,
     ]) {
       controller.dispose();
     }
@@ -660,11 +932,8 @@ class _ManuellDialogState extends State<_ManuellDialog> {
       controller: controller,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       decoration: InputDecoration(labelText: label),
-      validator: (wert) => _zahlValidierung(
-        wert,
-        erforderlich: erforderlich,
-        positiv: positiv,
-      ),
+      validator: (wert) =>
+          _zahlValidierung(wert, erforderlich: erforderlich, positiv: positiv),
     );
   }
 

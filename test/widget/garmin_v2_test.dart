@@ -175,6 +175,8 @@ Future<AppDb> _dbMitBestandswert() async {
         HealthDaysCompanion.insert(
           tagYmd: ymd(DateTime.now()),
           schritte: const Value(4321),
+          distanzM: const Value(3200),
+          kcalAktiv: const Value(500),
           aktualisiert: DateTime.now(),
         ),
       );
@@ -247,9 +249,10 @@ void main() {
       await tester.ensureVisible(find.text('4.321'));
       await tester.tap(find.text('4.321'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('vrtx_detail_sheet')), findsOneWidget);
-      expect(find.text('Zuletzt aktualisiert'), findsOneWidget);
-      await tester.tap(find.text('Schließen'));
+      expect(find.byKey(const Key('garmin_detail_page')), findsOneWidget);
+      expect(find.text('Historie'), findsOneWidget);
+      expect(find.text('Zugehörige Werte'), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
 
       final karte = find.byKey(const Key('garmin_aktivitaet_987'));
@@ -261,9 +264,9 @@ void main() {
       await tester.tap(karte);
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('vrtx_detail_sheet')), findsOneWidget);
+      expect(find.byKey(const Key('vrtx_detail_page')), findsOneWidget);
       expect(find.byType(AlertDialog), findsNothing);
-      final detailSheet = find.byKey(const Key('vrtx_detail_sheet'));
+      final detailSheet = find.byKey(const Key('vrtx_detail_page'));
       expect(
         find.descendant(of: detailSheet, matching: find.text('10,00 km')),
         findsOneWidget,
@@ -276,7 +279,7 @@ void main() {
       expect(find.text('120 m'), findsOneWidget);
       expect(find.textContaining('summaryDTO'), findsNothing);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text('Schließen'));
+      await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       await _aufraeumen(tester);
     },
@@ -315,7 +318,7 @@ void main() {
     await tester.ensureVisible(panel);
     await tester.tap(panel);
     await tester.pumpAndSettle();
-    final sheet = find.byKey(const Key('vrtx_detail_sheet'));
+    final sheet = find.byKey(const Key('vrtx_detail_page'));
     expect(
       find.descendant(of: sheet, matching: find.text('Timeout')),
       findsOneWidget,

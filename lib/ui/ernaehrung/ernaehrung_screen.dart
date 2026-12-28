@@ -5,12 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:clock/clock.dart';
+
+import '../../core/calc.dart';
 import '../../core/makro.dart';
 import '../../core/util.dart';
 import '../../data/db.dart';
 import '../../state/app_state.dart';
 import '../../state/settings.dart';
 import '../common.dart';
+import '../einstellungen/einstellungen_action.dart';
+import '../widgets/garmin_verbrauch_info.dart';
 import 'ernaehrung_editor.dart';
 import 'hinzufuegen_screen.dart';
 import 'supplement_karte.dart';
@@ -46,8 +50,8 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
 
     final plaene = ref.watch(plaeneProvider);
     final trainingstag = plaene.maybeWhen(
-      data: (liste) => liste.any(
-          (p) => p.tage.any((t) => t.weekday == _datum.weekday)),
+      data: (liste) =>
+          liste.any((p) => p.tage.any((t) => t.weekday == _datum.weekday)),
       orElse: () => false,
     );
 
@@ -56,13 +60,17 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
     final eiweiss = eintraege.fold<double>(0, (s, e) => s + (e.eiweiss ?? 0));
     final kh = eintraege.fold<double>(0, (s, e) => s + (e.kohlenhydrate ?? 0));
     final fett = eintraege.fold<double>(0, (s, e) => s + (e.fett ?? 0));
-    final ballaststoffe =
-        eintraege.fold<double>(0, (s, e) => s + (e.ballaststoffe ?? 0));
+    final ballaststoffe = eintraege.fold<double>(
+      0,
+      (s, e) => s + (e.ballaststoffe ?? 0),
+    );
     final zucker = eintraege.fold<double>(0, (s, e) => s + (e.zucker ?? 0));
     final salz = eintraege.fold<double>(0, (s, e) => s + (e.salz ?? 0));
-    final activKcal = istHeute ? (gesundheit.valueOrNull?.kcalAktiv ?? 0) : 0;
     final ziel = einst.kalorienZiel.toDouble();
-    final budget = ziel - gegessen;
+    final kalorienBudget = KalorienBudget(ziel: ziel, gegessen: gegessen);
+    final budget = kalorienBudget.rest;
+    final garminTag = istHeute ? gesundheit.valueOrNull : null;
+    final hatGarminGesamt = garminTag?.kcalGesamt != null;
     final ziele = makroZiele(
       style: einst.makroStyle,
       gewichtKg: einst.gewichtKg,
@@ -77,8 +85,8 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
           children: [
             const VrtxSeitenKopf(
               titel: 'Ernährung',
-              beschreibung:
-                  'Tagebuch mit zentraler Erfassung, Mahlzeiten und Nährwerten. Alle Kernfunktionen arbeiten lokal.',
+              beschreibung: 'Tagebuch mit zentraler Erfassung, Mahlzeiten und Nährwerten. Alle Kernfunktionen arbeiten lokal.',
+              aktion: EinstellungenAction(),
             ),
             Card(
               child: Padding(
@@ -93,8 +101,10 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                     Expanded(
                       child: Column(
                         children: [
-                          Text(_datumsLabel,
-                              style: Theme.of(context).textTheme.titleMedium),
+                          Text(
+                            _datumsLabel,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
                           if (!istHeute)
                             TextButton(
                               onPressed: () =>
@@ -136,26 +146,56 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: Text('Tagesübersicht',
-                              style: Theme.of(context).textTheme.labelLarge),
+                          child: Text(
+                            'Tagesübersicht',
+                            style: Theme.of(context).textTheme.labelLarge,
+                          ),
                         ),
                         Text(
                           '${gegessen.round()} / ${ziel.round()} kcal',
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium
+                          style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                       ],
                     ),
                     const SizedBox(height: 16),
-                    Center(
-                      child: _KalorienRing(
-                        gegessen: gegessen,
-                        ziel: ziel,
-                        budget: budget,
+                    if (hatGarminGesamt) ...[
+                      GarminVerbrauchInfo(
+                        key: const Key('tageskalorien_garmin_info'),
+                        tag: garminTag,
                       ),
-                    ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Essensbudget: ${budget.abs().round()} kcal ${budget >= 0 ? 'übrig' : 'über Ziel'}',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: LinearProgressIndicator(
+                          value: kalorienBudget.anteil,
+                          minHeight: 10,
+                          backgroundColor: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest,
+                          color: budget >= 0
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '${gegessen.round()} von ${ziel.round()} kcal erfasst',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ] else
+                      Center(
+                        child: _KalorienRing(
+                          gegessen: gegessen,
+                          ziel: ziel,
+                          budget: budget,
+                        ),
+                      ),
                     const SizedBox(height: 16),
                     _MakroZeile(
                       label: 'Eiweiß',
@@ -189,17 +229,6 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                       'Stil: ${einst.makroStyle.name}${einst.makroStyle.tagabhaengig ? (trainingstag ? ', Trainingstag' : ', Ruhetag') : ''}. Ziele aus Kalorienziel, Körpergewicht und Stil.',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
-                    if (istHeute && activKcal > 0) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        'Garmin-Aktivkalorien: $activKcal kcal. Sie werden separat ausgewiesen und nicht automatisch zum Kalorienziel addiert.',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
-                            ),
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -208,14 +237,14 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
             MahlzeitenVorlagenBereich(datum: _datum),
             const VrtxAbschnitt(
               'Mahlzeiten',
-              beschreibung:
-                  'Eintrag antippen zum Bearbeiten oder Verschieben. Über das Lesezeichen speicherst du die Mahlzeit als Vorlage.',
+              beschreibung: 'Eintrag antippen zum Bearbeiten oder Verschieben. Über das Lesezeichen speicherst du die Mahlzeit als Vorlage.',
             ),
             for (final mahlzeit in mahlzeiten) ...[
               _MahlzeitSektion(
                 mahlzeit: mahlzeit,
-                eintraege:
-                    eintraege.where((e) => e.mahlzeit == mahlzeit).toList(),
+                eintraege: eintraege
+                    .where((e) => e.mahlzeit == mahlzeit)
+                    .toList(),
                 onAdd: () =>
                     _hinzufuegen(mahlzeit: mahlzeit, mitServer: mitServer),
                 onEdit: (e) => diaryEntryBearbeiten(context, ref, e),
@@ -229,9 +258,9 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
               ),
               const SizedBox(height: 12),
             ],
-            if (syncStatus.isNotEmpty) ...[
             const SizedBox(height: 16),
             const SupplementKarte(),
+            if (syncStatus.isNotEmpty) ...[
               const SizedBox(height: 16),
               Text(syncStatus, style: Theme.of(context).textTheme.bodySmall),
             ],
@@ -255,8 +284,10 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-                child: Text('Essen erfassen',
-                    style: Theme.of(ctx).textTheme.titleLarge),
+                child: Text(
+                  'Essen erfassen',
+                  style: Theme.of(ctx).textTheme.titleLarge,
+                ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
@@ -275,23 +306,31 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
               ),
               if (ref.read(einstellungenProvider).authModus.istKonto) ...[
                 ListTile(
-                  leading:
-                      Icon(Icons.qr_code_scanner, color: Theme.of(ctx).colorScheme.primary),
+                  leading: Icon(
+                    Icons.qr_code_scanner,
+                    color: Theme.of(ctx).colorScheme.primary,
+                  ),
                   title: const Text('Barcode scannen'),
-                  subtitle:
-                      const Text('Produkt per Strichcode über den Server erkennen'),
+                  subtitle: const Text(
+                    'Produkt per Strichcode über den Server erkennen',
+                  ),
                   onTap: () => Navigator.pop(ctx, 'scan'),
                 ),
                 ListTile(
-                  leading: Icon(Icons.photo_camera, color: Theme.of(ctx).colorScheme.primary),
+                  leading: Icon(
+                    Icons.photo_camera,
+                    color: Theme.of(ctx).colorScheme.primary,
+                  ),
                   title: const Text('Foto vom Gericht'),
-                  subtitle:
-                      const Text('KI-Schätzung über deinen VRTX-Server'),
+                  subtitle: const Text('KI-Schätzung über deinen VRTX-Server'),
                   onTap: () => Navigator.pop(ctx, 'foto'),
                 ),
               ],
               ListTile(
-                leading: Icon(Icons.search, color: Theme.of(ctx).colorScheme.primary),
+                leading: Icon(
+                  Icons.search,
+                  color: Theme.of(ctx).colorScheme.primary,
+                ),
                 title: const Text('Suchen oder manuell'),
                 subtitle: Text(
                   ref.read(einstellungenProvider).authModus.istKonto
@@ -315,8 +354,10 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
     );
   }
 
-  Future<void> _hinzufuegen(
-      {required String mahlzeit, required bool mitServer}) async {
+  Future<void> _hinzufuegen({
+    required String mahlzeit,
+    required bool mitServer,
+  }) async {
     final weg = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -334,23 +375,31 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
             ),
             if (mitServer) ...[
               ListTile(
-                leading:
-                    Icon(Icons.qr_code_scanner, color: Theme.of(ctx).colorScheme.primary),
+                leading: Icon(
+                  Icons.qr_code_scanner,
+                  color: Theme.of(ctx).colorScheme.primary,
+                ),
                 title: const Text('Barcode scannen'),
                 subtitle: const Text(
-                    'Produkt per Strichcode über den Server erkennen'),
+                  'Produkt per Strichcode über den Server erkennen',
+                ),
                 onTap: () => Navigator.pop(ctx, 'scan'),
               ),
               ListTile(
-                leading:
-                    Icon(Icons.photo_camera, color: Theme.of(ctx).colorScheme.primary),
+                leading: Icon(
+                  Icons.photo_camera,
+                  color: Theme.of(ctx).colorScheme.primary,
+                ),
                 title: const Text('Foto vom Gericht'),
                 subtitle: const Text('KI-Schätzung über deinen VRTX-Server'),
                 onTap: () => Navigator.pop(ctx, 'foto'),
               ),
             ],
             ListTile(
-              leading: Icon(Icons.search, color: Theme.of(ctx).colorScheme.primary),
+              leading: Icon(
+                Icons.search,
+                color: Theme.of(ctx).colorScheme.primary,
+              ),
               title: const Text('Suchen oder manuell'),
               subtitle: Text(
                 mitServer
@@ -404,8 +453,11 @@ class _MahlzeitSektion extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                    child: Text(name,
-                        style: Theme.of(context).textTheme.titleMedium)),
+                  child: Text(
+                    name,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
                 if (kcal > 0) Text('${kcal.round()} kcal'),
                 IconButton(
                   tooltip: 'Mahlzeit als Vorlage speichern',
@@ -422,8 +474,10 @@ class _MahlzeitSektion extends StatelessWidget {
             if (eintraege.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text('Noch keine Einträge.',
-                    style: Theme.of(context).textTheme.bodySmall),
+                child: Text(
+                  'Noch keine Einträge.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ),
             for (final e in eintraege)
               ListTile(
@@ -486,9 +540,7 @@ class _MakroZeile extends StatelessWidget {
               Expanded(child: Text(label)),
               Text(
                 '${ist.round()} / ${ziel.round()} g',
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium
+                style: Theme.of(context).textTheme.bodyMedium
                     ?.copyWith(fontWeight: FontWeight.w600),
               ),
             ],
@@ -499,8 +551,9 @@ class _MakroZeile extends StatelessWidget {
             child: LinearProgressIndicator(
               value: anteil,
               minHeight: 6,
-              backgroundColor:
-                  Theme.of(context).colorScheme.surfaceContainerHighest,
+              backgroundColor: Theme.of(context)
+                  .colorScheme
+                  .surfaceContainerHighest,
               valueColor: AlwaysStoppedAnimation(farbe),
             ),
           ),
@@ -524,7 +577,7 @@ class _KalorienRing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final fortschritt = ziel > 0 ? (gegessen / ziel).clamp(0.0, 1.0) : 0.0;
+    final fortschritt = KalorienBudget(ziel: ziel, gegessen: gegessen).anteil;
     final ueber = budget < 0;
     return SizedBox(
       width: 168,
@@ -545,17 +598,14 @@ class _KalorienRing extends StatelessWidget {
             children: [
               Text(
                 '${budget.abs().round()}',
-                style: Theme.of(context)
-                    .textTheme
-                    .displaySmall
+                style: Theme.of(context).textTheme.displaySmall
                     ?.copyWith(fontWeight: FontWeight.w700),
               ),
               Text(
                 ueber ? 'kcal über Ziel' : 'kcal übrig',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color:
-                          ueber ? scheme.error : scheme.onSurfaceVariant,
-                    ),
+                  color: ueber ? scheme.error : scheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 2),
               Text(

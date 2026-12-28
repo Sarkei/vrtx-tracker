@@ -13,6 +13,7 @@ class AkzentKarte extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final e = ref.watch(einstellungenProvider);
     return Card(
+      key: const Key('akzent_karte'),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
         child: Column(
@@ -67,37 +68,53 @@ class AkzentKreis extends StatelessWidget {
       label: akzent.titel,
       button: true,
       selected: gewaehlt,
-      child: Tooltip(
-        message: akzent.titel,
-        child: InkWell(
-          onTap: onWahl,
-          customBorder: const CircleBorder(),
-          child: Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: akzent.farbe(schema.brightness),
-              border: Border.fromBorderSide(
-                BorderSide(
-                  width: gewaehlt ? 3 : 1,
-                  color: gewaehlt
-                      ? schema.primary
-                      : (dunkel ? Colors.white : Colors.black).withValues(
-                          alpha: 0.12,
-                        ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Tooltip(
+            message: akzent.titel,
+            child: InkWell(
+              onTap: onWahl,
+              customBorder: const CircleBorder(),
+              child: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: akzent.farbe(schema.brightness),
+                  border: Border.fromBorderSide(
+                    BorderSide(
+                      width: gewaehlt ? 3 : 1,
+                      color: gewaehlt
+                          ? schema.primary
+                          : (dunkel ? Colors.white : Colors.black).withValues(
+                              alpha: 0.12,
+                            ),
+                    ),
+                  ),
                 ),
+                child: gewaehlt
+                    ? Icon(
+                        Icons.check,
+                        size: 22,
+                        color: akzent.vordergrund(schema.brightness),
+                      )
+                    : null,
               ),
             ),
-            child: gewaehlt
-                ? Icon(
-                    Icons.check,
-                    size: 22,
-                    color: akzent.vordergrund(schema.brightness),
-                  )
-                : null,
           ),
-        ),
+          const SizedBox(height: 4),
+          SizedBox(
+            width: 56,
+            child: Text(
+              akzent.titel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
       ),
     );
   }

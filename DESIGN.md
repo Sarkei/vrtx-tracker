@@ -6,12 +6,11 @@ Dark-Lab-Fassung ersetzt.
 
 ## Richtung
 
-Die Navigation folgt dem MCI-Vorbild: Dashboard als Kommandozentrale, ein
-vereinter Trainingsbereich mit Kraft- und Cardio-Umschalter, Ernährung, ein
-eigener Auswertungsbereich für Trainings-, Schlaf- und Gesundheitsverläufe,
-die Garmin-Gesundheit und Einstellungen. Garmin ist die bevorzugte
-Live-Datenquelle (Server-Takt 10 Minuten, App-Takt 5 Minuten im Vordergrund,
-Pull-to-Refresh).
+Die Navigation folgt fünf klaren Arbeitsbereichen: Start als Kommandozentrale,
+Training mit Kraft- und Cardio-Umschalter, Essen, Vital für Garmin-Tagesdaten
+und Statistiken ausschließlich für Training. Einstellungen öffnen über ein
+gemeinsames Zahnrad als Vollbildroute. Garmin ist eine optionale Datenquelle
+(Server-Takt 10 Minuten, App-Takt typischerweise 5 Minuten, Pull-to-Refresh).
 
 VRTX macht den aktuellen Trainingszustand und die nächste konkrete Handlung
 sofort erfassbar. Die Oberfläche ist ein kompaktes Arbeitswerkzeug, kein
@@ -32,6 +31,9 @@ Abstand, feinen vollständigen Linien und klarer Handlungshierarchie.
 - Sekundärtext hell: #4B5348; Sekundärtext dunkel: #A8B3A4.
 - Linien hell: #CBD1C7; Linien dunkel: #303830.
 - Warnungen: #FFB86B; Fehler verwenden die semantischen ColorScheme-Farben.
+- Akzent Orange bleibt hell #C2410C und dunkel #FFB59B. Rot ist hell #BE123C
+  und dunkel #FF7A90. Der CIE76-Abstand beträgt etwa 33,0 beziehungsweise 33,4.
+  Dunkles Rot erreicht auf #0B0D0C einen Kontrast von etwa 7,83:1.
 
 Body- und Placeholder-Kontrast mindestens 4,5:1, große Texte mindestens 3:1.
 Voltgrün wird für primäre Aktionen und aktive Zustände eingesetzt, nicht als
@@ -74,8 +76,11 @@ vor großem leerem Kartenraum.
 - VrtxFortschritt: linearer Onboarding-Fortschritt mit Schrittname.
 - VrtxKennzahl: kompakter Messwert mit einheitlicher Typografie; nur bei
   vorhandener Detailaktion mit Semantics, InkWell und Detail-Chevron.
-- VrtxDetailEintrag und vrtxDetailsAnzeigen: wiederverwendbare, responsive
-  Bottom Sheets für Kennzahlen, Gesundheitswerte, Aktivitäten und Diagramme.
+- VrtxDetailEintrag und vrtxDetailsAnzeigen: responsive Details für Training.
+  GarminDetailSeite: Vollbilddetails für Garmin-Werte mit Tageswert, zugehörigen
+  Werten, Zeitraum, beschriftetem Diagramm und vorhandener Historie.
+- GarminVerbrauchInfo: gemeinsame Darstellung des Garmin-Gesamtverbrauchs mit
+  Aktiv- und Ruheanteil sowie Datenstand; das Essensbudget bleibt separat.
 - AktiveTrainingsleiste: dauerhafter Zugang zur laufenden Einheit ohne
   Doppel-Session; mobil Bottom Navigation, breit Navigation Rail.
 
@@ -101,41 +106,39 @@ Rückmeldung. Adaptive Empfehlungen erklären ihre Begründung.
 
 ### Ernährung
 
-Schnellerfassung, Mahlzeiten und Nährwerte bleiben auf schmalen Displays
-bedienbar. Bestätigen-Dialoge verwenden responsive Breiten. Garmin-Aktivkalorien
-werden separat ausgewiesen und nicht pauschal zum Kalorienziel addiert.
+Mahlzeiten, Echtzeit-Suche und Nährwerte bleiben auf schmalen Displays bedienbar.
+Foto startet direkt die Kamera; der Barcode-Scanner zeigt kontrollierte Lade-,
+Berechtigungs- und Fehlerzustände. Der Garmin-Gesamtverbrauch wird separat
+ausgewiesen. Das Essensbudget bleibt Ziel minus Aufnahme ohne zusätzliche
+Aktiv- oder Gesamtkalorien.
 
-### Auswertung
+### Statistiken
 
-„Training“ und „Gesundheit und Erholung“ bleiben fachlich getrennt. Der
-gewählte Zeitraum gilt für Kennzahlen, Muskelgruppen und Diagramme gleichermaßen.
-Anklickbare Karten und Diagramme öffnen Detail-Sheets statt zusätzlicher
-ständig sichtbarer Zusatzkarten auf der Seite. Linien- und Balkendiagramme
-beschriften Datums- und Werteachsen mit Einheiten, zeigen ein ruhiges Raster
-und Tooltips und
-ermöglichen Einzelwertdetails. Leerzustände erklären fehlende Messwerte ohne
-geratenen Trend. Unter 420 px verwendet die Navigation Kurztitel; Vollname,
-Tooltip und Screenreader-Bezeichnung bleiben erhalten.
+Statistiken enthält ausschließlich Trainingseinheiten, Trainingszeit,
+Muskelgruppen und Wochenumfang. Der gewählte Zeitraum gilt für Kennzahlen,
+Muskelgruppen und Diagramme gleichermaßen. Trainingsdetails öffnen erst bei
+expresslicher Aktion. Linien- und Balkendiagramme beschriften Achsen und
+Einheiten, zeigen ein ruhiges Raster und Tooltips und ermöglichen
+Einzelwertdetails. Leerzustände erklären fehlende Messwerte ohne geratenen
+Trend.
 
-### Gesundheit und Garmin
+### Vital und Garmin
 
-Die Seite gliedert sich in „Heute“, „Erfassen und Verwalten“ und „Garmin“.
-Formulare sind standardmäßig eingeklappt, doppelte Diagramme werden nicht
-wiederholt. Zahlen verwenden deutsche Tausender- und Dezimaltrennzeichen;
-Einheiten wie bpm, ms, kcal, ml/kg/min und „/ 100“ sind eindeutig. „Serververlauf
-laden“ liest nur den VRTX-Serverbestand. Ein externer Garmin-Abruf ist eine
-separate ausdrückliche Aktion. Lokale Inhalte bleiben ohne Garmin sichtbar.
-Status, letzter Sync und Endpunktfehler sind getrennt erfassbar.
-Aktivitätskarten zeigen nur sinnvolle formatierte Details, keinen rohen
-JSON-Dump. Bei Teilausfällen bleiben
-Bestandswerte sichtbar. Gespeicherte Aktivitäten sind über das VRTX-Konto auch
-bei getrennter Garmin-Verbindung erreichbar.
+Vital priorisiert „Heute“ und bündelt alle verfügbaren Garmin-Tagesdaten. Eigene
+Messungen bleiben sekundär und ohne Trainings- oder Cardio-Verknüpfung. Jede
+Garmin-Kachel öffnet eine Vollbilddetailseite statt eines Bottom Sheets. Diese
+zeigt aktuellen Wert, zugehörige Werte, Zeitraum, Diagramm und vorhandene
+Historie. Nicht vorhandene Intrady-Daten werden nicht interpoliert. Deutsche
+Zahlenformate und eindeutige Einheiten sind verbindlich. Serverbestand und
+externer Garmin-Abruf bleiben getrennte Aktionen. Bei Teilausfällen bleiben
+Bestandswerte sichtbar.
 
 ### Einstellungen
 
-Profil, VRTX-Konto und Synchronisation, Garmin, Erinnerungen und Darstellung
-sind getrennt benannt. Erfolg, Teilausfall und technischer Abbruch erzeugen
-unterschiedliche Meldungen.
+Einstellungen öffnen als Vollbildroute über ein gemeinsames Zahnrad. Profil,
+VRTX-Konto und Synchronisation, Garmin, Erinnerungen und Darstellung sind
+getrennt benannt. Akzent-Auswahlflächen messen mindestens 48 × 48 px. Erfolg,
+Teilausfall und technischer Abbruch erzeugen unterschiedliche Meldungen.
 
 ## App-Symbole und Benachrichtigung
 
@@ -162,21 +165,21 @@ sowie hell und dunkel zu prüfen: Kontrast, Überläufe, Abstände, Typografie,
 Fokus, Touch-Ziele sowie Lade-, Fehler-, Leer- und Aktivzustände. Widget-Tests
 ersetzen keine native Laufzeitprüfung.
 
-Für Auswertung und Gesundheit wurden zwei dokumentierte Sichtprüfungsrunden
-mit tatsächlich geöffneten Bildern abgeschlossen. Abgedeckt sind 375, 768,
-1024 und 1440 px in Hell und Dunkel sowie Detail-Sheets, Diagramme, Formulare
-und Navigation bei 320 px. Die Prüfung fand und behob umbrechende
-Navigationswörter und inkonsistente Zahlenformate.
+Finaler visueller Nachweis: 150/150 visuelle Tests ohne Update-Modus und 224
+byteidentische Golden-Hashes im Wiederholungslauf. Der abschließende
+Cardio-Kontaktabzug umfasst zehn Ansichten bei 320, 375, 768, 1024 und 1440 px
+in Hell und Dunkel. Das gemeinsame Einstellungen-Zahnrad ist auf jeder Ansicht
+vorhanden; es wurden keine Überlappungen oder abgeschnittenen Inhalte gefunden.
 
-Abschließend bestanden die Formatprüfung für elf überarbeitete UI- und
-Testdateien, BuildRunner, die Flutter-Analyse mit 0 Fehlern und 0 Warnungen
-sowie 134/134 Flutter-Tests. Die visuelle Suite bestand mit 76/76 Tests und
-176 stabilen Goldens. Die abschließende Sichtkontrolle der geänderten
-Gesundheits- und Detailbilder bestätigte die deutschen Zahlenformate ohne
-abgeschnittene Inhalte. Die zusätzliche Achsenprüfung und die geometrischen
-Navigationstests bei 320, 375 und 420 px bestätigten lesbare Achsen und
-getrennte Navigationslabels.
+Sechs zusätzliche Übersichten mit allen 66 Onboarding-Kopfänderungen wurden
+tatsächlich geöffnet. Ausschließlich die Schrittanzeige von vier auf fünf und
+der zugehörige Fortschrittsbalken ändern sich. Orange und Rot bleiben durch
+getrennte Farbwerte, rechnerische Kontrastprüfungen und die Akzent-Goldens
+abgesichert. Die Touch-Flächen von 48 × 48 px sind per Widget-Test nachgewiesen.
 
-Native Android-/Windows-Tests auf physischer Hardware, die echte Garmin-Abnahme
-und eine formale Kontrast-, Fokus- und Tastaturprüfung bleiben ausdrücklich
-offen.
+Vor Commit und Tag bestanden außerdem 156/156 Flutter-Tests. Vier weitere
+Korrekturzyklen in der Abschlussphase sind in `AUDIT-1.7.0.md` dokumentiert.
+
+Native Android-/Windows-Tests auf physischer Hardware, echte Kamera- und
+Barcode-Nutzung, echte Netzwerkwiederholung, die echte Garmin-Abnahme und eine
+formale Fokus- und Tastaturprüfung bleiben ausdrücklich offen.

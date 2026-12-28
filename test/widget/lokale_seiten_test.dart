@@ -101,9 +101,9 @@ void main() {
 
     expect(find.textContaining('Tim Test'), findsOneWidget);
     expect(find.text('Push/Pull/Beine'), findsOneWidget);
-    expect(find.text('Ernährung heute'), findsOneWidget);
+    expect(find.text('Kalorien heute'), findsOneWidget);
     expect(find.text('1900 kcal'), findsOneWidget);
-    expect(find.text('übrig'), findsOneWidget);
+    expect(find.text('Budget übrig'), findsOneWidget);
     expect(find.text('500 von 2400 kcal erfasst'), findsOneWidget);
     expect(find.text('Körper und Wasser'), findsOneWidget);
     expect(find.text('1500 ml'), findsOneWidget);
@@ -116,7 +116,7 @@ void main() {
     api.dispose();
   });
 
-  testWidgets('Gesundheit speichert lokale Werte in einklappbarer Erfassung', (
+  testWidgets('Vital speichert lokale Werte in einklappbarer Erfassung', (
     tester,
   ) async {
     final db = await dbMitLokalenInhalten();
@@ -134,10 +134,10 @@ void main() {
       groesse: const Size(360, 800),
     );
 
-    expect(find.text('Gesundheit'), findsOneWidget);
-    expect(find.text('Erfassen und Verwalten'), findsOneWidget);
+    expect(find.text('Vital'), findsOneWidget);
+    expect(find.text('Eigene Messungen'), findsOneWidget);
     expect(find.text('Körperdaten erfassen'), findsOneWidget);
-    expect(find.text('1 Cardio-Aktivität gespeichert'), findsOneWidget);
+    expect(find.text('1 Cardio-Aktivität gespeichert'), findsNothing);
     expect(find.text('Garmin'), findsNothing);
     expect(find.widgetWithText(TextField, 'Wasser'), findsNothing);
 
@@ -192,18 +192,18 @@ void main() {
         );
 
         final navigation = find.byType(NavigationBar);
-        final werte = find.descendant(
+        final statistiken = find.descendant(
           of: navigation,
-          matching: find.text('Werte'),
+          matching: find.text('Statistiken'),
         );
         final vital = find.descendant(
           of: navigation,
           matching: find.text('Vital'),
         );
-        expect(werte, findsOneWidget);
+        expect(statistiken, findsOneWidget);
         expect(vital, findsOneWidget);
         expect(
-          find.descendant(of: navigation, matching: find.text('Auswertung')),
+          find.descendant(of: navigation, matching: find.text('Werte')),
           findsNothing,
         );
         expect(
@@ -211,16 +211,16 @@ void main() {
           findsNothing,
         );
         expect(
-          tester.getRect(werte).right <= tester.getRect(vital).left,
+          tester.getRect(vital).right <= tester.getRect(statistiken).left,
           isTrue,
         );
 
-        await tester.tap(werte);
+        await tester.tap(statistiken);
         await tester.pumpAndSettle();
-        expect(find.text('Auswertung'), findsOneWidget);
+        expect(find.text('Statistiken'), findsWidgets);
         await tester.tap(vital);
         await tester.pumpAndSettle();
-        expect(find.text('Gesundheit'), findsOneWidget);
+        expect(find.text('Vital'), findsWidgets);
         expect(tester.takeException(), isNull);
         expect(anfragen, isEmpty);
         await tester.pumpWidget(const SizedBox.shrink());
@@ -250,18 +250,15 @@ void main() {
     );
 
     final navigation = find.byType(NavigationBar);
-    final auswertung = find.descendant(
+    final statistiken = find.descendant(
       of: navigation,
-      matching: find.text('Auswertung'),
+      matching: find.text('Statistiken'),
     );
-    final gesundheit = find.descendant(
-      of: navigation,
-      matching: find.text('Gesundheit'),
-    );
-    expect(auswertung, findsOneWidget);
-    expect(gesundheit, findsOneWidget);
+    final vital = find.descendant(of: navigation, matching: find.text('Vital'));
+    expect(statistiken, findsOneWidget);
+    expect(vital, findsOneWidget);
     expect(
-      tester.getRect(auswertung).right <= tester.getRect(gesundheit).left,
+      tester.getRect(vital).right <= tester.getRect(statistiken).left,
       isTrue,
     );
     expect(tester.takeException(), isNull);

@@ -5,6 +5,53 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
 
 ## [Unreleased]
 
+## [1.7.0] - 28.12.2026
+
+### Neu
+- Fünf Hauptreiter: Start, Training, Essen, Vital und Statistiken. Einstellungen
+  öffnen über ein gemeinsames Zahnrad als Vollbildroute
+- Garmin-Kacheln öffnen Vollbilddetails mit aktuellem Tageswert, zugehörigen
+  Werten, Zeitraum, beschriftetem Diagramm und vorhandener Historie
+- Vital bündelt die Garmin-Tagesdaten. Statistiken enthält ausschließlich
+  Trainingseinheiten, Trainingszeit, Muskelgruppen und Wochenumfang
+- Dashboard, Ernährung und Android-Widget verwenden den Garmin-Gesamtverbrauch.
+  Das Essensbudget bleibt separat: Ziel minus aufgenommene Kalorien
+- Echtzeit-Lebensmittelsuche mit Debounce, lokalen Treffern zuerst und Schutz
+  gegen veraltete Online-Antworten
+- Foto öffnet direkt die Kamera. Der Barcode-Scanner besitzt kontrollierte
+  Kamera-Zustände, Fehler- und Wiederholungsansichten sowie eine echte
+  Controller-Neuerstellung bei wiederholter Nutzung
+- Trainingsplangenerator als Vollbildseite mit getrennter Konfiguration,
+  Vorschau, Ruhetagen und direktem Übergang zum Planeditor
+
+### Geändert
+- Dunkles Rot ist von Orange in beiden Designs deutlich unterscheidbar. Die
+  Akzent-Auswahlflächen erfüllen durchgehend 48 × 48 px
+- Widget-Aktualisierung erfolgt auch nach Provider- und Garmin-Änderungen.
+  Ein fehlender Garmin-Wert entfernt den Widget-Wert, ein echter Wert 0 bleibt
+  erhalten
+- Responsive Kalorien-, Trainings- und Detailkarten sowie einheitliche
+  Garmin-Verbrauchsinformationen
+
+### Behoben
+- Supplement-Karte wird nicht mehr fälschlich von einem leeren Sync-Status
+  abhängig gemacht
+- Scanner-Lifecycle bei ausgeblendeter Ansicht und ausgetauschtem Controller
+- Inkonsistente Kalorienlogik zwischen Dashboard, Ernährung und Widget
+
+### Verifikation
+
+- Flutter 3.50.4 und Dart 3.14.4: 33 geänderte oder neue Dart-Dateien
+  formatiert und geprüft, BuildRunner mit 48 Ausgaben, 156/156 Flutter-Tests
+  und 150/150 visuelle Tests ohne Update-Modus; 224 stabile Golden-Hashes
+- Analyse mit 0 Fehlern, 0 Warnungen und 58 bekannten Deprecation-Infos
+- Backend nach frischem `npm ci`: TypeScript, Build, 63/63 Tests und
+  `npm audit` mit 0 Schwachstellen
+- Actionlint, `git diff --check`, statische Callback-Inventur und Gitleaks
+  ohne Befund
+- Vier weitere Korrekturzyklen in der Abschlussphase; finaler Cardio-Kontaktabzug
+  und alle 66 Onboarding-Kopfänderungen tatsächlich sichtgeprüft
+
 ## [1.6.0] - 28.12.2026
 
 ### Neu

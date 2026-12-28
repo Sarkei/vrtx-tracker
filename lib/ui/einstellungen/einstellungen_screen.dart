@@ -355,14 +355,11 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
     final ben = ref.watch(benachrichtigungsProvider);
     final messung = ref.watch(umsatzMessungProvider).valueOrNull;
     return Scaffold(
+      appBar: AppBar(title: const Text('Einstellungen')),
       body: SafeArea(
         child: VrtxPage(
           maxBreite: 900,
           children: [
-            const VrtxSeitenKopf(
-              titel: 'Einstellungen',
-              beschreibung: 'Profil, Konto und Datenquellen sind getrennt. Abmelden löscht keine lokalen Daten.',
-            ),
             if (_status != null) ...[
               VrtxStatusBand(art: _statusArt!, text: _status!),
               const SizedBox(height: 16),
@@ -806,25 +803,34 @@ class _ProfilZeile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 130,
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(wert, style: Theme.of(context).textTheme.bodyMedium),
-          ),
-        ],
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final textTheme = Theme.of(context).textTheme;
+        final scheme = Theme.of(context).colorScheme;
+        final labelText = Text(
+          label,
+          style: textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        );
+        final wertText = Text(wert, style: textTheme.bodyMedium);
+        final kompakt = constraints.maxWidth < 340;
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: kompakt
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [labelText, const SizedBox(height: 2), wertText],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(width: 130, child: labelText),
+                    const SizedBox(width: 16),
+                    Expanded(child: wertText),
+                  ],
+                ),
+        );
+      },
     );
   }
 }

@@ -70,6 +70,7 @@ Nicht-Ziele: keine erfundenen oder interpolierten Garmin-Intrady-Zeitreihen, kei
 - Foto-Ansicht startet beim Oeffnen einmalig direkt die Kamera. Der Picker wird fuer Widget-Tests injizierbar.
 - MobileScannerController mit autoStart false, eigenem WidgetsBindingObserver, kontrolliertem Start, Stopp bei Erkennung und Dispose.
 - errorBuilder, placeholderBuilder, sichtbarer Suchrahmen, Lade-, Berechtigungs-, Fehler- und Wiederholungszustand. Kein schwarzer Standardzustand.
+- Ein KeyedSubtree mit ValueKey(controller) erzwingt nach einem Controller-Wechsel die echte Neuerstellung des Plugin-Widgets, weil mobile_scanner 5.2.3 den ausgetauschten Controller sonst nicht im bestehenden State uebernimmt.
 - Scanner-Tests ueber den Method-Channel dev.steenbakker.mobile_scanner/scanner/method.
 
 ### Trainingsplaene
@@ -83,8 +84,9 @@ Nicht-Ziele: keine erfundenen oder interpolierten Garmin-Intrady-Zeitreihen, kei
 
 - Orange bleibt unveraendert. Rot wird auf ein eindeutiges Himbeerrot umgestellt:
   - Hell: primary #BE123C, onPrimary #FFFFFF, primaryContainer #FFE4E6, onPrimaryContainer #4C0519.
-  - Dunkel: primary #FDA4AF, onPrimary #4C0519, primaryContainer #881337, onPrimaryContainer #FFE4E6.
-- Rechnerische Pruefung: DeltaE CIE76 Orange/Rot etwa 31 im hellen und 24 im dunklen Design. Kontrast Rot auf Weiss etwa 6,47:1, dunkles Rot auf #121212 etwa 9,39:1.
+  - Dunkel: primary #FF7A90, onPrimary #4C0519, primaryContainer #881337, onPrimaryContainer #FFE4E6.
+- Rechnerische Pruefung: DeltaE CIE76 Orange/Rot 33,01 im hellen und 33,45 im dunklen Design. Kontrast Rot auf Weiss 6,29:1, dunkles Rot auf #0B0D0C 7,83:1 und auf onPrimary 6,28:1.
+- Akzent-Auswahlflaechen messen 48 × 48 px und sind per Regressionstest abgesichert.
 - Da der Enum-Name persistiert wird, aendern sich nur Farbwerte, keine gespeicherten Schluessel.
 - Native Widget-Farben, App-Icons und Hub-Symbol bleiben unveraendert und werden live verifiziert.
 
@@ -176,3 +178,21 @@ Jede Abweichung wird vor dem Release behoben oder als ausdruecklich akzeptierte 
 8. Downloads-Hub aktualisieren und deployen, soweit fuer den Hub erforderlich.
 9. Backend nur deployen, wenn sich Backend-Code geaendert hat.
 10. Health, Release, HubListing und Downloads verifizieren. Abschluss mit Logbuch und Projekte-Wissen.
+
+## 12. Finales Audit-Protokoll
+
+Implementierung, Versionierung und lokales Quality Gate sind abgeschlossen.
+Final nachgewiesen sind 156/156 Flutter-Tests, 150/150 visuelle Tests ohne
+Update-Modus, 224 stabile Golden-Hashes sowie 63/63 Backend-Tests nach frischem
+`npm ci`. Die Analyse meldet 0 Fehler, 0 Warnungen und 58 bekannte
+Deprecation-Infos. Actionlint, `git diff --check`, statische Callback-Inventur
+und Gitleaks sind ohne Befund.
+
+Vier weitere Korrekturzyklen betrafen den Cardio-Einstellungen-Zugang, die
+Onboarding-Testdatenbank, die vollständige Golden-Übernahme und zwei
+Lint-Korrekturen. Der komplette Zyklus wurde danach wiederholt und bestand.
+Commit, Push, annotierter Tag, native Builds, Release-Artefaktprüfung und
+Downloads-Hub-Verifikation folgen in der ausdrücklich freigegebenen
+Release-Pipeline. Backend-Deploy, Play Store sowie Icon- und Hub-Symboländerung
+sind nicht Bestandteil. Physische Geräte-, Kamera-, Widget- und Garmin-
+Livetests bleiben offen.

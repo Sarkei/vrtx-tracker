@@ -7,6 +7,7 @@ import '../../data/db.dart';
 import '../../state/app_state.dart';
 import '../../state/settings.dart';
 import '../common.dart';
+import '../einstellungen/einstellungen_action.dart';
 import 'tracking_screen.dart';
 
 /// Cardio-Bereich: Einheit starten (Laufen, Radfahren, Wandern, Sonstiges)
@@ -41,13 +42,12 @@ class CardioScreen extends ConsumerWidget {
           children: [
             const VrtxSeitenKopf(
               titel: 'Cardio',
-              beschreibung:
-                  'Starte Laufen, Radfahren oder Wandern. GPS und Verlauf funktionieren ohne Garmin und ohne Konto.',
+              beschreibung: 'Starte Laufen, Radfahren oder Wandern. GPS und Verlauf funktionieren ohne Garmin und ohne Konto.',
+              aktion: EinstellungenAction(),
             ),
             const VrtxAbschnitt(
               'Neue Einheit',
-              beschreibung:
-                  'Wähle eine Aktivität. Die Aufzeichnung läuft auf diesem Gerät.',
+              beschreibung: 'Wähle eine Aktivität. Die Aufzeichnung läuft auf diesem Gerät.',
             ),
             LayoutBuilder(
               builder: (context, box) {
@@ -95,8 +95,7 @@ class CardioScreen extends ConsumerWidget {
                     const VrtxLeerZustand(
                       icon: Icons.directions_run_outlined,
                       titel: 'Noch keine Cardio-Einheit',
-                      text:
-                          'Starte oben eine Aufzeichnung. Nach dem Speichern erscheinen Datum, Distanz, Dauer und Pace hier.',
+                      text: 'Starte oben eine Aufzeichnung. Nach dem Speichern erscheinen Datum, Distanz, Dauer und Pace hier.',
                     ),
                   for (final a in liste) ...[
                     Card(
@@ -113,14 +112,14 @@ class CardioScreen extends ConsumerWidget {
                           message: a.synced
                               ? 'Mit dem VRTX-Konto synchronisiert'
                               : konto
-                                  ? 'Synchronisation ausstehend'
-                                  : 'Nur auf diesem Gerät gespeichert',
+                              ? 'Synchronisation ausstehend'
+                              : 'Nur auf diesem Gerät gespeichert',
                           child: Icon(
                             a.synced
                                 ? Icons.cloud_done_outlined
                                 : konto
-                                    ? Icons.cloud_upload_outlined
-                                    : Icons.phone_iphone_outlined,
+                                ? Icons.cloud_upload_outlined
+                                : Icons.phone_iphone_outlined,
                             color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
@@ -136,8 +135,7 @@ class CardioScreen extends ConsumerWidget {
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => const VrtxStatusBand(
                 art: VrtxStatusArt.fehler,
-                text:
-                    'Der Cardio-Verlauf konnte nicht geladen werden. Bitte öffne den Bereich erneut.',
+                text: 'Der Cardio-Verlauf konnte nicht geladen werden. Bitte öffne den Bereich erneut.',
               ),
             ),
           ],
@@ -145,7 +143,6 @@ class CardioScreen extends ConsumerWidget {
       ),
     );
   }
-
 }
 
 class _DetailScreen extends ConsumerWidget {
@@ -177,15 +174,20 @@ class _DetailScreen extends ConsumerWidget {
                   runSpacing: 20,
                   children: [
                     SizedBox(
-                        width: 140, child: _Wert('Zeit', dauerText(dauer))),
+                      width: 140,
+                      child: _Wert('Zeit', dauerText(dauer)),
+                    ),
                     SizedBox(
-                        width: 140,
-                        child: _Wert('Distanz', distanzText(distanz))),
+                      width: 140,
+                      child: _Wert('Distanz', distanzText(distanz)),
+                    ),
                     SizedBox(width: 140, child: _Wert('Pace', paceText(sekKm))),
                     SizedBox(
                       width: 140,
-                      child: _Wert('kcal',
-                          aktivitaet.kcal != null ? '${aktivitaet.kcal}' : '-'),
+                      child: _Wert(
+                        'kcal',
+                        aktivitaet.kcal != null ? '${aktivitaet.kcal}' : '-',
+                      ),
                     ),
                   ],
                 ),
@@ -203,14 +205,14 @@ class _DetailScreen extends ConsumerWidget {
                   message: aktivitaet.synced
                       ? 'Mit dem VRTX-Konto synchronisiert'
                       : konto
-                          ? 'Synchronisation ausstehend'
-                          : 'Nur auf diesem Gerät gespeichert',
+                      ? 'Synchronisation ausstehend'
+                      : 'Nur auf diesem Gerät gespeichert',
                   child: Icon(
                     aktivitaet.synced
                         ? Icons.cloud_done_outlined
                         : konto
-                            ? Icons.cloud_upload_outlined
-                            : Icons.phone_iphone_outlined,
+                        ? Icons.cloud_upload_outlined
+                        : Icons.phone_iphone_outlined,
                     color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
@@ -236,9 +238,7 @@ class _Wert extends StatelessWidget {
         Text(
           wert,
           textAlign: TextAlign.center,
-          style: Theme.of(context)
-              .textTheme
-              .titleLarge
+          style: Theme.of(context).textTheme.titleLarge
               ?.copyWith(fontWeight: FontWeight.w700),
         ),
         Text(titel, style: Theme.of(context).textTheme.bodySmall),
@@ -246,7 +246,6 @@ class _Wert extends StatelessWidget {
     );
   }
 }
-
 
 class _AktivitaetsKachel extends StatelessWidget {
   final String typ;
@@ -258,9 +257,8 @@ class _AktivitaetsKachel extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return InkWell(
       borderRadius: BorderRadius.circular(12),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => TrackingScreen(typ: typ)),
-      ),
+      onTap: () => Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => TrackingScreen(typ: typ))),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
@@ -286,9 +284,7 @@ class _AktivitaetsKachel extends StatelessWidget {
                 children: [
                   Text(
                     cardioTypNamen[typ] ?? typ,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
+                    style: Theme.of(context).textTheme.titleMedium
                         ?.copyWith(fontWeight: FontWeight.w600),
                   ),
                   Text(

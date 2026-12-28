@@ -28,30 +28,190 @@ class UebungsInfo {
 }
 
 const standardUebungen = <UebungsInfo>[
-  UebungsInfo(name: 'Kniebeuge', muskelgruppe: 'Beine', equipment: 'Langhantel', fokus: 'unterkoerper', unterkoerper: true, alternativen: ['Goblet Squat', 'Beinpresse'], hinweis: 'Kontrollierte Tiefe, ganzer Fuß bleibt am Boden.'),
-  UebungsInfo(name: 'Goblet Squat', muskelgruppe: 'Beine', equipment: 'Kurzhantel', fokus: 'unterkoerper', unterkoerper: true, alternativen: ['Kniebeuge', 'Beinpresse']),
-  UebungsInfo(name: 'Beinpresse', muskelgruppe: 'Beine', equipment: 'Gerät', fokus: 'unterkoerper', unterkoerper: true, alternativen: ['Kniebeuge', 'Goblet Squat']),
-  UebungsInfo(name: 'Kreuzheben', muskelgruppe: 'Rücken und Beine', equipment: 'Langhantel', fokus: 'unterkoerper', unterkoerper: true, alternativen: ['Rumänisches Kreuzheben'], hinweis: 'Rücken neutral, Stange nah am Körper.'),
-  UebungsInfo(name: 'Rumänisches Kreuzheben', muskelgruppe: 'Hüfte und Beine', equipment: 'Langhantel', fokus: 'unterkoerper', unterkoerper: true, alternativen: ['Kreuzheben']),
-  UebungsInfo(name: 'Beinbeuger', muskelgruppe: 'Hintere Oberschenkel', equipment: 'Gerät', fokus: 'unterkoerper', unterkoerper: true),
-  UebungsInfo(name: 'Wadenheben', muskelgruppe: 'Waden', equipment: 'Gerät', fokus: 'unterkoerper', unterkoerper: true),
-  UebungsInfo(name: 'Bankdrücken', muskelgruppe: 'Brust', equipment: 'Langhantel', fokus: 'druecken', unterkoerper: false, alternativen: ['Kurzhantel Bankdrücken', 'Liegestütz']),
-  UebungsInfo(name: 'Kurzhantel Bankdrücken', muskelgruppe: 'Brust', equipment: 'Kurzhantel', fokus: 'druecken', unterkoerper: false, alternativen: ['Bankdrücken', 'Liegestütz']),
-  UebungsInfo(name: 'Liegestütz', muskelgruppe: 'Brust', equipment: 'Eigengewicht', fokus: 'druecken', unterkoerper: false, alternativen: ['Kurzhantel Bankdrücken']),
-  UebungsInfo(name: 'Schulterdrücken', muskelgruppe: 'Schultern', equipment: 'Kurzhantel', fokus: 'druecken', unterkoerper: false, alternativen: ['Schulterdrücken Maschine']),
-  UebungsInfo(name: 'Schulterdrücken Maschine', muskelgruppe: 'Schultern', equipment: 'Gerät', fokus: 'druecken', unterkoerper: false),
-  UebungsInfo(name: 'Seitheben', muskelgruppe: 'Schultern', equipment: 'Kurzhantel', fokus: 'druecken', unterkoerper: false),
-  UebungsInfo(name: 'Trizepsdrücken', muskelgruppe: 'Trizeps', equipment: 'Kabel', fokus: 'druecken', unterkoerper: false),
-  UebungsInfo(name: 'Klimmzug', muskelgruppe: 'Rücken', equipment: 'Eigengewicht', fokus: 'ziehen', unterkoerper: false, alternativen: ['Latzug']),
-  UebungsInfo(name: 'Latzug', muskelgruppe: 'Rücken', equipment: 'Kabel', fokus: 'ziehen', unterkoerper: false, alternativen: ['Klimmzug']),
-  UebungsInfo(name: 'Kurzhantelrudern', muskelgruppe: 'Rücken', equipment: 'Kurzhantel', fokus: 'ziehen', unterkoerper: false, alternativen: ['Kabelrudern']),
-  UebungsInfo(name: 'Kabelrudern', muskelgruppe: 'Rücken', equipment: 'Kabel', fokus: 'ziehen', unterkoerper: false, alternativen: ['Kurzhantelrudern']),
-  UebungsInfo(name: 'Face Pull', muskelgruppe: 'Hintere Schultern', equipment: 'Kabel', fokus: 'ziehen', unterkoerper: false),
-  UebungsInfo(name: 'Bizepscurls', muskelgruppe: 'Bizeps', equipment: 'Kurzhantel', fokus: 'ziehen', unterkoerper: false),
-  UebungsInfo(name: 'Plank', muskelgruppe: 'Rumpf', equipment: 'Eigengewicht', fokus: 'rumpf', unterkoerper: false),
-  UebungsInfo(name: 'Dead Bug', muskelgruppe: 'Rumpf', equipment: 'Eigengewicht', fokus: 'rumpf', unterkoerper: false),
-  UebungsInfo(name: 'Pallof Press', muskelgruppe: 'Rumpf', equipment: 'Kabel', fokus: 'rumpf', unterkoerper: false),
-  UebungsInfo(name: 'Ausfallschritt', muskelgruppe: 'Beine', equipment: 'Eigengewicht', fokus: 'unterkoerper', unterkoerper: true, alternativen: ['Goblet Squat']),
+  UebungsInfo(
+    name: 'Kniebeuge',
+    muskelgruppe: 'Beine',
+    equipment: 'Langhantel',
+    fokus: 'unterkoerper',
+    unterkoerper: true,
+    alternativen: ['Goblet Squat', 'Beinpresse'],
+    hinweis: 'Kontrollierte Tiefe, ganzer Fuß bleibt am Boden.',
+  ),
+  UebungsInfo(
+    name: 'Goblet Squat',
+    muskelgruppe: 'Beine',
+    equipment: 'Kurzhantel',
+    fokus: 'unterkoerper',
+    unterkoerper: true,
+    alternativen: ['Kniebeuge', 'Beinpresse'],
+  ),
+  UebungsInfo(
+    name: 'Beinpresse',
+    muskelgruppe: 'Beine',
+    equipment: 'Gerät',
+    fokus: 'unterkoerper',
+    unterkoerper: true,
+    alternativen: ['Kniebeuge', 'Goblet Squat'],
+  ),
+  UebungsInfo(
+    name: 'Kreuzheben',
+    muskelgruppe: 'Rücken und Beine',
+    equipment: 'Langhantel',
+    fokus: 'unterkoerper',
+    unterkoerper: true,
+    alternativen: ['Rumänisches Kreuzheben'],
+    hinweis: 'Rücken neutral, Stange nah am Körper.',
+  ),
+  UebungsInfo(
+    name: 'Rumänisches Kreuzheben',
+    muskelgruppe: 'Hüfte und Beine',
+    equipment: 'Langhantel',
+    fokus: 'unterkoerper',
+    unterkoerper: true,
+    alternativen: ['Kreuzheben'],
+  ),
+  UebungsInfo(
+    name: 'Beinbeuger',
+    muskelgruppe: 'Hintere Oberschenkel',
+    equipment: 'Gerät',
+    fokus: 'unterkoerper',
+    unterkoerper: true,
+  ),
+  UebungsInfo(
+    name: 'Wadenheben',
+    muskelgruppe: 'Waden',
+    equipment: 'Gerät',
+    fokus: 'unterkoerper',
+    unterkoerper: true,
+  ),
+  UebungsInfo(
+    name: 'Bankdrücken',
+    muskelgruppe: 'Brust',
+    equipment: 'Langhantel',
+    fokus: 'druecken',
+    unterkoerper: false,
+    alternativen: ['Kurzhantel Bankdrücken', 'Liegestütz'],
+  ),
+  UebungsInfo(
+    name: 'Kurzhantel Bankdrücken',
+    muskelgruppe: 'Brust',
+    equipment: 'Kurzhantel',
+    fokus: 'druecken',
+    unterkoerper: false,
+    alternativen: ['Bankdrücken', 'Liegestütz'],
+  ),
+  UebungsInfo(
+    name: 'Liegestütz',
+    muskelgruppe: 'Brust',
+    equipment: 'Eigengewicht',
+    fokus: 'druecken',
+    unterkoerper: false,
+    alternativen: ['Kurzhantel Bankdrücken'],
+  ),
+  UebungsInfo(
+    name: 'Schulterdrücken',
+    muskelgruppe: 'Schultern',
+    equipment: 'Kurzhantel',
+    fokus: 'druecken',
+    unterkoerper: false,
+    alternativen: ['Schulterdrücken Maschine'],
+  ),
+  UebungsInfo(
+    name: 'Schulterdrücken Maschine',
+    muskelgruppe: 'Schultern',
+    equipment: 'Gerät',
+    fokus: 'druecken',
+    unterkoerper: false,
+  ),
+  UebungsInfo(
+    name: 'Seitheben',
+    muskelgruppe: 'Schultern',
+    equipment: 'Kurzhantel',
+    fokus: 'druecken',
+    unterkoerper: false,
+  ),
+  UebungsInfo(
+    name: 'Trizepsdrücken',
+    muskelgruppe: 'Trizeps',
+    equipment: 'Kabel',
+    fokus: 'druecken',
+    unterkoerper: false,
+  ),
+  UebungsInfo(
+    name: 'Klimmzug',
+    muskelgruppe: 'Rücken',
+    equipment: 'Eigengewicht',
+    fokus: 'ziehen',
+    unterkoerper: false,
+    alternativen: ['Latzug'],
+  ),
+  UebungsInfo(
+    name: 'Latzug',
+    muskelgruppe: 'Rücken',
+    equipment: 'Kabel',
+    fokus: 'ziehen',
+    unterkoerper: false,
+    alternativen: ['Klimmzug'],
+  ),
+  UebungsInfo(
+    name: 'Kurzhantelrudern',
+    muskelgruppe: 'Rücken',
+    equipment: 'Kurzhantel',
+    fokus: 'ziehen',
+    unterkoerper: false,
+    alternativen: ['Kabelrudern'],
+  ),
+  UebungsInfo(
+    name: 'Kabelrudern',
+    muskelgruppe: 'Rücken',
+    equipment: 'Kabel',
+    fokus: 'ziehen',
+    unterkoerper: false,
+    alternativen: ['Kurzhantelrudern'],
+  ),
+  UebungsInfo(
+    name: 'Face Pull',
+    muskelgruppe: 'Hintere Schultern',
+    equipment: 'Kabel',
+    fokus: 'ziehen',
+    unterkoerper: false,
+  ),
+  UebungsInfo(
+    name: 'Bizepscurls',
+    muskelgruppe: 'Bizeps',
+    equipment: 'Kurzhantel',
+    fokus: 'ziehen',
+    unterkoerper: false,
+  ),
+  UebungsInfo(
+    name: 'Plank',
+    muskelgruppe: 'Rumpf',
+    equipment: 'Eigengewicht',
+    fokus: 'rumpf',
+    unterkoerper: false,
+  ),
+  UebungsInfo(
+    name: 'Dead Bug',
+    muskelgruppe: 'Rumpf',
+    equipment: 'Eigengewicht',
+    fokus: 'rumpf',
+    unterkoerper: false,
+  ),
+  UebungsInfo(
+    name: 'Pallof Press',
+    muskelgruppe: 'Rumpf',
+    equipment: 'Kabel',
+    fokus: 'rumpf',
+    unterkoerper: false,
+  ),
+  UebungsInfo(
+    name: 'Ausfallschritt',
+    muskelgruppe: 'Beine',
+    equipment: 'Eigengewicht',
+    fokus: 'unterkoerper',
+    unterkoerper: true,
+    alternativen: ['Goblet Squat'],
+  ),
 ];
 
 class GeneratorKonfiguration {
@@ -133,19 +293,23 @@ class TrainingsGenerator {
         final haupt = i < 2;
         final saetze = _saetze(k, haupt: haupt, index: i);
         final reps = _repetitionenziel(k.ziel, haupt: haupt);
-        uebungen.add(GenerierteUebung(
-          name: u.name,
-          muskelgruppe: u.muskelgruppe,
-          saetze: saetze,
-          repetitionenMin: reps.$1,
-          repetitionenMax: reps.$2,
-          pauseSekunden: haupt ? (k.ziel == PlanZiel.kraft ? 180 : 120) : 75,
-          rpeZiel: k.ziel == PlanZiel.kraft ? '7–8' : '8–9',
-        ));
+        uebungen.add(
+          GenerierteUebung(
+            name: u.name,
+            muskelgruppe: u.muskelgruppe,
+            saetze: saetze,
+            repetitionenMin: reps.$1,
+            repetitionenMax: reps.$2,
+            pauseSekunden: haupt ? (k.ziel == PlanZiel.kraft ? 180 : 120) : 75,
+            rpeZiel: k.ziel == PlanZiel.kraft ? '7–8' : '8–9',
+          ),
+        );
       }
-      final minuten = 5 + uebungen.fold<int>(0, (summe, u) {
-        return summe + ((u.saetze * (45 + u.pauseSekunden)) ~/ 60);
-      });
+      final minuten =
+          5 +
+          uebungen.fold<int>(0, (summe, u) {
+            return summe + ((u.saetze * (45 + u.pauseSekunden)) ~/ 60);
+          });
       return GeneriertesWorkout(
         name: namen.$1,
         fokus: namen.$2,
@@ -161,34 +325,64 @@ class TrainingsGenerator {
       return ['ganzkoerper_a', 'ganzkoerper_b', 'ganzkoerper_c'];
     }
     if (tage == 3) return ['druecken', 'ziehen', 'unterkoerper'];
-    if (tage == 4) return ['oberkoerper_a', 'unterkoerper', 'oberkoerper_b', 'ganzkoerper_c'];
-    final basis = ['druecken', 'ziehen', 'unterkoerper', 'oberkoerper_a', 'ganzkoerper_c', 'rumpf_mobilitaet'];
+    if (tage == 4) {
+      return [
+        'oberkoerper_a',
+        'unterkoerper',
+        'oberkoerper_b',
+        'ganzkoerper_c',
+      ];
+    }
+    final basis = [
+      'druecken',
+      'ziehen',
+      'unterkoerper',
+      'oberkoerper_a',
+      'ganzkoerper_c',
+      'rumpf_mobilitaet',
+    ];
     return basis.take(tage).toList();
   }
 
   (String, String) _namenFuerSplit(String split, int index) {
     switch (split) {
-      case 'druecken': return ('Push ${index + 1}', 'Brust, Schultern und Trizeps');
-      case 'ziehen': return ('Pull ${index + 1}', 'Rücken und Bizeps');
-      case 'unterkoerper': return ('Legs ${index + 1}', 'Beine und Hüfte');
-      case 'oberkoerper_a': return ('Oberkörper A', 'Drücken und Ziehen');
-      case 'oberkoerper_b': return ('Oberkörper B', 'Drücken und Ziehen');
-      case 'rumpf_mobilitaet': return ('Rumpf und Mobilität', 'Rumpf, Kontrolle und Beweglichkeit');
-      case 'ganzkoerper_b': return ('Ganzkörper B', 'Alternative Bewegungsmuster');
-      case 'ganzkoerper_c': return ('Ganzkörper C', 'Kraft und Rumpf');
-      default: return ('Ganzkörper A', 'Grundlegende Bewegungsmuster');
+      case 'druecken':
+        return ('Push ${index + 1}', 'Brust, Schultern und Trizeps');
+      case 'ziehen':
+        return ('Pull ${index + 1}', 'Rücken und Bizeps');
+      case 'unterkoerper':
+        return ('Legs ${index + 1}', 'Beine und Hüfte');
+      case 'oberkoerper_a':
+        return ('Oberkörper A', 'Drücken und Ziehen');
+      case 'oberkoerper_b':
+        return ('Oberkörper B', 'Drücken und Ziehen');
+      case 'rumpf_mobilitaet':
+        return ('Rumpf und Mobilität', 'Rumpf, Kontrolle und Beweglichkeit');
+      case 'ganzkoerper_b':
+        return ('Ganzkörper B', 'Alternative Bewegungsmuster');
+      case 'ganzkoerper_c':
+        return ('Ganzkörper C', 'Kraft und Rumpf');
+      default:
+        return ('Ganzkörper A', 'Grundlegende Bewegungsmuster');
     }
   }
 
-  List<UebungsInfo> _uebungenFuerSplit(List<UebungsInfo> verfuegbar, String split, int max) {
+  List<UebungsInfo> _uebungenFuerSplit(
+    List<UebungsInfo> verfuegbar,
+    String split,
+    int max,
+  ) {
     bool passt(UebungsInfo u) {
       if (split == 'druecken') return u.fokus == 'druecken';
       if (split == 'ziehen') return u.fokus == 'ziehen';
       if (split == 'unterkoerper') return u.fokus == 'unterkoerper';
-      if (split == 'rumpf_mobilitaet') return u.fokus == 'rumpf' || u.fokus == 'unterkoerper';
+      if (split == 'rumpf_mobilitaet') {
+        return u.fokus == 'rumpf' || u.fokus == 'unterkoerper';
+      }
       if (split.startsWith('oberkoerper')) return u.fokus != 'unterkoerper';
       return true;
     }
+
     var auswahl = verfuegbar.where(passt).take(max).toList();
     if (auswahl.length < math.min(3, max)) {
       for (final u in verfuegbar) {
@@ -199,9 +393,15 @@ class TrainingsGenerator {
     return auswahl;
   }
 
-  int _saetze(GeneratorKonfiguration k, {required bool haupt, required int index}) {
+  int _saetze(
+    GeneratorKonfiguration k, {
+    required bool haupt,
+    required int index,
+  }) {
     var saetze = k.erfahrung == Erfahrung.einsteiger ? 2 : 3;
-    if (k.ziel == PlanZiel.kraft && haupt) saetze = k.erfahrung == Erfahrung.erfahren ? 5 : 4;
+    if (k.ziel == PlanZiel.kraft && haupt) {
+      saetze = k.erfahrung == Erfahrung.erfahren ? 5 : 4;
+    }
     if (!haupt && k.minutenProEinheit < 45) saetze = 2;
     if (index >= 5) saetze = math.max(2, saetze - 1);
     return saetze;
@@ -262,7 +462,11 @@ AdaptiveEmpfehlung adaptiveEmpfehlung(TrainingsFeedback f) {
   }
   final readiness = f.readiness;
   final wenigSchlaf = (f.schlafStunden ?? 7) < 5;
-  if (f.schmerzen >= 4 || f.muskelkater >= 8 || wenigSchlaf || (readiness != null && readiness < 40) || f.harteWochenInFolge >= 5) {
+  if (f.schmerzen >= 4 ||
+      f.muskelkater >= 8 ||
+      wenigSchlaf ||
+      (readiness != null && readiness < 40) ||
+      f.harteWochenInFolge >= 5) {
     return AdaptiveEmpfehlung(
       volumenFaktor: f.schmerzen >= 4 ? 0.5 : 0.6,
       deload: true,
@@ -272,7 +476,9 @@ AdaptiveEmpfehlung adaptiveEmpfehlung(TrainingsFeedback f) {
       begruendung: 'Schmerz, hohe Ermüdung, wenig Schlaf oder mehrere harte Wochen sprechen für einen Deload. Umfang und Last werden reduziert.',
     );
   }
-  if (f.muskelkater >= 5 || (readiness != null && readiness < 60) || (f.schlafStunden ?? 7) < 6.5) {
+  if (f.muskelkater >= 5 ||
+      (readiness != null && readiness < 60) ||
+      (f.schlafStunden ?? 7) < 6.5) {
     return const AdaptiveEmpfehlung(
       volumenFaktor: 0.8,
       deload: false,
@@ -329,7 +535,8 @@ OverloadErgebnis progressiveOverload({
       gewichtKg: (neu.roundToDouble()) / 2,
       repetitionen: math.max(1, zielWiederholungen - 2),
       gesteigert: true,
-      begruendung: 'Zielwiederholungen bei RPE ${rpe.toStringAsFixed(1)} erreicht. Die Last steigt moderat, die Wiederholungen beginnen wieder niedriger.',
+      begruendung:
+          'Zielwiederholungen bei RPE ${rpe.toStringAsFixed(1)} erreicht. Die Last steigt moderat, die Wiederholungen beginnen wieder niedriger.',
     );
   }
   if (erreichteWiederholungen < zielWiederholungen && rpe >= 9.5) {
@@ -346,4 +553,18 @@ OverloadErgebnis progressiveOverload({
     gesteigert: false,
     begruendung: 'Zunächst eine kontrollierte Wiederholung mehr anstreben. Eine Laststeigerung erfolgt erst am oberen Wiederholungsende.',
   );
+}
+
+/// Verteilt Trainingstage mit Ruhetagen ueber die Kalenderwoche.
+/// Die Rückgabe verwendet Dart-Wochentage: Montag 1 bis Sonntag 7.
+List<int> generatorWochentage(int tageProWoche) {
+  final tage = switch (tageProWoche) {
+    2 => const [1, 4],
+    3 => const [1, 3, 5],
+    4 => const [1, 2, 4, 5],
+    5 => const [1, 2, 3, 5, 6],
+    6 => const [1, 2, 3, 4, 5, 6],
+    _ => throw ArgumentError('Unterstuetzt werden 2 bis 6 Trainingstage.'),
+  };
+  return List<int>.unmodifiable(tage);
 }

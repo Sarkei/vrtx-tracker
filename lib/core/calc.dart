@@ -87,8 +87,12 @@ double haversineM(double lat1, double lon1, double lat2, double lon2) {
   const r = 6371000.0;
   final dLat = _rad(lat2 - lat1);
   final dLon = _rad(lon2 - lon1);
-  final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
-      math.cos(_rad(lat1)) * math.cos(_rad(lat2)) * math.sin(dLon / 2) * math.sin(dLon / 2);
+  final a =
+      math.sin(dLat / 2) * math.sin(dLat / 2) +
+      math.cos(_rad(lat1)) *
+          math.cos(_rad(lat2)) *
+          math.sin(dLon / 2) *
+          math.sin(dLon / 2);
   return 2 * r * math.asin(math.sqrt(a));
 }
 
@@ -112,11 +116,12 @@ class MakroSumme {
   final double eiweiss;
   final double kohlenhydrate;
   final double fett;
-  const MakroSumme(
-      {required this.kcal,
-      required this.eiweiss,
-      required this.kohlenhydrate,
-      required this.fett});
+  const MakroSumme({
+    required this.kcal,
+    required this.eiweiss,
+    required this.kohlenhydrate,
+    required this.fett,
+  });
 
   double get rest => kcal - (eiweiss * 4 + kohlenhydrate * 4 + fett * 9);
 }
@@ -144,7 +149,9 @@ double tagesform({
   double gewichte = 0;
   void anteil(int? wert, double gewicht, {bool invertiert = false}) {
     if (wert == null || wert < 0) return;
-    final n = invertiert ? 100 - wert.clamp(0, 100).toDouble() : wert.clamp(0, 100).toDouble();
+    final n = invertiert
+        ? 100 - wert.clamp(0, 100).toDouble()
+        : wert.clamp(0, 100).toDouble();
     summe += n * gewicht;
     gewichte += gewicht;
   }
@@ -152,17 +159,16 @@ double tagesform({
   anteil(schlafScore, 0.4);
   anteil(bodyBattery, 0.3);
   anteil(stressAvg, 0.15, invertiert: true);
-  final schrittScore = schritte == null ? null : ((schritte / 10000) * 100).round();
+  final schrittScore = schritte == null
+      ? null
+      : ((schritte / 10000) * 100).round();
   anteil(schrittScore, 0.15);
   if (gewichte == 0) return 0;
   return (summe / gewichte).roundToDouble();
 }
 
 /// Kalorien je 100 g auf eine Portionsgröße umrechnen.
-double portionsKcal({
-  required double kcal100,
-  required double gramm,
-}) {
+double portionsKcal({required double kcal100, required double gramm}) {
   if (gramm <= 0) return 0;
   return kcal100 * gramm / 100;
 }
@@ -183,4 +189,19 @@ String overloadVorschlag({
   }
   final neu = (letztesGewicht + 1.25).toStringAsFixed(2);
   return '$zielReps Wdh. bei $neu kg';
+}
+
+/// Gemeinsames Essensbudget fuer Dashboard, Ernaehrung und native Widgets.
+/// Der Garmin-Gesamtverbrauch enthaelt bereits den Grundumsatz und wird
+/// deshalb nicht zum Kalorienziel addiert.
+class KalorienBudget {
+  final double ziel;
+  final double gegessen;
+
+  const KalorienBudget({required this.ziel, required this.gegessen});
+
+  double get rest => ziel - gegessen;
+
+  double get anteil =>
+      ziel <= 0 ? 0 : (gegessen / ziel).clamp(0.0, 1.0).toDouble();
 }

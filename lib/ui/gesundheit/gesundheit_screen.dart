@@ -12,13 +12,14 @@ import '../../state/app_state.dart';
 import '../../state/dienste.dart';
 import '../../state/settings.dart';
 import '../common.dart';
-import '../shell.dart';
+import '../einstellungen/einstellungen_action.dart';
+import 'garmin_detail.dart';
 import 'garmin_panel.dart';
 import 'umfaenge_karte.dart';
 import 'writeback_panel.dart';
 
-/// Gesundheitsseite mit ruhiger Tagesübersicht, einklappbaren Erfassungsformen
-/// und klar getrennten Aktionen für Serverbestand und externen Garmin-Abruf.
+/// Vital-Seite mit Garmin-Tageswerten, Historien und eigenen Messungen.
+/// Serverbestand und externer Garmin-Abruf bleiben klar getrennt.
 class GesundheitScreen extends ConsumerStatefulWidget {
   const GesundheitScreen({super.key});
 
@@ -276,8 +277,6 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
     final koerper = koerperAsync.valueOrNull;
     final gesundheit = ref.watch(gesundheitHeuteProvider);
     final reihe = ref.watch(gesundheitReiheProvider);
-    final cardio = ref.watch(cardioVerlaufProvider);
-    final plaene = ref.watch(plaeneProvider);
     final tag = gesundheit.valueOrNull;
     final tage = reihe.valueOrNull ?? const <HealthDay>[];
     final gespeicherteGarminDaten = tag != null || tage.isNotEmpty;
@@ -297,15 +296,6 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
       }
     });
 
-    final heuteTraining = plaene.maybeWhen(
-      data: (liste) => [
-        for (final p in liste)
-          for (final t in p.tage)
-            if (t.weekday == clock.now().weekday) (p.plan, t),
-      ],
-      orElse: () => <(WorkoutPlan, PlanDay)>[],
-    );
-
     return Scaffold(
       body: SafeArea(
         child: RefreshIndicator(
@@ -313,8 +303,9 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
           child: VrtxPage(
             children: [
               const VrtxSeitenKopf(
-                titel: 'Gesundheit',
-                beschreibung: 'Tageswerte, eigene Messungen und Garmin-Daten an einem Ort. Tageswerte und Kennzahlen öffnen Details.',
+                titel: 'Vital',
+                beschreibung: 'Alle Garmin-Tagesdaten mit Vollbilddetails und Historien. Eigene Messungen bleiben ein separater Bereich.',
+                aktion: EinstellungenAction(),
               ),
               if (_status != null)
                 Padding(
@@ -339,20 +330,12 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                   icon: Icons.monitor_heart_outlined,
                   titel: 'Noch keine Tageswerte für heute',
                   text: serverVerfuegbar
-                      ? 'Lade den vorhandenen Serververlauf im Abschnitt Garmin. Dabei wird nicht erneut bei Garmin abgefragt. Ältere Werte erscheinen nach der Übernahme in der Auswertung.'
+                      ? 'Lade den vorhandenen Serververlauf im Abschnitt Garmin. Dabei wird nicht erneut bei Garmin abgefragt. Ältere Werte erscheinen nach der Übernahme in den Historien dieser Seite.'
                       : tage.isNotEmpty
-                      ? 'Für heute ist nichts gespeichert. Ältere Werte findest du in der Auswertung.'
+                      ? 'Für heute ist nichts gespeichert. Ältere Werte findest du in den Historien der Messwerte.'
                       : 'Sobald Tageswerte vorhanden sind, erscheinen sie hier. Eigene Körperdaten kannst du unabhängig davon erfassen.',
-                  aktionsText: serverVerfuegbar
-                      ? 'Serververlauf laden'
-                      : tage.isNotEmpty
-                      ? 'Auswertung öffnen'
-                      : null,
-                  onPressed: serverVerfuegbar
-                      ? _serverVerlauf
-                      : tage.isNotEmpty
-                      ? () => ref.read(appTabProvider.notifier).state = 3
-                      : null,
+                  aktionsText: serverVerfuegbar ? 'Serververlauf laden' : null,
+                  onPressed: serverVerfuegbar ? _serverVerlauf : null,
                 )
               else ...[
                 _SchlafKarte(tag: tag),
@@ -364,11 +347,64 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                     physics: const NeverScrollableScrollPhysics(),
                     mainAxisSpacing: 12,
                     crossAxisSpacing: 12,
-                    childAspectRatio: constraints.maxWidth < 520 ? 1.25 : 1.45,
+                    mainAxisExtent: constraints.maxWidth < 520 ? 112 : 116,
                     children: [
+                      _WertKarte(
+                        icon: Icons.local_fire_department_outlined,
+                        titel: 'Gesamtverbrauch',
+                        messart: GarminMessart.kalorienGesamt,
+                        wert: tag.kcalGesamt == null
+                            ? '-'
+                            : '${ganzzahlText(tag.kcalGesamt!)} kcal',
+                        beschreibung: 'Garmin-Gesamtverbrauch inklusive Grund- und Aktivumsatz.',
+                        tag: tag,
+                      ),
+                      _WertKarte(
+                        icon: Icons.local_fire_department_outlined,
+                        titel: 'Aktivkalorien',
+                        messart: GarminMessart.kalorienAktiv,
+                        wert: tag.kcalAktiv == null
+                            ? '-'
+                            : '${ganzzahlText(tag.kcalAktiv!)} kcal',
+                        beschreibung:
+                            'Aktiver Anteil des Garmin-Gesamtverbrauchs.',
+                        tag: tag,
+                      ),
+                      _WertKarte(
+                        icon: Icons.bedtime_outlined,
+                        titel: 'Schlafscore',
+                        messart: GarminMessart.schlafScore,
+                        wert: tag.schlafScore == null
+                            ? '-'
+                            : '${tag.schlafScore}',
+                        beschreibung: 'Von Garmin berechneter Schlafscore.',
+                        tag: tag,
+                      ),
+                      _WertKarte(
+                        icon: Icons.bolt_outlined,
+                        titel: 'Readiness',
+                        messart: GarminMessart.readiness,
+                        wert: tag.readiness == null
+                            ? '-'
+                            : '${tag.readiness} / 100',
+                        beschreibung: 'Garmin-Bereitschaftswert des Tages.',
+                        tag: tag,
+                      ),
+                      _WertKarte(
+                        icon: Icons.route_outlined,
+                        titel: 'Distanz',
+                        messart: GarminMessart.distanz,
+                        wert: tag.distanzM == null
+                            ? '-'
+                            : _distanz(tag.distanzM!.toDouble()),
+                        beschreibung:
+                            'Täglich zurückgelegte Distanz laut Garmin.',
+                        tag: tag,
+                      ),
                       _WertKarte(
                         icon: Icons.favorite_outline,
                         titel: 'Ruhepuls',
+                        messart: GarminMessart.ruhepuls,
                         wert: tag.hfRuhe == null ? '-' : '${tag.hfRuhe} bpm',
                         beschreibung: 'Herzfrequenz in Ruhe.',
                         tag: tag,
@@ -388,6 +424,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                       _WertKarte(
                         icon: Icons.graphic_eq_outlined,
                         titel: 'HRV',
+                        messart: GarminMessart.hrv,
                         wert: tag.hrv == null
                             ? '-'
                             : '${tag.hrv!.toStringAsFixed(0)} ms',
@@ -401,6 +438,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                       _WertKarte(
                         icon: Icons.psychology_alt_outlined,
                         titel: 'Stress Ø',
+                        messart: GarminMessart.stress,
                         wert: tag.stressAvg == null ? '-' : '${tag.stressAvg}',
                         beschreibung:
                             'Durchschnittlicher Stresswert laut Garmin.',
@@ -416,6 +454,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                       _WertKarte(
                         icon: Icons.battery_charging_full_outlined,
                         titel: 'Body Battery',
+                        messart: GarminMessart.bodyBattery,
                         wert: tag.bbMax == null ? '-' : '${tag.bbMax} / 100',
                         beschreibung: 'Höchster Body-Battery-Wert des Tages auf einer Skala von 0 bis 100.',
                         tag: tag,
@@ -430,6 +469,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                       _WertKarte(
                         icon: Icons.directions_walk_outlined,
                         titel: 'Schritte',
+                        messart: GarminMessart.schritte,
                         wert: tag.schritte == null
                             ? '-'
                             : ganzzahlText(tag.schritte!),
@@ -453,6 +493,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                       _WertKarte(
                         icon: Icons.stairs_outlined,
                         titel: 'Etagen',
+                        messart: GarminMessart.etagen,
                         wert: tag.etagen == null ? '-' : '${tag.etagen}',
                         beschreibung:
                             'Erfasste Etagen beziehungsweise Stockwerke.',
@@ -461,6 +502,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                       _WertKarte(
                         icon: Icons.air_outlined,
                         titel: 'SpO₂',
+                        messart: GarminMessart.spo2,
                         wert: tag.spo2 == null
                             ? '-'
                             : '${_dezimal(tag.spo2!, 1)} %',
@@ -477,6 +519,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                       _WertKarte(
                         icon: Icons.monitor_outlined,
                         titel: 'Atemfrequenz',
+                        messart: GarminMessart.atem,
                         wert: tag.atem == null
                             ? '-'
                             : '${_dezimal(tag.atem!, 1)} /min',
@@ -493,6 +536,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                       _WertKarte(
                         icon: Icons.trending_up_outlined,
                         titel: 'VO₂max',
+                        messart: GarminMessart.vo2max,
                         wert: tag.vo2max == null
                             ? '-'
                             : '${_dezimal(tag.vo2max!, 1)} ml/kg/min',
@@ -528,24 +572,13 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => _alleWerteAnzeigen(context, tag),
                       ),
-                      const Divider(height: 1),
-                      ListTile(
-                        leading: const Icon(Icons.insights_outlined),
-                        title: const Text('Verläufe in der Auswertung'),
-                        subtitle: const Text(
-                          'Diagramme mit Achsen, Einheiten und Einzelwerten',
-                        ),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () =>
-                            ref.read(appTabProvider.notifier).state = 3,
-                      ),
                     ],
                   ),
                 ),
               ],
               const VrtxAbschnitt(
-                'Erfassen und Verwalten',
-                beschreibung: 'Eigene Messungen und verknüpfte Aktivitäten.',
+                'Eigene Messungen',
+                beschreibung: 'Gewicht, Wasser, Umfänge und Rückübertragung. Dieser Bereich ist von den Garmin-Tageswerten getrennt.',
               ),
               Card(
                 clipBehavior: Clip.antiAlias,
@@ -649,43 +682,6 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
               const UmfaengeKarte(),
               const SizedBox(height: 12),
               const WritebackPanel(),
-              Card(
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.fitness_center_outlined),
-                      title: Text(
-                        heuteTraining.isEmpty
-                            ? 'Kein Training geplant'
-                            : heuteTraining.first.$1.name,
-                      ),
-                      subtitle: Text(
-                        heuteTraining.isEmpty
-                            ? 'Training planen oder spontan starten'
-                            : heuteTraining.first.$2.label ??
-                                  'Heutige Trainingseinheit',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => ref.read(appTabProvider.notifier).state = 1,
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.directions_run_outlined),
-                      title: Text(
-                        cardio.valueOrNull?.isNotEmpty == true
-                            ? '${cardio.valueOrNull!.length} ${cardio.valueOrNull!.length == 1 ? 'Cardio-Aktivität' : 'Cardio-Aktivitäten'} gespeichert'
-                            : 'Noch keine Cardio-Aktivität',
-                      ),
-                      subtitle: const Text(
-                        'Eigene GPS- und Cardio-Daten verwalten',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => ref.read(appTabProvider.notifier).state = 1,
-                    ),
-                  ],
-                ),
-              ),
               if (garminBereich) ...[
                 const VrtxAbschnitt(
                   'Garmin',
@@ -1007,42 +1003,7 @@ class _SchlafKarte extends StatelessWidget {
   }
 
   Future<void> _details(BuildContext context) {
-    return vrtxDetailsAnzeigen(
-      context,
-      titel: 'Schlafdetails',
-      untertitel:
-          '${_datum(tag.tagYmd)}, alle Zeiten aus den gespeicherten Garmin-Daten.',
-      eintraege: [
-        if (tag.schlafDauerS != null)
-          VrtxDetailEintrag('Gesamtdauer', _dauer(tag.schlafDauerS!)),
-        if (tag.schlafScore != null)
-          VrtxDetailEintrag('Schlafscore', '${tag.schlafScore}'),
-        if (tag.schlafQualitaet != null)
-          VrtxDetailEintrag('Qualität', tag.schlafQualitaet!),
-        if (tag.tiefS != null)
-          VrtxDetailEintrag('Tiefschlaf', _minuten(tag.tiefS!)),
-        if (tag.leichtS != null)
-          VrtxDetailEintrag('Leichtschlaf', _minuten(tag.leichtS!)),
-        if (tag.remS != null)
-          VrtxDetailEintrag('REM-Schlaf', _minuten(tag.remS!)),
-        if (tag.wachS != null)
-          VrtxDetailEintrag('Wachzeit', _minuten(tag.wachS!)),
-        if (tag.schlafStress != null)
-          VrtxDetailEintrag('Stress im Schlaf', _dezimal(tag.schlafStress!, 1)),
-        if (tag.schlafHf != null)
-          VrtxDetailEintrag(
-            'Herzfrequenz im Schlaf',
-            '${_dezimal(tag.schlafHf!, 1)} bpm',
-          ),
-        if (tag.spo2Nacht != null)
-          VrtxDetailEintrag('SpO₂ Nacht', '${_dezimal(tag.spo2Nacht!, 1)} %'),
-        if (tag.atemNacht != null)
-          VrtxDetailEintrag(
-            'Atemfrequenz Nacht',
-            '${_dezimal(tag.atemNacht!, 1)} /min',
-          ),
-      ],
-    );
+    return garminMesswertOeffnen(context, GarminMessart.schlaf);
   }
 }
 
@@ -1052,6 +1013,7 @@ class _WertKarte extends StatelessWidget {
   final String wert;
   final String beschreibung;
   final HealthDay tag;
+  final GarminMessart messart;
   final List<VrtxDetailEintrag> zusatz;
 
   const _WertKarte({
@@ -1060,6 +1022,7 @@ class _WertKarte extends StatelessWidget {
     required this.wert,
     required this.beschreibung,
     required this.tag,
+    required this.messart,
     this.zusatz = const [],
   });
 
@@ -1069,18 +1032,11 @@ class _WertKarte extends StatelessWidget {
       icon: icon,
       label: titel,
       wert: wert,
-      onTap: () => vrtxDetailsAnzeigen(
+      onTap: () => garminMesswertOeffnen(
         context,
-        titel: titel,
-        untertitel: '${_datum(tag.tagYmd)}, $beschreibung',
-        eintraege: [
-          VrtxDetailEintrag(
-            'Messwert',
-            wert == '-' ? 'Für heute nicht gespeichert' : wert,
-          ),
-          ...zusatz,
-          VrtxDetailEintrag('Zuletzt aktualisiert', _zeit(tag.aktualisiert)),
-        ],
+        messart,
+        zusaetzlich: zusatz,
+        beschreibung: beschreibung,
       ),
     );
   }

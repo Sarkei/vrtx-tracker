@@ -1,9 +1,12 @@
 import 'dart:convert';
 
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:vrtx_tracker/data/db.dart';
+import 'package:vrtx_tracker/state/app_state.dart';
 import 'package:vrtx_tracker/state/settings.dart';
 import 'package:vrtx_tracker/ui/onboarding/onboarding_screen.dart';
 
@@ -13,15 +16,15 @@ const _breiten = [320, 375, 768, 1024, 1440];
 const _szenarien = ['vorschau', 'fehlend', 'teilausfall'];
 
 Size _groesse(int breite) => Size(
-      breite.toDouble(),
-      breite == 320
-          ? 700
-          : breite == 375
-              ? 812
-              : breite == 768
-                  ? 1024
-                  : 900,
-    );
+  breite.toDouble(),
+  breite == 320
+      ? 700
+      : breite == 375
+      ? 812
+      : breite == 768
+      ? 1024
+      : 900,
+);
 
 Map<String, Object> _einstellungen(String szenario) {
   final basis = <String, Object>{
@@ -36,9 +39,7 @@ Map<String, Object> _einstellungen(String szenario) {
       ...basis,
       'display_name': 'Tim Garmin',
       'garmin_profil_vorschau_fehler': true,
-      'garmin_profil_vorschlag': jsonEncode({
-        'displayName': 'Tim Garmin',
-      }),
+      'garmin_profil_vorschlag': jsonEncode({'displayName': 'Tim Garmin'}),
     };
   }
   return {
@@ -131,8 +132,11 @@ void main() {
     for (final breite in _breiten) {
       for (final dunkel in [false, true]) {
         final theme = dunkel ? 'dunkel' : 'hell';
-        testWidgets('onboarding_garmin_${szenario}_${breite}_$theme',
-            (tester) async {
+        testWidgets('onboarding_garmin_${szenario}_${breite}_$theme', (
+          tester,
+        ) async {
+          final db = AppDb(NativeDatabase.memory());
+          addTearDown(db.close);
           final anfragen = <http.Request>[];
           final api = mockApi([], anfragen);
           addTearDown(api.dispose);
@@ -140,7 +144,10 @@ void main() {
             tester,
             const OnboardingScreen(),
             einstellungen: _einstellungen(szenario),
-            overrides: [apiClientProvider.overrideWithValue(api)],
+            overrides: [
+              apiClientProvider.overrideWithValue(api),
+              dbProvider.overrideWithValue(db),
+            ],
             dunkel: dunkel,
             groesse: _groesse(breite),
           );
@@ -148,7 +155,8 @@ void main() {
           if (szenario == 'teilausfall') {
             expect(
               find.text(
-                  'Einige Garmin-Profildaten konnten nicht geladen werden. Dein Login bleibt bestehen. Vorhandene Vorschläge sind editierbar; bitte ergänze die fehlenden Angaben.'),
+                'Einige Garmin-Profildaten konnten nicht geladen werden. Dein Login bleibt bestehen. Vorhandene Vorschläge sind editierbar; bitte ergänze die fehlenden Angaben.',
+              ),
               findsOneWidget,
             );
             await _golden(
@@ -162,7 +170,8 @@ void main() {
             if (szenario == 'vorschau') {
               expect(
                 find.text(
-                    'Vorschlag aus Garmin. Bitte bestätigen oder ändern.'),
+                  'Vorschlag aus Garmin. Bitte bestätigen oder ändern.',
+                ),
                 findsOneWidget,
               );
               await _golden(
@@ -175,10 +184,7 @@ void main() {
               await _profilUntenBei320(tester, szenario, theme);
             }
 
-            await _zumKoerper(
-              tester,
-              nameEingeben: szenario == 'fehlend',
-            );
+            await _zumKoerper(tester, nameEingeben: szenario == 'fehlend');
             final gewicht = tester
                 .widget<TextField>(find.widgetWithText(TextField, 'Gewicht'))
                 .controller!;
@@ -200,8 +206,7 @@ void main() {
               tester,
               'onboarding_garmin_${szenario}_koerper_oben_${breite}_$theme',
             );
-            await tester.ensureVisible(
-                find.widgetWithText(TextField, 'Alter'));
+            await tester.ensureVisible(find.widgetWithText(TextField, 'Alter'));
             await tester.pumpAndSettle();
             await _golden(
               tester,

@@ -106,10 +106,10 @@ const _hellPaletten = <VrtxAkzent, _AkzentSet>{
     onPrimaryContainer: Color(0xFF3B0F00),
   ),
   VrtxAkzent.rot: _AkzentSet(
-    primary: Color(0xFFBA1A1A),
+    primary: Color(0xFFBE123C),
     onPrimary: Color(0xFFFFFFFF),
-    primaryContainer: Color(0xFFFFDAD6),
-    onPrimaryContainer: Color(0xFF410002),
+    primaryContainer: Color(0xFFFFE4E6),
+    onPrimaryContainer: Color(0xFF4C0519),
   ),
   VrtxAkzent.lila: _AkzentSet(
     primary: Color(0xFF6750A4),
@@ -151,10 +151,10 @@ const _dunkelPaletten = <VrtxAkzent, _AkzentSet>{
     onPrimaryContainer: Color(0xFFFFDBCC),
   ),
   VrtxAkzent.rot: _AkzentSet(
-    primary: Color(0xFFFFB4AB),
-    onPrimary: Color(0xFF690005),
-    primaryContainer: Color(0xFF93000A),
-    onPrimaryContainer: Color(0xFFFFDAD6),
+    primary: Color(0xFFFF7A90),
+    onPrimary: Color(0xFF4C0519),
+    primaryContainer: Color(0xFF881337),
+    onPrimaryContainer: Color(0xFFFFE4E6),
   ),
   VrtxAkzent.lila: _AkzentSet(
     primary: Color(0xFFD0BCFF),

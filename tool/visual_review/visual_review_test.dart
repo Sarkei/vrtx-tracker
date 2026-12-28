@@ -10,41 +10,40 @@ import 'package:vrtx_tracker/data/db.dart';
 import 'package:vrtx_tracker/state/app_state.dart';
 import 'package:vrtx_tracker/state/settings.dart';
 import 'package:vrtx_tracker/ui/auth/anmeldung_screen.dart';
+import 'package:vrtx_tracker/ui/ernaehrung/hinzufuegen_screen.dart';
+import 'package:vrtx_tracker/ui/training/training_hub_screen.dart';
+import 'package:vrtx_tracker/ui/einstellungen/einstellungen_screen.dart';
 import 'package:vrtx_tracker/ui/onboarding/onboarding_screen.dart';
 import 'package:vrtx_tracker/ui/shell.dart';
 
 import '../../test/widget/test_harness.dart';
 
-const _breiten = [375, 768, 1024, 1440];
+const _breiten = [320, 375, 768, 1024, 1440];
 const _seiten = [
   'anmeldung',
   'onboarding',
   'start',
-  'auswertung',
-  'gesundheit',
   'training',
   'cardio',
   'ernaehrung',
+  'vital',
+  'statistiken',
   'einstellungen',
 ];
 
 const _navigation = {
-  'start': (0, 'Dashboard'),
+  'start': (0, 'Start'),
   'training': (1, 'Training'),
   'cardio': (1, 'Training'),
   'ernaehrung': (2, 'Ernährung'),
-  'auswertung': (3, 'Auswertung'),
-  'gesundheit': (4, 'Gesundheit'),
-  'einstellungen': (5, 'Mehr'),
+  'vital': (3, 'Vital'),
+  'statistiken': (4, 'Statistiken'),
 };
 
 String _navigationsLabel(String titel, int breite) {
   if (breite >= 420) return titel;
   return switch (titel) {
-    'Dashboard' => 'Start',
     'Ernährung' => 'Essen',
-    'Auswertung' => 'Werte',
-    'Gesundheit' => 'Vital',
     _ => titel,
   };
 }
@@ -140,7 +139,7 @@ Future<AppDb> _dbMitInhalten() async {
   return db;
 }
 
-Future<AppDb> _dbMitAuswertungInhalten() async {
+Future<AppDb> _dbMitTrainingsInhalten() async {
   final db = await _dbMitInhalten();
   final heute = clock.now();
   for (var i = 9; i >= 0; i--) {
@@ -228,8 +227,12 @@ void main() {
         final theme = dunkel ? 'dunkel' : 'hell';
         testWidgets('${name}_${breite}_$theme', (tester) async {
           await withClock(Clock.fixed(DateTime.utc(2026, 12, 27, 9)), () async {
-            final db = name == 'auswertung' || name == 'gesundheit'
-                ? await _dbMitAuswertungInhalten()
+            final db =
+                name == 'statistiken' ||
+                    name == 'vital' ||
+                    name == 'start' ||
+                    name == 'ernaehrung'
+                ? await _dbMitTrainingsInhalten()
                 : await _dbMitInhalten();
             addTearDown(db.close);
             final anfragen = <http.Request>[];
@@ -260,16 +263,34 @@ void main() {
             await tester.pumpAndSettle();
 
             final ziel = _navigation[name];
-            if (ziel != null) {
-              final appShell = find.byType(AppShell);
+            final appShell = find.byType(AppShell);
+            if (name == 'anmeldung' || name == 'onboarding') {
+              expect(appShell, findsNothing);
+            } else {
               expect(tester.getSize(appShell).width, breite.toDouble());
+            }
+            if (name == 'einstellungen') {
+              await tester.tap(
+                find.byKey(
+                  Key(
+                    breite >= 900
+                        ? 'rail_einstellungen_action'
+                        : 'einstellungen_action',
+                  ),
+                ),
+              );
+              await tester.pumpAndSettle();
+            } else if (ziel != null) {
               if (breite >= 900) {
+                final rail = find.byType(NavigationRail);
                 final icons = find.descendant(
-                  of: find.byType(NavigationRail),
+                  of: rail,
                   matching: find.byType(Icon),
                 );
                 expect(icons, findsNWidgets(6));
-                await tester.tap(icons.at(ziel.$1));
+                await tester.tap(
+                  find.descendant(of: rail, matching: find.text(ziel.$2)),
+                );
               } else {
                 await tester.tap(
                   find.descendant(
@@ -300,12 +321,12 @@ void main() {
       }
     }
   }
-  for (final name in ['gesundheit', 'auswertung']) {
+  for (final name in ['vital', 'statistiken']) {
     for (final dunkel in [false, true]) {
       final theme = dunkel ? 'dunkel' : 'hell';
       testWidgets('${name}_details_320_$theme', (tester) async {
         await withClock(Clock.fixed(DateTime.utc(2026, 12, 27, 9)), () async {
-          final db = await _dbMitAuswertungInhalten();
+          final db = await _dbMitTrainingsInhalten();
           addTearDown(db.close);
           final anfragen = <http.Request>[];
           final api = mockApi([], anfragen);
@@ -332,22 +353,26 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          final zielText = name == 'gesundheit'
-              ? 'Alle Gesundheitswerte'
-              : 'Ø Schritte/Tag';
-          await tester.ensureVisible(find.text(zielText));
-          await tester.tap(find.text(zielText));
+          final zielText = name == 'vital'
+              ? 'Schritte'
+              : '1 Einheit im Zeitraum';
+          final zielFinder = find.text(zielText).first;
+          await tester.ensureVisible(zielFinder);
+          await tester.tap(zielFinder);
           await tester.pumpAndSettle();
-          final sheet = find.byKey(const Key('vrtx_detail_sheet'));
-          expect(sheet, findsOneWidget);
+          final detailKey = name == 'vital'
+              ? const Key('garmin_detail_page')
+              : const Key('vrtx_detail_page');
+          final detail = find.byKey(detailKey);
+          expect(detail, findsOneWidget);
+          expect(find.byType(BottomSheet), findsNothing);
           expect(tester.takeException(), isNull);
           await expectLater(
-            sheet,
+            detail,
             matchesGoldenFile('goldens/${name}_details_320_$theme.png'),
           );
           expect(anfragen, isEmpty);
-          await tester.ensureVisible(find.text('Schließen'));
-          await tester.tap(find.text('Schließen'));
+          await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump();
@@ -355,5 +380,135 @@ void main() {
         });
       });
     }
+  }
+
+  for (final breite in [320, 1440]) {
+    for (final dunkel in [false, true]) {
+      final theme = dunkel ? 'dunkel' : 'hell';
+      testWidgets('training_plan_${breite}_$theme', (tester) async {
+        final db = await _dbMitInhalten();
+        addTearDown(db.close);
+        final anfragen = <http.Request>[];
+        final api = mockApi([], anfragen);
+        addTearDown(api.dispose);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        await pumpMitEinstellungen(
+          tester,
+          const TrainingHubScreen(),
+          einstellungen: _lokalAbgeschlossen,
+          overrides: [
+            dbProvider.overrideWithValue(db),
+            apiClientProvider.overrideWithValue(api),
+          ],
+          dunkel: dunkel,
+          groesse: Size(breite.toDouble(), breite == 320 ? 800 : 900),
+        );
+        final generatorButton = find.text('Plan erzeugen');
+        await tester.ensureVisible(generatorButton);
+        await tester.tap(generatorButton);
+        await tester.pumpAndSettle();
+        final page = find.byKey(const Key('plan_generator_page'));
+        expect(page, findsOneWidget);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(tester.takeException(), isNull);
+        await expectLater(
+          page,
+          matchesGoldenFile('goldens/training_plan_${breite}_$theme.png'),
+        );
+
+        if (breite == 320) {
+          final vorschau = find.text('Vorschau erzeugen');
+          await tester.ensureVisible(vorschau);
+          await tester.tap(vorschau);
+          await tester.pumpAndSettle();
+          expect(find.text('Vorschau prüfen'), findsOneWidget);
+          expect(find.byKey(const Key('generator_tag_0')), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await expectLater(
+            page,
+            matchesGoldenFile('goldens/training_plan_vorschau_320_$theme.png'),
+          );
+        }
+        expect(anfragen, isEmpty);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 20));
+      });
+    }
+  }
+
+  for (final dunkel in [false, true]) {
+    final theme = dunkel ? 'dunkel' : 'hell';
+    testWidgets('ernaehrung_suche_320_$theme', (tester) async {
+      final db = await _dbMitInhalten();
+      addTearDown(db.close);
+      final anfragen = <http.Request>[];
+      final api = mockApi([], anfragen);
+      addTearDown(api.dispose);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await pumpMitEinstellungen(
+        tester,
+        const HinzufuegenScreen(weg: 'suche', mahlzeit: 'fruehstueck'),
+        einstellungen: _lokalAbgeschlossen,
+        overrides: [
+          dbProvider.overrideWithValue(db),
+          apiClientProvider.overrideWithValue(api),
+        ],
+        dunkel: dunkel,
+        groesse: const Size(320, 800),
+      );
+      await tester.enterText(find.byType(TextField), 'Hafer');
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      expect(find.text('Haferflocken'), findsOneWidget);
+      expect(find.textContaining('auf diesem Gerät'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(Scaffold).first,
+        matchesGoldenFile('goldens/ernaehrung_suche_320_$theme.png'),
+      );
+      expect(anfragen, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
+    });
+  }
+
+  for (final dunkel in [false, true]) {
+    final theme = dunkel ? 'dunkel' : 'hell';
+    testWidgets('einstellungen_akzent_375_$theme', (tester) async {
+      final db = await _dbMitInhalten();
+      addTearDown(db.close);
+      final anfragen = <http.Request>[];
+      final api = mockApi([], anfragen);
+      addTearDown(api.dispose);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await pumpMitEinstellungen(
+        tester,
+        const EinstellungenScreen(),
+        einstellungen: _lokalAbgeschlossen,
+        overrides: [
+          dbProvider.overrideWithValue(db),
+          apiClientProvider.overrideWithValue(api),
+        ],
+        dunkel: dunkel,
+        groesse: const Size(375, 812),
+      );
+      await tester.ensureVisible(find.text('Akzentfarbe'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byKey(const Key('akzent_karte')),
+        matchesGoldenFile('goldens/einstellungen_akzent_375_$theme.png'),
+      );
+      expect(anfragen, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
+    });
   }
 }

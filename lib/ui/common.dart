@@ -427,51 +427,48 @@ class VrtxDetailEintrag {
   const VrtxDetailEintrag(this.label, this.wert);
 }
 
-Future<void> vrtxDetailsAnzeigen(
-  BuildContext context, {
-  required String titel,
-  String? untertitel,
-  List<VrtxDetailEintrag> eintraege = const [],
-  List<Widget> zusaetzlich = const [],
-}) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (context) {
-      final scheme = Theme.of(context).colorScheme;
-      final textTheme = Theme.of(context).textTheme;
-      return SafeArea(
-        key: const Key('vrtx_detail_sheet'),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.88,
-          ),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-            child: Center(
-              child: Container(
-                width: double.infinity,
-                constraints: const BoxConstraints(maxWidth: 640),
+class VrtxDetailSeite extends StatelessWidget {
+  final String titel;
+  final String? untertitel;
+  final List<VrtxDetailEintrag> eintraege;
+  final List<Widget> zusaetzlich;
+
+  const VrtxDetailSeite({
+    super.key,
+    required this.titel,
+    this.untertitel,
+    this.eintraege = const [],
+    this.zusaetzlich = const [],
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return Scaffold(
+      key: const Key('vrtx_detail_page'),
+      appBar: AppBar(title: Text(titel)),
+      body: SafeArea(
+        child: VrtxPage(
+          maxBreite: 760,
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+          children: [
+            if (untertitel != null)
+              Text(
+                untertitel!,
+                style: textTheme.bodyLarge?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            if (untertitel != null) const SizedBox(height: 20),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(titel, style: textTheme.headlineSmall),
-                    if (untertitel != null) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        untertitel,
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    const Divider(height: 1),
                     for (final eintrag in eintraege)
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -498,24 +495,43 @@ Future<void> vrtxDetailsAnzeigen(
                           ],
                         ),
                       ),
-                    if (eintraege.isNotEmpty && zusaetzlich.isNotEmpty)
-                      const Divider(height: 1),
-                    ...zusaetzlich,
-                    const SizedBox(height: 20),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: FilledButton.tonal(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Schließen'),
-                      ),
-                    ),
                   ],
                 ),
               ),
             ),
-          ),
+            if (eintraege.isNotEmpty && zusaetzlich.isNotEmpty)
+              const SizedBox(height: 20),
+            ...zusaetzlich,
+            const SizedBox(height: 24),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.tonal(
+                onPressed: () => Navigator.maybePop(context),
+                child: const Text('Schließen'),
+              ),
+            ),
+          ],
         ),
-      );
-    },
+      ),
+    );
+  }
+}
+
+Future<void> vrtxDetailsAnzeigen(
+  BuildContext context, {
+  required String titel,
+  String? untertitel,
+  List<VrtxDetailEintrag> eintraege = const [],
+  List<Widget> zusaetzlich = const [],
+}) {
+  return Navigator.of(context, rootNavigator: true).push(
+    MaterialPageRoute<void>(
+      builder: (routeContext) => VrtxDetailSeite(
+        titel: titel,
+        untertitel: untertitel,
+        eintraege: eintraege,
+        zusaetzlich: zusaetzlich,
+      ),
+    ),
   );
 }
