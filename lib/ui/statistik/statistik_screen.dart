@@ -235,11 +235,17 @@ class _TagesKarte extends StatelessWidget {
               children: [
                 Expanded(child: Text(titel,
                     style: Theme.of(context).textTheme.titleLarge)),
-                Text(
-                  '${min.toStringAsFixed(1)}${einheit} – ${max.toStringAsFixed(1)}${einheit}',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    '${min.toStringAsFixed(1)}${einheit} – ${max.toStringAsFixed(1)}${einheit}',
+                    textAlign: TextAlign.right,
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                  ),
                 ),
               ],
             ),
