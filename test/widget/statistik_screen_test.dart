@@ -12,7 +12,8 @@ import 'test_harness.dart';
 void main() {
   testWidgets('Statistiken zeigen Garmin-Kennzahlen und Verläufe', (tester) async {
     final db = AppDb(NativeDatabase.memory());
-    addTearDown(db.close);
+    // db wird am Testende im Hauptteil geschlossen,
+    // weil ein Close im Teardown mit aktiven Drift-Streams haengt.
     final heute = DateTime.now();
     await db.into(db.healthDays).insert(HealthDaysCompanion.insert(
           tagYmd: ymd(heute),
@@ -53,11 +54,13 @@ void main() {
     expect(find.text('Keine Daten im gewählten Bereich.'), findsOneWidget);
     expect(find.text('Abgeschlossene Einheiten pro Woche'), findsOneWidget);
     expect(find.text('1 Trainingswoche im Bereich.'), findsOneWidget);
+    await db.close();
   });
 
   testWidgets('Statistiken ohne Daten zeigen einen Leerzustand', (tester) async {
     final db = AppDb(NativeDatabase.memory());
-    addTearDown(db.close);
+    // db wird am Testende im Hauptteil geschlossen,
+    // weil ein Close im Teardown mit aktiven Drift-Streams haengt.
     await pumpMitEinstellungen(
       tester,
       const StatistikScreen(),
@@ -70,5 +73,6 @@ void main() {
     );
     expect(find.text('Noch keine Statistikdaten'), findsOneWidget);
     expect(find.text('Keine Daten im gewählten Bereich.'), findsNWidgets(4));
+    await db.close();
   });
 }
