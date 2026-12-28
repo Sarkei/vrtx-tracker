@@ -5,6 +5,19 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
 
 ## [Unreleased]
 
+## [1.4.2], 28.12.2026
+
+### Geändert
+- Ernährung: Die Kalorienbilanz und die Makro-Ziele sind zu einer Tagesübersicht
+  im MCI-Stil zusammengefasst: Kalorienring mit verbleibendem Budget in der
+  Mitte, farbige Makrobalken für Eiweiß, Kohlenhydrate und Fett, Mikrowerte
+  und Stil-Hinweis in einer Karte.
+- Training: Die Startseite ist im MCI-Stil als große Hero-Karte aufgebaut
+  (Aktive Einheit oder Nächste Einheit mit vollem Start-Button), ergänzt um
+  den Abschnitt Heute geplant mit den Plantagen des heutigen Wochentags.
+- Cardio: Die Aktivitätsauswahl besteht aus Karten mit runden Symbolflächen
+  statt gestapelter Tonal-Buttons, ab 560 px Breite zweispaltig.
+
 ## [1.4.1], 28.12.2026
 
 ### Geändert

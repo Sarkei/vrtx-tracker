@@ -3,6 +3,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:clock/clock.dart';
+import '../../core/util.dart';
 import '../../data/db.dart';
 import '../../state/app_state.dart';
 import '../cardio/cardio_screen.dart';
@@ -179,80 +180,144 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
                   'Trainiere frei, nach Vorlage oder mit einem adaptiven Wochenplan. Deine aktive Einheit bleibt gespeichert.',
             ),
             if (aktiveSession != null)
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  border:
-                      Border.all(color: Theme.of(context).colorScheme.primary),
-                  borderRadius: BorderRadius.circular(10),
+              Card(
+                elevation: 0,
+                color: Theme.of(context).colorScheme.primaryContainer,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side:
+                      BorderSide(color: Theme.of(context).colorScheme.primary),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('AKTIVE EINHEIT',
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            color: Theme.of(context).colorScheme.primary)),
-                    const SizedBox(height: 8),
-                    Text(aktiveSession.name,
-                        style: Theme.of(context).textTheme.headlineMedium),
-                    const SizedBox(height: 8),
-                    Text(
-                        'Gestartet ${aktiveSession.startedAt.toIso8601String().substring(0, 16).replaceAll('T', ' ')} Uhr. Alle bisher erfassten Sätze sind gespeichert.'),
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      onPressed: () => _open(
-                          context, SessionScreen(sessionId: aktiveSession.id)),
-                      icon: const Icon(Icons.play_arrow),
-                      label: const Text('Training fortsetzen'),
-                    ),
-                  ],
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.play_circle_filled,
+                              color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(width: 8),
+                          Text('Aktive Einheit',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelLarge
+                                  ?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary)),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(aktiveSession.name,
+                          style: Theme.of(context).textTheme.headlineMedium),
+                      const SizedBox(height: 4),
+                      Text(
+                          'Gestartet ${aktiveSession.startedAt.toIso8601String().substring(0, 16).replaceAll('T', ' ')} Uhr. Alle bisher erfassten Sätze sind gespeichert.'),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: () => _open(
+                              context, SessionScreen(sessionId: aktiveSession.id)),
+                          icon: const Icon(Icons.play_arrow),
+                          label: const Text('Training fortsetzen'),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               )
             else
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  border: Border.all(
-                      color: Theme.of(context).colorScheme.outlineVariant),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Bereit für die nächste Einheit',
-                        style: Theme.of(context).textTheme.headlineMedium),
-                    const SizedBox(height: 8),
-                    const Text(
-                        'Starte ohne Planung oder wähle eine deiner Vorlagen. Du kannst jederzeit pausieren und später fortsetzen.'),
-                    const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: [
-                        FilledButton.icon(
+              Card(
+                elevation: 0,
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16)),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Nächste Einheit',
+                          style: Theme.of(context).textTheme.headlineMedium),
+                      const SizedBox(height: 4),
+                      const Text(
+                          'Starte direkt ein freies Workout oder wähle weiter unten eine Vorlage oder den Plan für heute.'),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
                           onPressed: () => _open(context,
                               const SessionScreen(freeName: 'Freies Workout')),
                           icon: const Icon(Icons.play_arrow),
-                          label: const Text('Freies Workout'),
+                          label: const Text('Training starten'),
                         ),
-                        OutlinedButton.icon(
-                          onPressed: () =>
-                              _open(context, const TemplateEditorScreen()),
-                          icon: const Icon(Icons.add),
-                          label: const Text('Neue Vorlage'),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: () => _generator(context),
-                          icon: const Icon(Icons.auto_awesome_outlined),
-                          label: const Text('Plan erzeugen'),
-                        ),
-                      ],
-                    ),
-                  ],
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () =>
+                                _open(context, const TemplateEditorScreen()),
+                            icon: const Icon(Icons.add),
+                            label: const Text('Neue Vorlage'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => _generator(context),
+                            icon: const Icon(Icons.auto_awesome_outlined),
+                            label: const Text('Plan erzeugen'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
+            const SizedBox(height: 16),
+            plaene.maybeWhen(
+              data: (liste) {
+                final kacheln = <Widget>[];
+                for (final p in liste) {
+                  for (final tag in p.tage) {
+                    if (tag.weekday != clock.now().weekday) continue;
+                    kacheln.add(
+                      Card(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        child: ListTile(
+                          leading: Icon(Icons.event_available_outlined,
+                              color: Theme.of(context).colorScheme.primary),
+                          title: Text(
+                              '${p.plan.name} · ${tag.label ?? wochentage[tag.weekday - 1]}'),
+                          subtitle:
+                              const Text('Heutiger Plantag. Starten öffnet die Einheit.'),
+                          trailing: FilledButton.tonal(
+                            onPressed: () => _open(
+                                context,
+                                SessionScreen(
+                                    planId: p.plan.id, tag: tag)),
+                            child: const Text('Starten'),
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+                }
+                if (kacheln.isEmpty) return const SizedBox.shrink();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const VrtxAbschnitt('Heute geplant',
+                        beschreibung:
+                            'Deine Plantage für den heutigen Wochentag.'),
+                    ...kacheln,
+                  ],
+                );
+              },
+              orElse: () => const SizedBox.shrink(),
+            ),
             const VrtxAbschnitt('Deine Vorlagen',
                 beschreibung:
                     'Wiederverwendbare Workouts mit Sätzen, Wiederholungsbereichen und Pausen.'),

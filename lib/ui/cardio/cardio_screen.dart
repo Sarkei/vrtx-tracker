@@ -11,6 +11,20 @@ import 'tracking_screen.dart';
 
 /// Cardio-Bereich: Einheit starten (Laufen, Radfahren, Wandern, Sonstiges)
 /// und Verlauf der aufgezeichneten Aktivitäten mit Detailansicht.
+
+IconData _iconFuer(String typ) {
+  switch (typ) {
+    case 'laufen':
+      return Icons.directions_run;
+    case 'radfahren':
+      return Icons.directions_bike;
+    case 'wandern':
+      return Icons.hiking;
+    default:
+      return Icons.more_horiz;
+  }
+}
+
 class CardioScreen extends ConsumerWidget {
   const CardioScreen({super.key});
 
@@ -35,37 +49,40 @@ class CardioScreen extends ConsumerWidget {
               beschreibung:
                   'Wähle eine Aktivität. Die Aufzeichnung läuft auf diesem Gerät.',
             ),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final typ in cardioTypen)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: FilledButton.tonalIcon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: scheme.surfaceContainerHighest,
-                            foregroundColor: scheme.primary,
-                            minimumSize: const Size.fromHeight(48),
+            LayoutBuilder(
+              builder: (context, box) {
+                final zweiSpalten = box.maxWidth >= 560;
+                final kacheln = [
+                  for (final typ in cardioTypen) _AktivitaetsKachel(typ: typ),
+                ];
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: zweiSpalten
+                        ? GridView.count(
+                            crossAxisCount: 2,
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            mainAxisSpacing: 8,
+                            crossAxisSpacing: 8,
+                            childAspectRatio: 2.6,
+                            children: kacheln,
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (final kachel in kacheln)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: kachel,
+                                ),
+                            ],
                           ),
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => TrackingScreen(typ: typ),
-                            ),
-                          ),
-                          icon: Icon(_iconFuer(typ), color: scheme.primary),
-                          label: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(cardioTypNamen[typ] ?? typ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+                  ),
+                );
+              },
             ),
+            const SizedBox(height: 16),
             const VrtxAbschnitt(
               'Verlauf',
               beschreibung:
@@ -129,18 +146,6 @@ class CardioScreen extends ConsumerWidget {
     );
   }
 
-  IconData _iconFuer(String typ) {
-    switch (typ) {
-      case 'laufen':
-        return Icons.directions_run;
-      case 'radfahren':
-        return Icons.directions_bike;
-      case 'wandern':
-        return Icons.hiking;
-      default:
-        return Icons.more_horiz;
-    }
-  }
 }
 
 class _DetailScreen extends ConsumerWidget {
@@ -238,6 +243,65 @@ class _Wert extends StatelessWidget {
         ),
         Text(titel, style: Theme.of(context).textTheme.bodySmall),
       ],
+    );
+  }
+}
+
+
+class _AktivitaetsKachel extends StatelessWidget {
+  final String typ;
+
+  const _AktivitaetsKachel({required this.typ});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => TrackingScreen(typ: typ)),
+      ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(_iconFuer(typ), color: scheme.primary),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    cardioTypNamen[typ] ?? typ,
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  Text(
+                    'GPS-Aufzeichnung starten',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+          ],
+        ),
+      ),
     );
   }
 }

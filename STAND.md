@@ -4,8 +4,11 @@ Datum: 28.12.2026.
 
 ## Version und Freigabe
 
-- App: 1.4.1+141 für den Tag v1.4.1. Server unverändert 1.4.0.
+- App: 1.4.2+142 für den Tag v1.4.2. Server unverändert 1.4.0.
 - Server: 1.4.0. Der produktive Short-SHA ist im Release-Nachweis festgehalten.
+- 1.4.2 gestaltet die Tagesübersicht der Ernährung (Kalorienring mit
+  Makrobalken), die Trainingsstartseite (Hero-Karte, Heute geplant) und die
+  Cardio-Aktivitätsauswahl (Kartengitter) im MCI-Stil um.
 - 1.4.1 erneuert die Ernährungserfassung: zentraler Erfassen-Button mit
   Mahlzeit- und Art-Auswahl in einem Schritt, keine Schnellerfassungs-Box
   mehr, Körper und Wasser ausschließlich im Gesundheitsbereich.

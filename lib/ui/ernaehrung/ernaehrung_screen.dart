@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -126,7 +127,6 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(20),
@@ -136,7 +136,7 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: Text('Kalorienbilanz',
+                          child: Text('Tagesübersicht',
                               style: Theme.of(context).textTheme.labelLarge),
                         ),
                         Text(
@@ -148,38 +148,49 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(
-                        value:
-                            ziel > 0 ? (gegessen / ziel).clamp(0.0, 1.0) : 0.0,
-                        minHeight: 10,
-                        backgroundColor: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerHighest,
-                        valueColor:
-                            const AlwaysStoppedAnimation(VrtxFarben.akzent),
+                    const SizedBox(height: 16),
+                    Center(
+                      child: _KalorienRing(
+                        gegessen: gegessen,
+                        ziel: ziel,
+                        budget: budget,
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Eiweiß ${eiweiss.round()} g · Kohlenhydrate ${kh.round()} g · Fett ${fett.round()} g',
+                    const SizedBox(height: 16),
+                    _MakroZeile(
+                      label: 'Eiweiß',
+                      ist: eiweiss,
+                      ziel: ziele.eiweissG.toDouble(),
+                      farbe: Theme.of(context).colorScheme.primary,
                     ),
-                    const SizedBox(height: 4),
+                    _MakroZeile(
+                      label: 'Kohlenhydrate',
+                      ist: kh,
+                      ziel: ziele.kohlenhydrateG.toDouble(),
+                      farbe: Theme.of(context).brightness == Brightness.dark
+                          ? const Color(0xFFFFB74D)
+                          : const Color(0xFF9A6A00),
+                    ),
+                    _MakroZeile(
+                      label: 'Fett',
+                      ist: fett,
+                      ziel: ziele.fettG.toDouble(),
+                      farbe: Theme.of(context).brightness == Brightness.dark
+                          ? const Color(0xFF9FB4F0)
+                          : const Color(0xFF4C6BC0),
+                    ),
+                    const SizedBox(height: 8),
                     Text(
                       'Ballaststoffe ${ballaststoffe.round()} g · Zucker ${zucker.round()} g · Salz ${salz.toStringAsFixed(1)} g',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
                     Text(
-                      budget >= 0
-                          ? '${budget.round()} kcal im Tagesbudget verbleibend'
-                          : '${(-budget).round()} kcal über dem Tagesbudget',
+                      'Stil: ${einst.makroStyle.name}${einst.makroStyle.tagabhaengig ? (trainingstag ? ', Trainingstag' : ', Ruhetag') : ''}. Ziele aus Kalorienziel, Körpergewicht und Stil.',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     if (istHeute && activKcal > 0) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 4),
                       Text(
                         'Garmin-Aktivkalorien: $activKcal kcal. Sie werden separat ausgewiesen und nicht automatisch zum Kalorienziel addiert.',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -189,42 +200,6 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                             ),
                       ),
                     ],
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Makro-Ziele (${einst.makroStyle.name}${einst.makroStyle.tagabhaengig ? (trainingstag ? ', Trainingstag' : ', Ruhetag') : ''})',
-                      style: Theme.of(context).textTheme.labelLarge,
-                    ),
-                    const SizedBox(height: 12),
-                    _MakroZeile(
-                      label: 'Eiweiß',
-                      ist: eiweiss,
-                      ziel: ziele.eiweissG.toDouble(),
-                    ),
-                    _MakroZeile(
-                      label: 'Kohlenhydrate',
-                      ist: kh,
-                      ziel: ziele.kohlenhydrateG.toDouble(),
-                    ),
-                    _MakroZeile(
-                      label: 'Fett',
-                      ist: fett,
-                      ziel: ziele.fettG.toDouble(),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Ziele aus Kalorienziel, Körpergewicht und Stil. Carb Cycling wechselt mit den Trainingstagen deines Plans.',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
                   ],
                 ),
               ),
@@ -487,11 +462,13 @@ class _MakroZeile extends StatelessWidget {
   final String label;
   final double ist;
   final double ziel;
+  final Color farbe;
 
   const _MakroZeile({
     required this.label,
     required this.ist,
     required this.ziel,
+    required this.farbe,
   });
 
   @override
@@ -522,12 +499,115 @@ class _MakroZeile extends StatelessWidget {
               minHeight: 6,
               backgroundColor:
                   Theme.of(context).colorScheme.surfaceContainerHighest,
-              valueColor:
-                  const AlwaysStoppedAnimation(VrtxFarben.akzent),
+              valueColor: AlwaysStoppedAnimation(farbe),
             ),
           ),
         ],
       ),
     );
   }
+}
+
+class _KalorienRing extends StatelessWidget {
+  final double gegessen;
+  final double ziel;
+  final double budget;
+
+  const _KalorienRing({
+    required this.gegessen,
+    required this.ziel,
+    required this.budget,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final fortschritt = ziel > 0 ? (gegessen / ziel).clamp(0.0, 1.0) : 0.0;
+    final ueber = budget < 0;
+    return SizedBox(
+      width: 168,
+      height: 168,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          CustomPaint(
+            size: const Size(168, 168),
+            painter: _RingPainter(
+              fortschritt: fortschritt,
+              farbe: ueber ? scheme.error : scheme.primary,
+              track: scheme.surfaceContainerHighest,
+            ),
+          ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${budget.abs().round()}',
+                style: Theme.of(context)
+                    .textTheme
+                    .displaySmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              Text(
+                ueber ? 'kcal über Ziel' : 'kcal übrig',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color:
+                          ueber ? scheme.error : scheme.onSurfaceVariant,
+                    ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'von ${ziel.round()} kcal Ziel',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  final double fortschritt;
+  final Color farbe;
+  final Color track;
+
+  _RingPainter({
+    required this.fortschritt,
+    required this.farbe,
+    required this.track,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = 13.0;
+    final radius = (size.shortestSide - stroke) / 2;
+    final mitte = Offset(size.width / 2, size.height / 2);
+    final trackPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..color = track;
+    final progressPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round
+      ..color = farbe;
+    canvas.drawCircle(mitte, radius, trackPaint);
+    if (fortschritt > 0) {
+      canvas.drawArc(
+        Rect.fromCircle(center: mitte, radius: radius),
+        -math.pi / 2,
+        2 * math.pi * fortschritt,
+        false,
+        progressPaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter alt) =>
+      alt.fortschritt != fortschritt ||
+      alt.farbe != farbe ||
+      alt.track != track;
 }

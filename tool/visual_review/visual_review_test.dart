@@ -28,11 +28,11 @@ const _seiten = [
 ];
 
 const _navigation = {
-  'start': (0, 'Start'),
+  'start': (0, 'Dashboard'),
   'training': (1, 'Training'),
-  'cardio': (2, 'Cardio'),
-  'ernaehrung': (3, 'Ernährung'),
-  'gesundheit': (4, 'Werte'),
+  'cardio': (1, 'Training'),
+  'ernaehrung': (2, 'Ernährung'),
+  'gesundheit': (4, 'Gesundheit'),
   'einstellungen': (5, 'Mehr'),
 };
 
@@ -188,6 +188,10 @@ void main() {
                 }
                 await tester.pump(const Duration(milliseconds: 250));
                 await tester.pumpAndSettle();
+                if (name == 'cardio') {
+                  await tester.tap(find.text('Cardio'));
+                  await tester.pumpAndSettle();
+                }
               }
 
               await expectLater(
