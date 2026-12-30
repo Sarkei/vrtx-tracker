@@ -389,6 +389,7 @@ class _KalorienKarte extends StatelessWidget {
   Widget build(BuildContext context) {
     final budget = KalorienBudget(ziel: ziel, gegessen: gegessen);
     final rest = budget.rest;
+    final gesamt = garminTag?.kcalGesamt;
     final scheme = Theme.of(context).colorScheme;
     return Card(
       child: Padding(
@@ -417,18 +418,22 @@ class _KalorienKarte extends StatelessWidget {
                     ],
                   ),
                 ),
+                const SizedBox(width: 12),
                 Column(
+                  key: const Key('dashboard_garmin_gesamt_oben'),
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      '${rest.round()} kcal',
+                      gesamt == null
+                          ? 'Keine Angabe'
+                          : '${ganzzahlText(gesamt)} kcal',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: rest >= 0 ? scheme.primary : scheme.error,
+                        color: scheme.primary,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     Text(
-                      rest >= 0 ? 'Budget übrig' : 'Budget überschritten',
+                      gesamt == null ? 'Garmin-Wert fehlt' : 'Garmin gesamt',
                       style: Theme.of(context).textTheme.bodySmall
                           ?.copyWith(color: scheme.onSurfaceVariant),
                     ),
@@ -440,6 +445,7 @@ class _KalorienKarte extends StatelessWidget {
             GarminVerbrauchInfo(
               key: const Key('tageskalorien_garmin_info'),
               tag: garminTag,
+              kompakt: true,
             ),
             const SizedBox(height: 16),
             ClipRRect(
@@ -453,7 +459,7 @@ class _KalorienKarte extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              '${gegessen.round()} von ${ziel.round()} kcal erfasst',
+              '${gegessen.round()} von ${ziel.round()} kcal erfasst  |  ${rest.abs().round()} kcal ${rest >= 0 ? 'übrig' : 'über dem Ziel'}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             if (mahlzeiten > 0) ...[

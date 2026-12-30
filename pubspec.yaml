@@ -1,7 +1,7 @@
 name: vrtx_tracker
 description: VRTX Tracker. Fitness, Training, GPS-Cardio, Ernährung und Gesundheit mit optionaler Garmin-Anbindung.
 publish_to: 'none'
-version: 1.7.0+170
+version: 2.0.0+200
 
 environment:
   sdk: ^3.14.0
@@ -35,6 +35,8 @@ dependencies:
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
   flutter_lints: ^4.0.0
   drift_dev: ^2.36.0

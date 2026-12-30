@@ -18,6 +18,7 @@ import '../widgets/garmin_verbrauch_info.dart';
 import 'ernaehrung_editor.dart';
 import 'hinzufuegen_screen.dart';
 import 'supplement_karte.dart';
+import 'tagesvorlagen.dart';
 
 /// Ernährungstagebuch mit Datumsnavigation, schneller Erfassung, bearbeitbaren
 /// Einträgen, Mikro-Nährstoffen und wiederverwendbaren Mahlzeitenvorlagen.
@@ -235,6 +236,7 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
             ),
             const SizedBox(height: 16),
             MahlzeitenVorlagenBereich(datum: _datum),
+            TagesvorlagenBereich(datum: _datum, eintraege: eintraege),
             const VrtxAbschnitt(
               'Mahlzeiten',
               beschreibung: 'Eintrag antippen zum Bearbeiten oder Verschieben. Über das Lesezeichen speicherst du die Mahlzeit als Vorlage.',
@@ -277,103 +279,23 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
       showDragHandle: true,
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        builder: (ctx, setSheet) => VrtxBottomSheet(
+          key: const Key('erfassen_zentral_sheet'),
+          titel: 'Essen erfassen',
+          kopfExtra: Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-                child: Text(
-                  'Essen erfassen',
-                  style: Theme.of(ctx).textTheme.titleLarge,
+              for (final m in mahlzeiten)
+                ChoiceChip(
+                  label: Text(mahlzeitNamen[m] ?? m),
+                  selected: mahlzeit == m,
+                  onSelected: (_) => setSheet(() => mahlzeit = m),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final m in mahlzeiten)
-                      ChoiceChip(
-                        label: Text(mahlzeitNamen[m] ?? m),
-                        selected: mahlzeit == m,
-                        onSelected: (_) => setSheet(() => mahlzeit = m),
-                      ),
-                  ],
-                ),
-              ),
-              if (ref.read(einstellungenProvider).authModus.istKonto) ...[
-                ListTile(
-                  leading: Icon(
-                    Icons.qr_code_scanner,
-                    color: Theme.of(ctx).colorScheme.primary,
-                  ),
-                  title: const Text('Barcode scannen'),
-                  subtitle: const Text(
-                    'Produkt per Strichcode über den Server erkennen',
-                  ),
-                  onTap: () => Navigator.pop(ctx, 'scan'),
-                ),
-                ListTile(
-                  leading: Icon(
-                    Icons.photo_camera,
-                    color: Theme.of(ctx).colorScheme.primary,
-                  ),
-                  title: const Text('Foto vom Gericht'),
-                  subtitle: const Text('KI-Schätzung über deinen VRTX-Server'),
-                  onTap: () => Navigator.pop(ctx, 'foto'),
-                ),
-              ],
-              ListTile(
-                leading: Icon(
-                  Icons.search,
-                  color: Theme.of(ctx).colorScheme.primary,
-                ),
-                title: const Text('Suchen oder manuell'),
-                subtitle: Text(
-                  ref.read(einstellungenProvider).authModus.istKonto
-                      ? 'Lokale und Online-Lebensmittel, eigene Einträge'
-                      : 'Lokale Suche und manuelle Eingabe, ohne Server',
-                ),
-                onTap: () => Navigator.pop(ctx, 'suche'),
-              ),
-              const SizedBox(height: 8),
             ],
           ),
-        ),
-      ),
-    );
-    if (weg == null || !mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) =>
-            HinzufuegenScreen(weg: weg, mahlzeit: mahlzeit, datum: _datum),
-      ),
-    );
-  }
-
-  Future<void> _hinzufuegen({
-    required String mahlzeit,
-    required bool mitServer,
-  }) async {
-    final weg = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-              child: Text(
-                '${mahlzeitNamen[mahlzeit] ?? mahlzeit} · ${ymd(_datum)}',
-                style: Theme.of(ctx).textTheme.titleLarge,
-              ),
-            ),
-            if (mitServer) ...[
+            if (ref.read(einstellungenProvider).authModus.istKonto) ...[
               ListTile(
                 leading: Icon(
                   Icons.qr_code_scanner,
@@ -402,15 +324,73 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
               ),
               title: const Text('Suchen oder manuell'),
               subtitle: Text(
-                mitServer
+                ref.read(einstellungenProvider).authModus.istKonto
                     ? 'Lokale und Online-Lebensmittel, eigene Einträge'
                     : 'Lokale Suche und manuelle Eingabe, ohne Server',
               ),
               onTap: () => Navigator.pop(ctx, 'suche'),
             ),
-            const SizedBox(height: 8),
           ],
         ),
+      ),
+    );
+    if (weg == null || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) =>
+            HinzufuegenScreen(weg: weg, mahlzeit: mahlzeit, datum: _datum),
+      ),
+    );
+  }
+
+  Future<void> _hinzufuegen({
+    required String mahlzeit,
+    required bool mitServer,
+  }) async {
+    final weg = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => VrtxBottomSheet(
+        key: const Key('erfassen_mahlzeit_sheet'),
+        titel: mahlzeitNamen[mahlzeit] ?? mahlzeit,
+        untertitel: ymd(_datum),
+        children: [
+          if (mitServer) ...[
+            ListTile(
+              leading: Icon(
+                Icons.qr_code_scanner,
+                color: Theme.of(ctx).colorScheme.primary,
+              ),
+              title: const Text('Barcode scannen'),
+              subtitle: const Text(
+                'Produkt per Strichcode über den Server erkennen',
+              ),
+              onTap: () => Navigator.pop(ctx, 'scan'),
+            ),
+            ListTile(
+              leading: Icon(
+                Icons.photo_camera,
+                color: Theme.of(ctx).colorScheme.primary,
+              ),
+              title: const Text('Foto vom Gericht'),
+              subtitle: const Text('KI-Schätzung über deinen VRTX-Server'),
+              onTap: () => Navigator.pop(ctx, 'foto'),
+            ),
+          ],
+          ListTile(
+            leading: Icon(
+              Icons.search,
+              color: Theme.of(ctx).colorScheme.primary,
+            ),
+            title: const Text('Suchen oder manuell'),
+            subtitle: Text(
+              mitServer
+                  ? 'Lokale und Online-Lebensmittel, eigene Einträge'
+                  : 'Lokale Suche und manuelle Eingabe, ohne Server',
+            ),
+            onTap: () => Navigator.pop(ctx, 'suche'),
+          ),
+        ],
       ),
     );
     if (weg == null || !mounted) return;

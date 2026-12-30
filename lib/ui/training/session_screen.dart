@@ -7,7 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../common.dart';
+
 import 'package:clock/clock.dart';
+
 import '../../core/training_engine.dart';
 import '../../core/util.dart';
 import '../../data/db.dart';
@@ -85,24 +88,24 @@ class _SatzEditable {
     String repsText = '',
     String weightText = '',
     String rpeText = '',
-  })  : reps = TextEditingController(text: repsText),
-        weight = TextEditingController(text: weightText),
-        rpe = TextEditingController(text: rpeText);
+  }) : reps = TextEditingController(text: repsText),
+       weight = TextEditingController(text: weightText),
+       rpe = TextEditingController(text: rpeText);
 
   factory _SatzEditable.ausDb(SessionSet s) => _SatzEditable(
-        id: s.id,
-        clientId: s.clientId,
-        templateExerciseId: s.templateExerciseId,
-        exercise: s.exercise,
-        setNr: s.setNr,
-        restSec: s.restSec,
-        durationS: s.durationS,
-        notes: s.notes,
-        done: s.done,
-        repsText: s.reps?.toString() ?? '',
-        weightText: s.weightKg?.toString() ?? '',
-        rpeText: s.rpe?.toString() ?? '',
-      );
+    id: s.id,
+    clientId: s.clientId,
+    templateExerciseId: s.templateExerciseId,
+    exercise: s.exercise,
+    setNr: s.setNr,
+    restSec: s.restSec,
+    durationS: s.durationS,
+    notes: s.notes,
+    done: s.done,
+    repsText: s.reps?.toString() ?? '',
+    weightText: s.weightKg?.toString() ?? '',
+    rpeText: s.rpe?.toString() ?? '',
+  );
 
   void dispose() {
     reps.dispose();
@@ -142,28 +145,30 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
     _db = db;
     try {
       if (widget.sessionId != null) {
-        final session = await (db.select(db.workoutSessions)
-              ..where((t) => t.id.equals(widget.sessionId!)))
-            .getSingleOrNull();
+        final session = await (db.select(
+          db.workoutSessions,
+        )..where((t) => t.id.equals(widget.sessionId!))).getSingleOrNull();
         if (session == null) {
           throw StateError('Die Trainingseinheit wurde nicht gefunden.');
         }
         _session = session;
-        final rows = await (db.select(db.sessionSets)
-              ..where((t) => t.sessionId.equals(session.id))
-              ..orderBy([(t) => OrderingTerm.asc(t.id)]))
-            .get();
+        final rows =
+            await (db.select(db.sessionSets)
+                  ..where((t) => t.sessionId.equals(session.id))
+                  ..orderBy([(t) => OrderingTerm.asc(t.id)]))
+                .get();
         _saetze.addAll(rows.map(_SatzEditable.ausDb));
       } else {
         var plan = await _planungLaden(db);
-        final aktiveVerletzungen = await (db.select(db.verletzungen)
-              ..where((t) => t.deletedAt.isNull()))
-            .get();
+        final aktiveVerletzungen = await (db.select(
+          db.verletzungen,
+        )..where((t) => t.deletedAt.isNull())).get();
         if (aktiveVerletzungen.isNotEmpty) {
           final heute = ymd(clock.now());
           final gefiltert = plan
-              .where((u) =>
-                  !verletzt(aktiveVerletzungen, u.muskelgruppe, heute))
+              .where(
+                (u) => !verletzt(aktiveVerletzungen, u.muskelgruppe, heute),
+              )
               .toList();
           if (gefiltert.length != plan.length) {
             _verletzungsText =
@@ -174,25 +179,28 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
         if (plan.isEmpty &&
             (widget.templateId != null || widget.planId != null)) {
           throw StateError(
-              'Diese Vorlage enthält keine Übungen. Bitte bearbeite sie zuerst.');
+            'Diese Vorlage enthält keine Übungen. Bitte bearbeite sie zuerst.',
+          );
         }
         final jetzt = clock.now();
         final name = widget.freeName ?? _geladenerName ?? _planName();
         final id = await db
             .into(db.workoutSessions)
-            .insert(WorkoutSessionsCompanion.insert(
-              clientId: 's-${jetzt.microsecondsSinceEpoch}',
-              name: name,
-              planId: Value(widget.planId),
-              planDayId: Value(widget.tag?.id),
-              templateId: Value(widget.templateId),
-              planTag: Value(widget.tag?.label),
-              startedAt: jetzt,
-              updatedAt: Value(jetzt),
-            ));
-        _session = await (db.select(db.workoutSessions)
-              ..where((t) => t.id.equals(id)))
-            .getSingle();
+            .insert(
+              WorkoutSessionsCompanion.insert(
+                clientId: 's-${jetzt.microsecondsSinceEpoch}',
+                name: name,
+                planId: Value(widget.planId),
+                planDayId: Value(widget.tag?.id),
+                templateId: Value(widget.templateId),
+                planTag: Value(widget.tag?.label),
+                startedAt: jetzt,
+                updatedAt: Value(jetzt),
+              ),
+            );
+        _session = await (db.select(
+          db.workoutSessions,
+        )..where((t) => t.id.equals(id))).getSingle();
         for (final uebung in plan) {
           for (var nr = 1; nr <= uebung.saetze; nr++) {
             final satz = _SatzEditable(
@@ -206,8 +214,9 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
               weightText: uebung.gewicht?.toString() ?? '',
               rpeText: uebung.rpe?.toString() ?? '',
             );
-            satz.id =
-                await db.into(db.sessionSets).insert(_insertCompanion(satz));
+            satz.id = await db
+                .into(db.sessionSets)
+                .insert(_insertCompanion(satz));
             _saetze.add(satz);
           }
         }
@@ -229,7 +238,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
         'Donnerstag',
         'Freitag',
         'Samstag',
-        'Sonntag'
+        'Sonntag',
       ];
       final index = (widget.tag!.weekday - 1).clamp(0, 6);
       return widget.tag!.label ?? tage[index];
@@ -240,55 +249,61 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
 
   Future<List<_PlanUebung>> _planungLaden(AppDb db) async {
     if (widget.templateId != null) {
-      final template = await (db.select(db.workoutTemplates)
-            ..where((t) => t.id.equals(widget.templateId!)))
-          .getSingleOrNull();
+      final template = await (db.select(
+        db.workoutTemplates,
+      )..where((t) => t.id.equals(widget.templateId!))).getSingleOrNull();
       if (template == null) {
         throw StateError('Die Trainingsvorlage wurde nicht gefunden.');
       }
       _geladenerName = template.name;
-      final rows = await (db.select(db.templateExercises)
-            ..where((t) => t.templateId.equals(template.id))
-            ..orderBy([(t) => OrderingTerm.asc(t.sortIndex)]))
-          .get();
+      final rows =
+          await (db.select(db.templateExercises)
+                ..where((t) => t.templateId.equals(template.id))
+                ..orderBy([(t) => OrderingTerm.asc(t.sortIndex)]))
+              .get();
       final plan = rows
-          .map((u) => _PlanUebung(
-                name: u.name,
-                muskelgruppe: u.muscleGroup ?? '',
-                saetze: u.targetSets,
-                repsMin: u.repsMin,
-                repsMax: u.repsMax,
-                gewicht: u.weightKg,
-                rpe: u.rpe,
-                pause: u.restSec,
-                templateExerciseId: u.id,
-              ))
+          .map(
+            (u) => _PlanUebung(
+              name: u.name,
+              muskelgruppe: u.muscleGroup ?? '',
+              saetze: u.targetSets,
+              repsMin: u.repsMin,
+              repsMax: u.repsMax,
+              gewicht: u.weightKg,
+              rpe: u.rpe,
+              pause: u.restSec,
+              templateExerciseId: u.id,
+            ),
+          )
           .toList();
       await _adaptivAnpassen(db, plan, templateId: template.id);
       return plan;
     }
     if (widget.planId != null && widget.tag != null) {
-      final planRow = await (db.select(db.workoutPlans)
-            ..where((t) => t.id.equals(widget.planId!)))
-          .getSingleOrNull();
+      final planRow = await (db.select(
+        db.workoutPlans,
+      )..where((t) => t.id.equals(widget.planId!))).getSingleOrNull();
       if (planRow == null) {
         throw StateError('Der Trainingsplan wurde nicht gefunden.');
       }
       _geladenerName = planRow.name;
-      final rows = await (db.select(db.planExercises)
-            ..where((t) => t.dayId.equals(widget.tag!.id))
-            ..orderBy([(t) => OrderingTerm.asc(t.sortIndex)]))
-          .get();
+      final rows =
+          await (db.select(db.planExercises)
+                ..where((t) => t.dayId.equals(widget.tag!.id))
+                ..orderBy([(t) => OrderingTerm.asc(t.sortIndex)]))
+              .get();
       final plan = rows
-          .map((u) => _PlanUebung(
-                name: u.name,
-                saetze: u.sets,
-                repsMin: u.repsMin ?? u.reps,
-                repsMax: u.repsMax ?? u.reps,
-                gewicht: u.weightKg,
-                rpe: u.rpe,
-                pause: u.restSec,
-              ))
+          .map(
+            (u) => _PlanUebung(
+              name: u.name,
+              saetze: u.sets,
+              repsMin: u.repsMin ?? u.reps,
+              repsMax: u.repsMax ?? u.reps,
+              gewicht: u.weightKg,
+              rpe: u.rpe,
+              pause: u.restSec,
+            ),
+          )
           .toList();
       if (planRow.adaptive) {
         await _adaptivAnpassen(db, plan, planId: planRow.id);
@@ -315,12 +330,13 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
       ..orderBy([(t) => OrderingTerm.desc(t.endedAt)])
       ..limit(1);
     final vorherige = await query.getSingleOrNull();
-    final heute = await (db.select(db.healthDays)
-          ..where((t) => t.tagYmd.equals(ymd(clock.now()))))
-        .getSingleOrNull();
+    final heute = await (db.select(
+      db.healthDays,
+    )..where((t) => t.tagYmd.equals(ymd(clock.now())))).getSingleOrNull();
 
-    var schlafStunden =
-        heute?.schlafDauerS == null ? null : heute!.schlafDauerS! / 3600;
+    var schlafStunden = heute?.schlafDauerS == null
+        ? null
+        : heute!.schlafDauerS! / 3600;
     var readiness = heute?.readiness;
     var muskelkater = 0;
     var schmerzen = 0;
@@ -337,27 +353,31 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
       }
     }
     if (vorherige == null && heute == null) return;
-    final empfehlung = adaptiveEmpfehlung(TrainingsFeedback(
-      schlafStunden: schlafStunden,
-      readiness: readiness,
-      muskelkater: muskelkater,
-      schmerzen: schmerzen,
-    ));
+    final empfehlung = adaptiveEmpfehlung(
+      TrainingsFeedback(
+        schlafStunden: schlafStunden,
+        readiness: readiness,
+        muskelkater: muskelkater,
+        schmerzen: schmerzen,
+      ),
+    );
     if (empfehlung.volumenFaktor == 0) {
       throw StateError('${empfehlung.titel}: ${empfehlung.begruendung}');
     }
 
     List<SessionSet> alteSaetze = const [];
     if (vorherige != null) {
-      alteSaetze = await (db.select(db.sessionSets)
-            ..where(
-                (t) => t.sessionId.equals(vorherige.id) & t.done.equals(true)))
-          .get();
+      alteSaetze =
+          await (db.select(db.sessionSets)..where(
+                (t) => t.sessionId.equals(vorherige.id) & t.done.equals(true),
+              ))
+              .get();
     }
     var progressionen = 0;
     for (final uebung in plan) {
-      final passende =
-          alteSaetze.where((s) => s.exercise == uebung.name).toList();
+      final passende = alteSaetze
+          .where((s) => s.exercise == uebung.name)
+          .toList();
       if (passende.isNotEmpty) {
         final letzter = passende.last;
         final aktuell = letzter.weightKg ?? uebung.gewicht;
@@ -376,8 +396,10 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
           if (overload.gesteigert) progressionen += 1;
         }
       }
-      uebung.saetze =
-          math.max(1, (uebung.saetze * empfehlung.volumenFaktor).round());
+      uebung.saetze = math.max(
+        1,
+        (uebung.saetze * empfehlung.volumenFaktor).round(),
+      );
       if (empfehlung.deload && uebung.gewicht != null) {
         uebung.gewicht = (uebung.gewicht! * 0.9 * 2).round() / 2;
       }
@@ -431,8 +453,9 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
   Future<void> _queueSave() {
     _saveQueue = _saveQueue.then((_) => _saveAllNow()).catchError((Object e) {
       if (mounted) {
-        setState(() => _fehler =
-            'Bitte prüfe die Zahlenfelder. Der letzte Stand bleibt lokal erhalten.');
+        setState(
+          () => _fehler = 'Bitte prüfe die Zahlenfelder. Der letzte Stand bleibt lokal erhalten.',
+        );
       }
     });
     return _saveQueue;
@@ -451,8 +474,9 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
         if (s.id == null) {
           s.id = await db.into(db.sessionSets).insert(_insertCompanion(s));
         } else {
-          await (db.update(db.sessionSets)..where((t) => t.id.equals(s.id!)))
-              .write(
+          await (db.update(
+            db.sessionSets,
+          )..where((t) => t.id.equals(s.id!))).write(
             SessionSetsCompanion(
               reps: Value(_int(s.reps.text)),
               weightKg: Value(_double(s.weight.text)),
@@ -466,11 +490,13 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
           );
         }
       }
-      await (db.update(db.workoutSessions)
-            ..where((t) => t.id.equals(session.id)))
-          .write(
+      await (db.update(
+        db.workoutSessions,
+      )..where((t) => t.id.equals(session.id))).write(
         WorkoutSessionsCompanion(
-            updatedAt: Value(clock.now()), synced: const Value(false)),
+          updatedAt: Value(clock.now()),
+          synced: const Value(false),
+        ),
       );
     });
     _dirty = false;
@@ -484,17 +510,19 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
     if (plan == null || !mounted) return;
     setState(() {
       for (var nr = 1; nr <= plan.saetze; nr++) {
-        _saetze.add(_SatzEditable(
-          clientId:
-              'ss-${clock.now().microsecondsSinceEpoch}-${_saetze.length}',
-          templateExerciseId: plan.templateExerciseId,
-          exercise: plan.name,
-          setNr: nr,
-          restSec: plan.pause,
-          repsText: plan.repsMin.toString(),
-          weightText: plan.gewicht?.toString() ?? '',
-          rpeText: plan.rpe?.toString() ?? '',
-        ));
+        _saetze.add(
+          _SatzEditable(
+            clientId:
+                'ss-${clock.now().microsecondsSinceEpoch}-${_saetze.length}',
+            templateExerciseId: plan.templateExerciseId,
+            exercise: plan.name,
+            setNr: nr,
+            restSec: plan.pause,
+            repsText: plan.repsMin.toString(),
+            weightText: plan.gewicht?.toString() ?? '',
+            rpeText: plan.rpe?.toString() ?? '',
+          ),
+        );
       }
     });
     _scheduleSave();
@@ -504,16 +532,19 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
     final vorhandene = _saetze.where((s) => s.exercise == exercise).toList();
     final letzte = vorhandene.isEmpty ? null : vorhandene.last;
     setState(() {
-      _saetze.add(_SatzEditable(
-        clientId: 'ss-${clock.now().microsecondsSinceEpoch}-${_saetze.length}',
-        templateExerciseId: letzte?.templateExerciseId,
-        exercise: exercise,
-        setNr: vorhandene.length + 1,
-        restSec: letzte?.restSec ?? 90,
-        repsText: letzte?.reps.text ?? '',
-        weightText: letzte?.weight.text ?? '',
-        rpeText: letzte?.rpe.text ?? '',
-      ));
+      _saetze.add(
+        _SatzEditable(
+          clientId:
+              'ss-${clock.now().microsecondsSinceEpoch}-${_saetze.length}',
+          templateExerciseId: letzte?.templateExerciseId,
+          exercise: exercise,
+          setNr: vorhandene.length + 1,
+          restSec: letzte?.restSec ?? 90,
+          repsText: letzte?.reps.text ?? '',
+          weightText: letzte?.weight.text ?? '',
+          rpeText: letzte?.rpe.text ?? '',
+        ),
+      );
     });
     _scheduleSave();
   }
@@ -594,8 +625,9 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
       await _saveAllNow();
     } catch (_) {
       if (mounted) {
-        setState(() => _fehler =
-            'Bitte prüfe die Zahlenfelder. Die Einheit wurde nicht abgeschlossen.');
+        setState(
+          () => _fehler = 'Bitte prüfe die Zahlenfelder. Die Einheit wurde nicht abgeschlossen.',
+        );
       }
       return;
     }
@@ -605,8 +637,9 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
       return (_int(s.reps.text) ?? 0) > 0 || (s.durationS ?? 0) > 0;
     });
     if (!gueltig) {
-      setState(() => _fehler =
-          'Markiere mindestens einen Satz mit Wiederholungen oder Dauer als erledigt.');
+      setState(
+        () => _fehler = 'Markiere mindestens einen Satz mit Wiederholungen oder Dauer als erledigt.',
+      );
       return;
     }
     final feedback = await showDialog<TrainingsFeedback>(
@@ -625,8 +658,9 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
       'empfehlung': adaptiveEmpfehlung(feedback).titel,
       'adaptation': _adaptationsText,
     });
-    await (db.update(db.workoutSessions)..where((t) => t.id.equals(session.id)))
-        .write(
+    await (db.update(
+      db.workoutSessions,
+    )..where((t) => t.id.equals(session.id))).write(
       WorkoutSessionsCompanion(
         endedAt: Value(jetzt),
         updatedAt: Value(jetzt),
@@ -639,13 +673,14 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
     if (!mounted) return;
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => VrtxAlertDialog(
         title: Text(empfehlung.titel),
         content: Text(empfehlung.begruendung),
         actions: [
           FilledButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Verstanden')),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Verstanden'),
+          ),
         ],
       ),
     );
@@ -657,10 +692,11 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
     if (db == null || _session == null || _session!.endedAt != null) return;
     final bestaetigt = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => VrtxAlertDialog(
         title: const Text('Zeitsparmodus anwenden?'),
         content: const Text(
-            'Die Einheit wird auf einen Satz je Übung verkürzt. Überzählige Sätze werden entfernt, Pausen auf höchstens 60 Sekunden gekürzt.'),
+          'Die Einheit wird auf einen Satz je Übung verkürzt. Überzählige Sätze werden entfernt, Pausen auf höchstens 60 Sekunden gekürzt.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -682,20 +718,18 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
         behalten.add(satz);
       }
     }
-    final entfernen =
-        _saetze.where((s) => !behalten.contains(s)).toList();
+    final entfernen = _saetze.where((s) => !behalten.contains(s)).toList();
     for (final satz in entfernen) {
       if (satz.id != null) {
-        await (db.delete(db.sessionSets)
-              ..where((t) => t.id.equals(satz.id!)))
-            .go();
+        await (db.delete(
+          db.sessionSets,
+        )..where((t) => t.id.equals(satz.id!))).go();
       }
     }
     for (final satz in behalten) {
       satz.restSec = math.min(satz.restSec, 60);
       if (satz.id != null) {
-        await (db.update(db.sessionSets)
-              ..where((t) => t.id.equals(satz.id!)))
+        await (db.update(db.sessionSets)..where((t) => t.id.equals(satz.id!)))
             .write(SessionSetsCompanion(restSec: Value(satz.restSec)));
       }
     }
@@ -707,17 +741,20 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
   Future<void> _discard() async {
     final bestaetigt = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => VrtxAlertDialog(
         title: const Text('Einheit verwerfen?'),
         content: const Text(
-            'Die aktive Einheit wird als gelöscht markiert. Dieser Schritt kann synchronisiert werden.'),
+          'Die aktive Einheit wird als gelöscht markiert. Dieser Schritt kann synchronisiert werden.',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Abbrechen')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Abbrechen'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Verwerfen')),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Verwerfen'),
+          ),
         ],
       ),
     );
@@ -725,8 +762,9 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
     final db = _db!;
     final session = _session!;
     final jetzt = clock.now();
-    await (db.update(db.workoutSessions)..where((t) => t.id.equals(session.id)))
-        .write(
+    await (db.update(
+      db.workoutSessions,
+    )..where((t) => t.id.equals(session.id))).write(
       WorkoutSessionsCompanion(
         endedAt: Value(jetzt),
         deletedAt: Value(jetzt),
@@ -762,15 +800,18 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
       return Scaffold(
         appBar: AppBar(title: const Text('Training')),
         body: Center(
-            child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(_fehler ?? 'Einheit nicht verfügbar.'))),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(_fehler ?? 'Einheit nicht verfügbar.'),
+          ),
+        ),
       );
     }
     final session = _session!;
     final done = _saetze.where((s) => s.done).length;
-    final dauer =
-        (session.endedAt ?? clock.now()).difference(session.startedAt);
+    final dauer = (session.endedAt ?? clock.now()).difference(
+      session.startedAt,
+    );
     final gruppen = <String, List<_SatzEditable>>{};
     for (final satz in _saetze) {
       gruppen.putIfAbsent(satz.exercise, () => []).add(satz);
@@ -802,7 +843,8 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surface,
                 border: Border.all(
-                    color: Theme.of(context).colorScheme.outlineVariant),
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Column(
@@ -810,15 +852,18 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                   Row(
                     children: [
                       Expanded(
-                          child: Text(
-                              '${session.endedAt == null ? 'AKTIV' : 'ABGESCHLOSSEN'}  ·  ${_dauerText(dauer)}',
-                              style: Theme.of(context).textTheme.titleMedium)),
+                        child: Text(
+                          '${session.endedAt == null ? 'AKTIV' : 'ABGESCHLOSSEN'}  ·  ${_dauerText(dauer)}',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
                       Text('$done/${_saetze.length} Sätze'),
                     ],
                   ),
                   const SizedBox(height: 12),
                   LinearProgressIndicator(
-                      value: _saetze.isEmpty ? 0 : done / _saetze.length),
+                    value: _saetze.isEmpty ? 0 : done / _saetze.length,
+                  ),
                   if (_adaptationsText != null) ...[
                     const SizedBox(height: 12),
                     Align(
@@ -841,9 +886,12 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                   ],
                   if (_fehler != null) ...[
                     const SizedBox(height: 12),
-                    Text(_fehler!,
-                        style: TextStyle(
-                            color: Theme.of(context).colorScheme.error)),
+                    Text(
+                      _fehler!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
                   ],
                   if (_pauseRest > 0) ...[
                     const SizedBox(height: 12),
@@ -851,13 +899,14 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                       children: [
                         Expanded(child: Text('Pause: $_pauseRest s')),
                         TextButton(
-                            onPressed: () => setState(() => _pauseRest = 0),
-                            child: const Text('Überspringen')),
+                          onPressed: () => setState(() => _pauseRest = 0),
+                          child: const Text('Überspringen'),
+                        ),
                       ],
                     ),
                     LinearProgressIndicator(
-                        value:
-                            _pauseGesamt == 0 ? 0 : _pauseRest / _pauseGesamt),
+                      value: _pauseGesamt == 0 ? 0 : _pauseRest / _pauseGesamt,
+                    ),
                   ],
                 ],
               ),
@@ -873,12 +922,14 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                         child: Column(
                           children: [
                             const Text(
-                                'Dieses freie Workout hat noch keine Übungen.'),
+                              'Dieses freie Workout hat noch keine Übungen.',
+                            ),
                             const SizedBox(height: 16),
                             FilledButton.icon(
-                                onPressed: _addExercise,
-                                icon: const Icon(Icons.add),
-                                label: const Text('Erste Übung hinzufügen')),
+                              onPressed: _addExercise,
+                              icon: const Icon(Icons.add),
+                              label: const Text('Erste Übung hinzufügen'),
+                            ),
                           ],
                         ),
                       ),
@@ -894,10 +945,13 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                             Row(
                               children: [
                                 Expanded(
-                                    child: Text(entry.key,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium)),
+                                  child: Text(
+                                    entry.key,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium,
+                                  ),
+                                ),
                                 PopupMenuButton<String>(
                                   onSelected: (value) {
                                     if (value == 'add') _addSet(entry.key);
@@ -907,11 +961,13 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                                   },
                                   itemBuilder: (_) => const [
                                     PopupMenuItem(
-                                        value: 'add',
-                                        child: Text('Satz hinzufügen')),
+                                      value: 'add',
+                                      child: Text('Satz hinzufügen'),
+                                    ),
                                     PopupMenuItem(
-                                        value: 'remove',
-                                        child: Text('Übung entfernen')),
+                                      value: 'remove',
+                                      child: Text('Übung entfernen'),
+                                    ),
                                   ],
                                 ),
                               ],
@@ -922,9 +978,10 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                       ),
                     ),
                   OutlinedButton.icon(
-                      onPressed: _addExercise,
-                      icon: const Icon(Icons.add),
-                      label: const Text('Übung hinzufügen')),
+                    onPressed: _addExercise,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Übung hinzufügen'),
+                  ),
                 ],
               ),
             ),
@@ -935,9 +992,11 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                 child: FilledButton.icon(
                   onPressed: session.endedAt == null ? _finish : null,
                   icon: const Icon(Icons.check),
-                  label: Text(session.endedAt == null
-                      ? 'Einheit abschließen'
-                      : 'Einheit abgeschlossen'),
+                  label: Text(
+                    session.endedAt == null
+                        ? 'Einheit abschließen'
+                        : 'Einheit abgeschlossen',
+                  ),
                 ),
               ),
             ),
@@ -969,8 +1028,10 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
               Expanded(
                 child: TextField(
                   controller: satz.reps,
-                  decoration:
-                      const InputDecoration(labelText: 'Wdh.', isDense: true),
+                  decoration: const InputDecoration(
+                    labelText: 'Wdh.',
+                    isDense: true,
+                  ),
                   keyboardType: TextInputType.number,
                   onChanged: (_) => _scheduleSave(),
                 ),
@@ -979,10 +1040,13 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
               Expanded(
                 child: TextField(
                   controller: satz.weight,
-                  decoration:
-                      const InputDecoration(labelText: 'kg', isDense: true),
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: 'kg',
+                    isDense: true,
+                  ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   onChanged: (_) => _scheduleSave(),
                 ),
               ),
@@ -990,10 +1054,13 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
               Expanded(
                 child: TextField(
                   controller: satz.rpe,
-                  decoration:
-                      const InputDecoration(labelText: 'RPE', isDense: true),
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: 'RPE',
+                    isDense: true,
+                  ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   onChanged: (_) => _scheduleSave(),
                 ),
               ),
@@ -1004,8 +1071,9 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
             children: [
               if (satz.durationS != null) Text('${satz.durationS} s  '),
               TextButton(
-                  onPressed: () => _details(satz),
-                  child: const Text('Details')),
+                onPressed: () => _details(satz),
+                child: const Text('Details'),
+              ),
               IconButton(
                 tooltip: 'Satz löschen',
                 onPressed: () => _removeSet(satz),
@@ -1041,12 +1109,15 @@ class _SatzDetailsDialog extends StatefulWidget {
 }
 
 class _SatzDetailsDialogState extends State<_SatzDetailsDialog> {
-  late final TextEditingController _dauer =
-      TextEditingController(text: widget.satz.durationS?.toString() ?? '');
-  late final TextEditingController _pause =
-      TextEditingController(text: widget.satz.restSec.toString());
-  late final TextEditingController _notiz =
-      TextEditingController(text: widget.satz.notes ?? '');
+  late final TextEditingController _dauer = TextEditingController(
+    text: widget.satz.durationS?.toString() ?? '',
+  );
+  late final TextEditingController _pause = TextEditingController(
+    text: widget.satz.restSec.toString(),
+  );
+  late final TextEditingController _notiz = TextEditingController(
+    text: widget.satz.notes ?? '',
+  );
   @override
   void dispose() {
     _dauer.dispose();
@@ -1057,37 +1128,44 @@ class _SatzDetailsDialogState extends State<_SatzDetailsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return VrtxAlertDialog(
       title: const Text('Satzdetails'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
-              controller: _dauer,
-              decoration: const InputDecoration(
-                  labelText: 'Dauer in Sekunden (optional)'),
-              keyboardType: TextInputType.number),
+            controller: _dauer,
+            decoration: const InputDecoration(
+              labelText: 'Dauer in Sekunden (optional)',
+            ),
+            keyboardType: TextInputType.number,
+          ),
           TextField(
-              controller: _pause,
-              decoration: const InputDecoration(labelText: 'Pause in Sekunden'),
-              keyboardType: TextInputType.number),
+            controller: _pause,
+            decoration: const InputDecoration(labelText: 'Pause in Sekunden'),
+            keyboardType: TextInputType.number,
+          ),
           TextField(
-              controller: _notiz,
-              decoration: const InputDecoration(labelText: 'Notiz'),
-              maxLines: 2),
+            controller: _notiz,
+            decoration: const InputDecoration(labelText: 'Notiz'),
+            maxLines: 2,
+          ),
         ],
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Abbrechen')),
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Abbrechen'),
+        ),
         FilledButton(
           onPressed: () => Navigator.pop(
-              context,
-              _SatzDetails(
-                  int.tryParse(_dauer.text),
-                  int.tryParse(_pause.text) ?? 90,
-                  _notiz.text.trim().isEmpty ? null : _notiz.text.trim())),
+            context,
+            _SatzDetails(
+              int.tryParse(_dauer.text),
+              int.tryParse(_pause.text) ?? 90,
+              _notiz.text.trim().isEmpty ? null : _notiz.text.trim(),
+            ),
+          ),
           child: const Text('Speichern'),
         ),
       ],
@@ -1117,34 +1195,38 @@ class _UebungDialogState extends State<_UebungDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return VrtxAlertDialog(
       title: const Text('Übung hinzufügen'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
-              controller: _name,
-              decoration: const InputDecoration(labelText: 'Übungsname'),
-              autofocus: true),
+            controller: _name,
+            decoration: const InputDecoration(labelText: 'Übungsname'),
+            autofocus: true,
+          ),
           TextField(
-              controller: _saetze,
-              decoration: const InputDecoration(labelText: 'Ziel-Sätze'),
-              keyboardType: TextInputType.number),
+            controller: _saetze,
+            decoration: const InputDecoration(labelText: 'Ziel-Sätze'),
+            keyboardType: TextInputType.number,
+          ),
           TextField(
-              controller: _reps,
-              decoration:
-                  const InputDecoration(labelText: 'Ziel-Wiederholungen'),
-              keyboardType: TextInputType.number),
+            controller: _reps,
+            decoration: const InputDecoration(labelText: 'Ziel-Wiederholungen'),
+            keyboardType: TextInputType.number,
+          ),
           TextField(
-              controller: _pause,
-              decoration: const InputDecoration(labelText: 'Pause in Sekunden'),
-              keyboardType: TextInputType.number),
+            controller: _pause,
+            decoration: const InputDecoration(labelText: 'Pause in Sekunden'),
+            keyboardType: TextInputType.number,
+          ),
         ],
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Abbrechen')),
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Abbrechen'),
+        ),
         FilledButton(
           onPressed: () {
             final name = _name.text.trim();
@@ -1152,14 +1234,15 @@ class _UebungDialogState extends State<_UebungDialog> {
             final reps = int.tryParse(_reps.text) ?? 0;
             if (name.isEmpty || saetze < 1 || saetze > 20 || reps < 1) return;
             Navigator.pop(
-                context,
-                _PlanUebung(
-                  name: name,
-                  saetze: saetze,
-                  repsMin: reps,
-                  repsMax: reps,
-                  pause: int.tryParse(_pause.text) ?? 90,
-                ));
+              context,
+              _PlanUebung(
+                name: name,
+                saetze: saetze,
+                repsMin: reps,
+                repsMax: reps,
+                pause: int.tryParse(_pause.text) ?? 90,
+              ),
+            );
           },
           child: const Text('Hinzufügen'),
         ),
@@ -1188,58 +1271,61 @@ class _FeedbackDialogState extends State<_FeedbackDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return VrtxAlertDialog(
       title: const Text('Wie war die Einheit?'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-                controller: _schlaf,
-                decoration:
-                    const InputDecoration(labelText: 'Schlaf in Stunden'),
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true)),
-            TextField(
-                controller: _readiness,
-                decoration: const InputDecoration(
-                    labelText: 'Readiness (optional, 0–100)'),
-                keyboardType: TextInputType.number),
-            const SizedBox(height: 16),
-            Text('Muskelkater: ${_muskelkater.round()}/10'),
-            Slider(
-                value: _muskelkater,
-                min: 0,
-                max: 10,
-                divisions: 10,
-                onChanged: (v) => setState(() => _muskelkater = v)),
-            Text('Schmerzen: ${_schmerzen.round()}/10'),
-            Slider(
-                value: _schmerzen,
-                min: 0,
-                max: 10,
-                divisions: 10,
-                onChanged: (v) => setState(() => _schmerzen = v)),
-            const Text(
-                'Die Empfehlung ist regelbasiert und ersetzt keine medizinische Beurteilung.'),
-          ],
-        ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: _schlaf,
+            decoration: const InputDecoration(labelText: 'Schlaf in Stunden'),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          ),
+          TextField(
+            controller: _readiness,
+            decoration: const InputDecoration(
+              labelText: 'Readiness (optional, 0–100)',
+            ),
+            keyboardType: TextInputType.number,
+          ),
+          const SizedBox(height: 16),
+          Text('Muskelkater: ${_muskelkater.round()}/10'),
+          Slider(
+            value: _muskelkater,
+            min: 0,
+            max: 10,
+            divisions: 10,
+            onChanged: (v) => setState(() => _muskelkater = v),
+          ),
+          Text('Schmerzen: ${_schmerzen.round()}/10'),
+          Slider(
+            value: _schmerzen,
+            min: 0,
+            max: 10,
+            divisions: 10,
+            onChanged: (v) => setState(() => _schmerzen = v),
+          ),
+          const Text(
+            'Die Empfehlung ist regelbasiert und ersetzt keine medizinische Beurteilung.',
+          ),
+        ],
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Abbrechen')),
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Abbrechen'),
+        ),
         FilledButton(
           onPressed: () => Navigator.pop(
-              context,
-              TrainingsFeedback(
-                schlafStunden:
-                    double.tryParse(_schlaf.text.replaceAll(',', '.')),
-                readiness: int.tryParse(_readiness.text),
-                muskelkater: _muskelkater.round(),
-                schmerzen: _schmerzen.round(),
-              )),
+            context,
+            TrainingsFeedback(
+              schlafStunden: double.tryParse(_schlaf.text.replaceAll(',', '.')),
+              readiness: int.tryParse(_readiness.text),
+              muskelkater: _muskelkater.round(),
+              schmerzen: _schmerzen.round(),
+            ),
+          ),
           child: const Text('Auswerten'),
         ),
       ],

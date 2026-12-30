@@ -158,6 +158,7 @@ class _DetailScreen extends ConsumerWidget {
     final konto = ref.watch(einstellungenProvider).authModus.istKonto;
 
     return Scaffold(
+      key: const Key('cardio_detail_page'),
       appBar: AppBar(
         title: Text(cardioTypNamen[aktivitaet.typ] ?? aktivitaet.typ),
       ),

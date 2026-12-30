@@ -15,6 +15,8 @@ import '../common.dart';
 import '../einstellungen/einstellungen_action.dart';
 import 'garmin_detail.dart';
 import 'garmin_panel.dart';
+import 'gewichtsverlauf_karte.dart';
+import 'schlaf_uebersicht.dart';
 import 'umfaenge_karte.dart';
 import 'writeback_panel.dart';
 
@@ -679,6 +681,8 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                 ),
               ),
               const SizedBox(height: 12),
+              const GewichtsverlaufKarte(),
+              const SizedBox(height: 12),
               const UmfaengeKarte(),
               const SizedBox(height: 12),
               const WritebackPanel(),
@@ -915,14 +919,6 @@ class _SchlafKarte extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final phasen = [
-      ('Tiefschlaf', tag.tiefS ?? 0, const Color(0xFF275D9A)),
-      ('REM', tag.remS ?? 0, const Color(0xFF6C4AB6)),
-      ('Leichtschlaf', tag.leichtS ?? 0, const Color(0xFF57B887)),
-      ('Wach', tag.wachS ?? 0, Colors.orange),
-    ];
-    final phasenSumme = phasen.fold<int>(0, (summe, phase) => summe + phase.$2);
-    final dauerS = tag.schlafDauerS ?? phasenSumme;
     final scheme = Theme.of(context).colorScheme;
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -943,58 +939,17 @@ class _SchlafKarte extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
-                  Text(
-                    tag.schlafScore == null
-                        ? 'Kein Score'
-                        : 'Score ${tag.schlafScore}',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(width: 4),
                   Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 20),
+              SchlafUebersicht(tag: tag, kompakt: true),
+              const SizedBox(height: 12),
               Text(
-                dauerS > 0
-                    ? '${_dezimal(dauerS / 3600, 1)} Stunden, Details antippen'
-                    : 'Keine Schlafdaten für heute, Details antippen',
+                'Details antippen',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
               ),
-              if (phasenSumme > 0) ...[
-                const SizedBox(height: 16),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: SizedBox(
-                    height: 14,
-                    child: Row(
-                      children: [
-                        for (final (_, sekunden, farbe) in phasen)
-                          if (sekunden > 0)
-                            Expanded(
-                              flex: sekunden,
-                              child: Container(color: farbe),
-                            ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 16,
-                  runSpacing: 8,
-                  children: [
-                    for (final (name, sekunden, farbe) in phasen)
-                      if (sekunden > 0)
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(width: 8, height: 8, color: farbe),
-                            const SizedBox(width: 6),
-                            Text('$name ${_minuten(sekunden)}'),
-                          ],
-                        ),
-                  ],
-                ),
-              ],
             ],
           ),
         ),

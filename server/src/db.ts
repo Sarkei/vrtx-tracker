@@ -15,6 +15,43 @@ export type DbClient = {
   query: (text: string, params?: unknown[]) => Promise<AbfrageErgebnis>;
 };
 
+type TransaktionsClient = DbClient & { release: () => void };
+type VerbindungsDb = DbClient & { connect: () => Promise<TransaktionsClient> };
+
+/**
+ * Führt zusammengehörige Schreibzugriffe auf derselben Verbindung atomar aus.
+ * Die Antwort darf erst nach erfolgreichem COMMIT gesendet werden.
+ */
+export async function inTransaktion<T>(
+  db: DbClient,
+  arbeit: (client: DbClient) => Promise<T>,
+): Promise<T> {
+  const verbindung = db as VerbindungsDb;
+  if (typeof verbindung.connect !== 'function') {
+    throw new Error('Transaktion benötigt eine verbindungsbasierte Datenbank.');
+  }
+  const client = await verbindung.connect();
+  let begonnen = false;
+  try {
+    await client.query('BEGIN');
+    begonnen = true;
+    const ergebnis = await arbeit(client);
+    await client.query('COMMIT');
+    return ergebnis;
+  } catch (fehler) {
+    if (begonnen) {
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        // Der ursprüngliche Fachfehler bleibt die relevante Fehlerursache.
+      }
+    }
+    throw fehler;
+  } finally {
+    client.release();
+  }
+}
+
 export function erstellePool(): Pool {
   const k = liesKonfig();
   return new Pool({
@@ -27,7 +64,7 @@ export function erstellePool(): Pool {
   });
 }
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 async function versionSetzen(db: DbClient, version: number): Promise<void> {
   await db.query(
@@ -337,5 +374,41 @@ export async function migration(db: DbClient): Promise<void> {
         ON garmin_write_jobs (user_id, status, id);
     `);
     await versionSetzen(db, 4);
+  }
+
+  if (aktuell < 5) {
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS tages_vorlagen (
+        id serial primary key,
+        user_id integer not null references users(id) on delete cascade,
+        client_id text not null,
+        name text not null,
+        created_at timestamptz not null default now(),
+        updated_at timestamptz not null default now(),
+        deleted_at timestamptz,
+        unique(user_id, client_id)
+      );
+      CREATE TABLE IF NOT EXISTS tages_vorlagen_items (
+        id serial primary key,
+        vorlage_id integer not null references tages_vorlagen(id) on delete cascade,
+        food_id integer,
+        mahlzeit text not null,
+        name text not null,
+        gramm numeric,
+        portion_amount numeric,
+        portion_unit text,
+        kcal numeric not null,
+        eiweiss numeric,
+        kohlenhydrate numeric,
+        fett numeric,
+        ballaststoffe numeric,
+        zucker numeric,
+        salz numeric,
+        sort_index integer not null default 0
+      );
+      CREATE INDEX IF NOT EXISTS tages_vorlagen_items_vorlage
+        ON tages_vorlagen_items (vorlage_id, sort_index);
+    `);
+    await versionSetzen(db, 5);
   }
 }

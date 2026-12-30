@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:clock/clock.dart';
+
 import '../../core/util.dart';
 import '../../data/db.dart';
 import '../../state/app_state.dart';
@@ -35,8 +36,7 @@ class TrainingScreen extends ConsumerWidget {
           children: [
             const VrtxSeitenKopf(
               titel: 'Training',
-              beschreibung:
-                  'Plane deine Woche und starte eine Einheit. Alle Pläne und Verläufe funktionieren lokal.',
+              beschreibung: 'Plane deine Woche und starte eine Einheit. Alle Pläne und Verläufe funktionieren lokal.',
             ),
             const VrtxAbschnitt('Trainingspläne'),
             plaene.when(
@@ -46,8 +46,7 @@ class TrainingScreen extends ConsumerWidget {
                     VrtxLeerZustand(
                       icon: Icons.fitness_center_outlined,
                       titel: 'Noch kein Trainingsplan',
-                      text:
-                          'Lege einen Plan an, zum Beispiel Push/Pull/Beine, und verteile die Einheiten auf deine Wochentage.',
+                      text: 'Lege einen Plan an, zum Beispiel Push/Pull/Beine, und verteile die Einheiten auf deine Wochentage.',
                       aktionsText: 'Ersten Plan anlegen',
                       onPressed: () => _planDialog(context, ref),
                     ),
@@ -56,46 +55,52 @@ class TrainingScreen extends ConsumerWidget {
                       plan: p,
                       heute: heute,
                       onEdit: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                              builder: (_) =>
-                                  PlanEditorScreen(planMitTagen: p))),
+                        MaterialPageRoute(
+                          builder: (_) => PlanEditorScreen(planMitTagen: p),
+                        ),
+                      ),
                       onStart: (tag) => Navigator.of(context).push(
-                          MaterialPageRoute(
-                              builder: (_) =>
-                                  SessionScreen(planId: p.plan.id, tag: tag))),
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              SessionScreen(planId: p.plan.id, tag: tag),
+                        ),
+                      ),
                       onDelete: () async {
                         final bestaetigt = await showDialog<bool>(
                           context: context,
-                          builder: (ctx) => AlertDialog(
+                          builder: (ctx) => VrtxAlertDialog(
                             title: const Text('Trainingsplan löschen?'),
                             content: Text(
-                                '„${p.plan.name}“ und die zugehörigen Plan-Tage werden gelöscht. Absolvierte Einheiten bleiben erhalten.'),
+                              '„${p.plan.name}“ und die zugehörigen Plan-Tage werden gelöscht. Absolvierte Einheiten bleiben erhalten.',
+                            ),
                             actions: [
                               TextButton(
-                                  onPressed: () => Navigator.pop(ctx, false),
-                                  child: const Text('Abbrechen')),
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('Abbrechen'),
+                              ),
                               FilledButton(
-                                  onPressed: () => Navigator.pop(ctx, true),
-                                  child: const Text('Löschen')),
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: const Text('Löschen'),
+                              ),
                             ],
                           ),
                         );
                         if (bestaetigt != true || !context.mounted) return;
                         final db = ref.read(dbProvider);
-                        final tage = await (db.select(db.planDays)
-                              ..where((t) => t.planId.equals(p.plan.id)))
-                            .get();
+                        final tage = await (db.select(
+                          db.planDays,
+                        )..where((t) => t.planId.equals(p.plan.id))).get();
                         for (final tag in tage) {
-                          await (db.delete(db.planExercises)
-                                ..where((t) => t.dayId.equals(tag.id)))
-                              .go();
+                          await (db.delete(
+                            db.planExercises,
+                          )..where((t) => t.dayId.equals(tag.id))).go();
                         }
-                        await (db.delete(db.planDays)
-                              ..where((t) => t.planId.equals(p.plan.id)))
-                            .go();
-                        await (db.delete(db.workoutPlans)
-                              ..where((t) => t.id.equals(p.plan.id)))
-                            .go();
+                        await (db.delete(
+                          db.planDays,
+                        )..where((t) => t.planId.equals(p.plan.id))).go();
+                        await (db.delete(
+                          db.workoutPlans,
+                        )..where((t) => t.id.equals(p.plan.id))).go();
                       },
                     ),
                     const SizedBox(height: 12),
@@ -105,8 +110,7 @@ class TrainingScreen extends ConsumerWidget {
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => const VrtxStatusBand(
                 art: VrtxStatusArt.fehler,
-                text:
-                    'Die Daten konnten nicht geladen werden. Bitte öffne den Bereich erneut.',
+                text: 'Die Daten konnten nicht geladen werden. Bitte öffne den Bereich erneut.',
               ),
             ),
             const VrtxAbschnitt('Verlauf'),
@@ -117,8 +121,7 @@ class TrainingScreen extends ConsumerWidget {
                     const VrtxLeerZustand(
                       icon: Icons.history_outlined,
                       titel: 'Noch keine abgeschlossenen Einheiten',
-                      text:
-                          'Starte oben eine geplante Trainingseinheit. Nach dem Abschluss erscheint sie hier mit Datum und Dauer.',
+                      text: 'Starte oben eine geplante Trainingseinheit. Nach dem Abschluss erscheint sie hier mit Datum und Dauer.',
                     ),
                   for (final s in liste.take(20)) ...[
                     Card(
@@ -132,14 +135,14 @@ class TrainingScreen extends ConsumerWidget {
                           message: !konto
                               ? 'Lokal gespeichert'
                               : s.synced
-                                  ? 'Mit dem VRTX-Konto synchronisiert'
-                                  : 'Synchronisation ausstehend',
+                              ? 'Mit dem VRTX-Konto synchronisiert'
+                              : 'Synchronisation ausstehend',
                           child: Icon(
                             !konto
                                 ? Icons.phone_iphone
                                 : s.synced
-                                    ? Icons.cloud_done_outlined
-                                    : Icons.cloud_upload_outlined,
+                                ? Icons.cloud_done_outlined
+                                : Icons.cloud_upload_outlined,
                             color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
@@ -152,8 +155,7 @@ class TrainingScreen extends ConsumerWidget {
               loading: () => const SizedBox.shrink(),
               error: (e, _) => const VrtxStatusBand(
                 art: VrtxStatusArt.fehler,
-                text:
-                    'Die Daten konnten nicht geladen werden. Bitte öffne den Bereich erneut.',
+                text: 'Die Daten konnten nicht geladen werden. Bitte öffne den Bereich erneut.',
               ),
             ),
           ],
@@ -167,21 +169,24 @@ class TrainingScreen extends ConsumerWidget {
     final db = ref.read(dbProvider);
     final name = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => VrtxAlertDialog(
         title: const Text('Neuer Trainingsplan'),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration:
-              const InputDecoration(hintText: 'Name, z. B. Push/Pull/Beine'),
+          decoration: const InputDecoration(
+            hintText: 'Name, z. B. Push/Pull/Beine',
+          ),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Abbrechen')),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Abbrechen'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-              child: const Text('Anlegen')),
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Anlegen'),
+          ),
         ],
       ),
     );
@@ -190,8 +195,11 @@ class TrainingScreen extends ConsumerWidget {
         .into(db.workoutPlans)
         .insert(WorkoutPlansCompanion.insert(name: name));
     if (context.mounted) {
-      await Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => PlanEditorScreen(planId: id, planName: name)));
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => PlanEditorScreen(planId: id, planName: name),
+        ),
+      );
     }
   }
 }
@@ -223,11 +231,11 @@ class _PlanKarte extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(plan.plan.name,
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w700)),
+                  child: Text(
+                    plan.plan.name,
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
                 ),
                 PopupMenuEntryHelper.menu(context, onEdit, onDelete),
               ],
@@ -245,8 +253,9 @@ class _PlanKarte extends StatelessWidget {
                         color: tag.weekday == heute ? scheme.onPrimary : null,
                       ),
                     ),
-                    backgroundColor:
-                        tag.weekday == heute ? scheme.primary : null,
+                    backgroundColor: tag.weekday == heute
+                        ? scheme.primary
+                        : null,
                     onPressed: () => onStart(tag),
                   ),
               ],
@@ -265,7 +274,10 @@ class _PlanKarte extends StatelessWidget {
 
 class PopupMenuEntryHelper {
   static Widget menu(
-      BuildContext context, VoidCallback onEdit, VoidCallback onDelete) {
+    BuildContext context,
+    VoidCallback onEdit,
+    VoidCallback onDelete,
+  ) {
     return PopupMenuButton<String>(
       onSelected: (wert) {
         if (wert == 'edit') onEdit();
@@ -285,8 +297,12 @@ class PlanEditorScreen extends ConsumerStatefulWidget {
   final String planName;
   final PlanMitTagen? planMitTagen;
 
-  const PlanEditorScreen(
-      {super.key, this.planId, this.planName = 'Plan', this.planMitTagen});
+  const PlanEditorScreen({
+    super.key,
+    this.planId,
+    this.planName = 'Plan',
+    this.planMitTagen,
+  });
 
   @override
   ConsumerState<PlanEditorScreen> createState() => _PlanEditorScreenState();
@@ -325,14 +341,24 @@ class _PlanEditorScreenState extends ConsumerState<PlanEditorScreen> {
     final db = ref.read(dbProvider);
     int? wochentag = await showDialog<int>(
       context: context,
-      builder: (ctx) => SimpleDialog(
+      builder: (ctx) => VrtxAlertDialog(
         title: const Text('Welcher Wochentag?'),
-        children: [
-          for (var i = 1; i <= 7; i++)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, i),
-              child: Text(wochentage[i - 1]),
-            ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 1; i <= 7; i++)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(wochentage[i - 1]),
+                onTap: () => Navigator.pop(ctx, i),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Abbrechen'),
+          ),
         ],
       ),
     );
@@ -344,8 +370,10 @@ class _PlanEditorScreenState extends ConsumerState<PlanEditorScreen> {
   }
 }
 
-final _tageProvider =
-    StreamProvider.family.autoDispose<List<PlanDay>, int>((ref, planId) {
+final _tageProvider = StreamProvider.family.autoDispose<List<PlanDay>, int>((
+  ref,
+  planId,
+) {
   final db = ref.watch(dbProvider);
   return (db.select(db.planDays)
         ..where((t) => t.planId.equals(planId))
@@ -373,9 +401,7 @@ class _TagKarte extends ConsumerWidget {
                   child: Text(
                     wochentage[tag.weekday - 1] +
                         (tag.label != null ? ' · ${tag.label}' : ''),
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
+                    style: Theme.of(context).textTheme.titleMedium
                         ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -386,30 +412,35 @@ class _TagKarte extends ConsumerWidget {
                     final c = TextEditingController(text: tag.label ?? '');
                     final text = await showDialog<String>(
                       context: context,
-                      builder: (ctx) => AlertDialog(
+                      builder: (ctx) => VrtxAlertDialog(
                         title: Text('${wochentage[tag.weekday - 1]} benennen'),
                         content: TextField(
                           controller: c,
-                          decoration:
-                              const InputDecoration(hintText: 'z. B. Push'),
+                          decoration: const InputDecoration(
+                            hintText: 'z. B. Push',
+                          ),
                         ),
                         actions: [
                           TextButton(
-                              onPressed: () => Navigator.pop(ctx),
-                              child: const Text('Abbrechen')),
+                            onPressed: () => Navigator.pop(ctx),
+                            child: const Text('Abbrechen'),
+                          ),
                           FilledButton(
-                              onPressed: () =>
-                                  Navigator.pop(ctx, c.text.trim()),
-                              child: const Text('Speichern')),
+                            onPressed: () => Navigator.pop(ctx, c.text.trim()),
+                            child: const Text('Speichern'),
+                          ),
                         ],
                       ),
                     );
                     if (text != null) {
                       final db = ref.read(dbProvider);
-                      await (db.update(db.planDays)
-                            ..where((t) => t.id.equals(tag.id)))
-                          .write(PlanDaysCompanion(
-                              label: Value(text.isEmpty ? null : text)));
+                      await (db.update(
+                        db.planDays,
+                      )..where((t) => t.id.equals(tag.id))).write(
+                        PlanDaysCompanion(
+                          label: Value(text.isEmpty ? null : text),
+                        ),
+                      );
                     }
                   },
                 ),
@@ -418,12 +449,12 @@ class _TagKarte extends ConsumerWidget {
                   tooltip: 'Tag löschen',
                   onPressed: () async {
                     final db = ref.read(dbProvider);
-                    await (db.delete(db.planExercises)
-                          ..where((t) => t.dayId.equals(tag.id)))
-                        .go();
-                    await (db.delete(db.planDays)
-                          ..where((t) => t.id.equals(tag.id)))
-                        .go();
+                    await (db.delete(
+                      db.planExercises,
+                    )..where((t) => t.dayId.equals(tag.id))).go();
+                    await (db.delete(
+                      db.planDays,
+                    )..where((t) => t.id.equals(tag.id))).go();
                   },
                 ),
               ],
@@ -436,16 +467,18 @@ class _TagKarte extends ConsumerWidget {
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       title: Text(u.name),
-                      subtitle: Text('${u.sets} x ${u.reps}'
-                          '${u.weightKg != null ? ' · ${u.weightKg} kg' : ''}'
-                          ' · Pause ${u.restSec}s'),
+                      subtitle: Text(
+                        '${u.sets} x ${u.reps}'
+                        '${u.weightKg != null ? ' · ${u.weightKg} kg' : ''}'
+                        ' · Pause ${u.restSec}s',
+                      ),
                       trailing: IconButton(
                         icon: const Icon(Icons.close, size: 18),
                         onPressed: () async {
                           final db = ref.read(dbProvider);
-                          await (db.delete(db.planExercises)
-                                ..where((t) => t.id.equals(u.id)))
-                              .go();
+                          await (db.delete(
+                            db.planExercises,
+                          )..where((t) => t.id.equals(u.id))).go();
                         },
                       ),
                     ),
@@ -454,8 +487,7 @@ class _TagKarte extends ConsumerWidget {
               loading: () => const SizedBox.shrink(),
               error: (e, _) => const VrtxStatusBand(
                 art: VrtxStatusArt.fehler,
-                text:
-                    'Die Daten konnten nicht geladen werden. Bitte öffne den Bereich erneut.',
+                text: 'Die Daten konnten nicht geladen werden. Bitte öffne den Bereich erneut.',
               ),
             ),
             TextButton.icon(
@@ -470,7 +502,10 @@ class _TagKarte extends ConsumerWidget {
   }
 
   Future<void> _uebungHinzu(
-      BuildContext context, WidgetRef ref, int dayId) async {
+    BuildContext context,
+    WidgetRef ref,
+    int dayId,
+  ) async {
     final name = TextEditingController();
     final saetze = TextEditingController(text: '3');
     final wdhs = TextEditingController(text: '10');
@@ -479,75 +514,98 @@ class _TagKarte extends ConsumerWidget {
     final db = ref.read(dbProvider);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => VrtxAlertDialog(
         title: const Text('Übung hinzufügen'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
-                controller: name,
-                autofocus: true,
-                decoration: const InputDecoration(labelText: 'Übung')),
+              controller: name,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Übung'),
+            ),
             const SizedBox(height: 8),
-            Row(children: [
-              Expanded(
+            Row(
+              children: [
+                Expanded(
                   child: TextField(
-                      controller: saetze,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Sätze'))),
-              const SizedBox(width: 8),
-              Expanded(
+                    controller: saetze,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Sätze'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
                   child: TextField(
-                      controller: wdhs,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Wdh.'))),
-            ]),
+                    controller: wdhs,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Wdh.'),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 8),
-            Row(children: [
-              Expanded(
+            Row(
+              children: [
+                Expanded(
                   child: TextField(
-                      controller: gewicht,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      decoration:
-                          const InputDecoration(labelText: 'kg (optional)'))),
-              const SizedBox(width: 8),
-              Expanded(
+                    controller: gewicht,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'kg (optional)',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
                   child: TextField(
-                      controller: pause,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Pause s'))),
-            ]),
+                    controller: pause,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Pause s'),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Abbrechen')),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Abbrechen'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Hinzufügen')),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hinzufügen'),
+          ),
         ],
       ),
     );
     if (ok != true || name.text.trim().isEmpty) return;
-    await db.into(db.planExercises).insert(PlanExercisesCompanion.insert(
-          dayId: dayId,
-          name: name.text.trim(),
-          sortIndex: clock.now().millisecondsSinceEpoch,
-          sets: Value(int.tryParse(saetze.text) ?? 3),
-          reps: Value(int.tryParse(wdhs.text) ?? 10),
-          weightKg: Value(double.tryParse(gewicht.text.replaceFirst(',', '.'))),
-          restSec: Value(int.tryParse(pause.text) ?? 90),
-        ));
+    await db
+        .into(db.planExercises)
+        .insert(
+          PlanExercisesCompanion.insert(
+            dayId: dayId,
+            name: name.text.trim(),
+            sortIndex: clock.now().millisecondsSinceEpoch,
+            sets: Value(int.tryParse(saetze.text) ?? 3),
+            reps: Value(int.tryParse(wdhs.text) ?? 10),
+            weightKg: Value(
+              double.tryParse(gewicht.text.replaceFirst(',', '.')),
+            ),
+            restSec: Value(int.tryParse(pause.text) ?? 90),
+          ),
+        );
   }
 }
 
-final _uebungenProvider =
-    StreamProvider.family.autoDispose<List<PlanExercise>, int>((ref, dayId) {
-  final db = ref.watch(dbProvider);
-  return (db.select(db.planExercises)
-        ..where((t) => t.dayId.equals(dayId))
-        ..orderBy([(t) => OrderingTerm.asc(t.sortIndex)]))
-      .watch();
-});
+final _uebungenProvider = StreamProvider.family
+    .autoDispose<List<PlanExercise>, int>((ref, dayId) {
+      final db = ref.watch(dbProvider);
+      return (db.select(db.planExercises)
+            ..where((t) => t.dayId.equals(dayId))
+            ..orderBy([(t) => OrderingTerm.asc(t.sortIndex)]))
+          .watch();
+    });

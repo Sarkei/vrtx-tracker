@@ -61,7 +61,7 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
     final controller = TextEditingController();
     final name = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => VrtxAlertDialog(
         title: const Text('Neuer manueller Trainingsplan'),
         content: TextField(
           controller: controller,
@@ -115,7 +115,7 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
   ) async {
     final bestaetigt = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => VrtxAlertDialog(
         title: const Text('Trainingsvorlage löschen?'),
         content: Text(
           '„${v.vorlage.name}“ wird entfernt. Absolvierte Einheiten bleiben erhalten.',

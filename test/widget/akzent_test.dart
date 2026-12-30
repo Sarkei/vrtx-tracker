@@ -1,9 +1,13 @@
+import 'package:drift/drift.dart' show DatabaseConnection;
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vrtx_tracker/core/akzent.dart';
 import 'package:vrtx_tracker/core/theme.dart';
+import 'package:vrtx_tracker/data/db.dart';
+import 'package:vrtx_tracker/state/app_state.dart';
 import 'package:vrtx_tracker/state/settings.dart';
 import 'package:vrtx_tracker/ui/einstellungen/akzent_karte.dart';
 import 'package:vrtx_tracker/ui/einstellungen/einstellungen_screen.dart';
@@ -34,7 +38,6 @@ void main() {
       vrtxThemeDark(VrtxAkzent.rosa).colorScheme.primary,
       const Color(0xFFFFB1C4),
     );
-    // Nebeneffekt-Pruefung: Container- und Vordergrundfarben folgen mit.
     final schema = vrtxThemeLight(VrtxAkzent.blau).colorScheme;
     expect(schema.primaryContainer, const Color(0xFFD9E2FF));
     expect(schema.onPrimaryContainer, const Color(0xFF001945));
@@ -46,6 +49,17 @@ void main() {
     final anfragen = <http.Request>[];
     final api = mockApi([], anfragen);
     addTearDown(api.dispose);
+    final db = AppDb(
+      DatabaseConnection(
+        NativeDatabase.memory(),
+        closeStreamsSynchronously: true,
+      ),
+    );
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      await db.close();
+    });
     await pumpMitEinstellungen(
       tester,
       const EinstellungenScreen(),
@@ -54,10 +68,17 @@ void main() {
         'onboarding_completed': true,
         'display_name': 'Tim Test',
       },
-      overrides: [apiClientProvider.overrideWithValue(api)],
+      overrides: [
+        apiClientProvider.overrideWithValue(api),
+        dbProvider.overrideWithValue(db),
+      ],
       groesse: const Size(400, 900),
     );
 
+    final bereich = find.byKey(const Key('einstellungen_gruppe_darstellung'));
+    await tester.ensureVisible(bereich);
+    await tester.tap(bereich);
+    await tester.pumpAndSettle();
     final kreis = find.byTooltip('Blau');
     await tester.ensureVisible(kreis);
     await tester.tap(kreis);
@@ -69,7 +90,6 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('akzent_farbe'), 'blau');
 
-    // Der ausgewaehlte Kreis ist markiert, der Standard nicht.
     final kreise = tester.widgetList<AkzentKreis>(find.byType(AkzentKreis));
     final blau = kreise.firstWhere((k) => k.akzent == VrtxAkzent.blau);
     final gruen = kreise.firstWhere((k) => k.akzent == VrtxAkzent.gruen);

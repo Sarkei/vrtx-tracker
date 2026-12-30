@@ -10,6 +10,7 @@ import 'package:vrtx_tracker/data/db.dart';
 import 'package:vrtx_tracker/state/app_state.dart';
 import 'package:vrtx_tracker/state/settings.dart';
 import 'package:vrtx_tracker/ui/auth/anmeldung_screen.dart';
+import 'package:vrtx_tracker/ui/common.dart';
 import 'package:vrtx_tracker/ui/ernaehrung/hinzufuegen_screen.dart';
 import 'package:vrtx_tracker/ui/training/training_hub_screen.dart';
 import 'package:vrtx_tracker/ui/einstellungen/einstellungen_screen.dart';
@@ -128,14 +129,17 @@ Future<AppDb> _dbMitInhalten() async {
     kcal100: 370,
     portionG: 40,
   );
-  await db.koerperSpeichern(
-    KoerperLogsCompanion.insert(
-      tagYmd: datum,
-      gewichtKg: const Value(80),
-      wasserMl: const Value(1500),
-      updatedAt: heute,
-    ),
-  );
+  for (var i = 89; i >= 0; i--) {
+    final tag = heute.subtract(Duration(days: i));
+    await db.koerperSpeichern(
+      KoerperLogsCompanion.insert(
+        tagYmd: ymd(tag),
+        gewichtKg: Value(80 + i * 0.025 + (i % 4) * 0.12),
+        wasserMl: Value(i == 0 ? 1500 : 1200 + (i % 5) * 150),
+        updatedAt: tag,
+      ),
+    );
+  }
   return db;
 }
 
@@ -179,28 +183,61 @@ Future<AppDb> _dbMitTrainingsInhalten() async {
           equipment: 'Langhantel',
         ),
       );
-  final sessionId = await db
-      .into(db.workoutSessions)
-      .insert(
-        WorkoutSessionsCompanion.insert(
-          clientId: 'visual-session-1',
-          name: 'Push Tag',
-          startedAt: heute.subtract(const Duration(days: 2, hours: 2)),
-          endedAt: Value(heute.subtract(const Duration(days: 2, hours: 1))),
-        ),
-      );
-  await db
-      .into(db.sessionSets)
-      .insert(
-        SessionSetsCompanion.insert(
-          sessionId: sessionId,
-          clientId: const Value('visual-set-1'),
-          exercise: 'Bankdrücken',
-          setNr: 1,
-          reps: const Value(10),
-          done: const Value(true),
-        ),
-      );
+  for (var i = 11; i >= 0; i--) {
+    final tag = heute.subtract(Duration(days: i * 3 + 1));
+    final start = DateTime(tag.year, tag.month, tag.day, 17);
+    final sessionId = await db
+        .into(db.workoutSessions)
+        .insert(
+          WorkoutSessionsCompanion.insert(
+            clientId: 'visual-session-$i',
+            name: i.isEven ? 'Push Tag' : 'Pull Tag',
+            startedAt: start,
+            endedAt: Value(start.add(Duration(minutes: 42 + i * 2))),
+          ),
+        );
+    const uebungen = ['Bankdrücken', 'Kniebeugen', 'Rudern'];
+    for (var u = 0; u < uebungen.length; u++) {
+      for (var satz = 1; satz <= 2; satz++) {
+        await db
+            .into(db.sessionSets)
+            .insert(
+              SessionSetsCompanion.insert(
+                sessionId: sessionId,
+                clientId: Value('visual-set-$i-$u-$satz'),
+                exercise: uebungen[u],
+                setNr: satz,
+                reps: Value(8 + (i + satz) % 4),
+                weightKg: Value(42.5 + i * 1.5 + u * 10 + satz * 2.5),
+                rpe: const Value(8),
+                restSec: const Value(90),
+                done: const Value(true),
+              ),
+            );
+      }
+    }
+    if (i == 0) {
+      for (final (index, gewicht, erledigt) in [
+        (0, 100.0, false),
+        (1, 0.0, true),
+        (2, -5.0, true),
+      ]) {
+        await db
+            .into(db.sessionSets)
+            .insert(
+              SessionSetsCompanion.insert(
+                sessionId: sessionId,
+                clientId: Value('visual-invalid-$index'),
+                exercise: 'Bankdrücken',
+                setNr: 10 + index,
+                reps: const Value(10),
+                weightKg: Value(gewicht),
+                done: Value(erledigt),
+              ),
+            );
+      }
+    }
+  }
   return db;
 }
 
@@ -321,10 +358,15 @@ void main() {
       }
     }
   }
-  for (final name in ['vital', 'statistiken']) {
+  for (final detail in [
+    for (final name in ['vital', 'statistiken'])
+      for (final breite in _breiten) (name, breite),
+  ]) {
+    final name = detail.$1;
+    final breite = detail.$2;
     for (final dunkel in [false, true]) {
       final theme = dunkel ? 'dunkel' : 'hell';
-      testWidgets('${name}_details_320_$theme', (tester) async {
+      testWidgets('${name}_details_${breite}_$theme', (tester) async {
         await withClock(Clock.fixed(DateTime.utc(2026, 12, 27, 9)), () async {
           final db = await _dbMitTrainingsInhalten();
           addTearDown(db.close);
@@ -342,21 +384,41 @@ void main() {
               apiClientProvider.overrideWithValue(api),
             ],
             dunkel: dunkel,
-            groesse: const Size(320, 800),
-          );
-          final ziel = _navigation[name]!;
-          final navigationsLabel = _navigationsLabel(ziel.$2, 320);
-          await tester.tap(
-            find.descendant(
-              of: find.byType(NavigationBar),
-              matching: find.text(navigationsLabel),
+            groesse: Size(
+              breite.toDouble(),
+              breite == 320
+                  ? 800
+                  : breite == 375
+                  ? 812
+                  : breite == 768
+                  ? 1024
+                  : 900,
             ),
           );
+          final ziel = _navigation[name]!;
+          final navigationsLabel = _navigationsLabel(ziel.$2, breite);
+          if (breite >= 900) {
+            await tester.tap(
+              find.descendant(
+                of: find.byType(NavigationRail),
+                matching: find.text(ziel.$2),
+              ),
+            );
+          } else {
+            await tester.tap(
+              find.descendant(
+                of: find.byType(NavigationBar),
+                matching: find.text(navigationsLabel),
+              ),
+            );
+          }
           await tester.pumpAndSettle();
           final zielText = name == 'vital'
               ? 'Schritte'
-              : '1 Einheit im Zeitraum';
-          final zielFinder = find.text(zielText).first;
+              : 'Einheiten im Zeitraum';
+          final zielFinder = name == 'vital'
+              ? find.text(zielText).first
+              : find.textContaining(zielText).first;
           await tester.ensureVisible(zielFinder);
           await tester.tap(zielFinder);
           await tester.pumpAndSettle();
@@ -369,7 +431,7 @@ void main() {
           expect(tester.takeException(), isNull);
           await expectLater(
             detail,
-            matchesGoldenFile('goldens/${name}_details_320_$theme.png'),
+            matchesGoldenFile('goldens/${name}_details_${breite}_$theme.png'),
           );
           expect(anfragen, isEmpty);
           await tester.tap(find.byType(BackButton));
@@ -382,7 +444,7 @@ void main() {
     }
   }
 
-  for (final breite in [320, 1440]) {
+  for (final breite in _breiten) {
     for (final dunkel in [false, true]) {
       final theme = dunkel ? 'dunkel' : 'hell';
       testWidgets('training_plan_${breite}_$theme', (tester) async {
@@ -402,7 +464,16 @@ void main() {
             apiClientProvider.overrideWithValue(api),
           ],
           dunkel: dunkel,
-          groesse: Size(breite.toDouble(), breite == 320 ? 800 : 900),
+          groesse: Size(
+            breite.toDouble(),
+            breite == 320
+                ? 800
+                : breite == 375
+                ? 812
+                : breite == 768
+                ? 1024
+                : 900,
+          ),
         );
         final generatorButton = find.text('Plan erzeugen');
         await tester.ensureVisible(generatorButton);
@@ -410,7 +481,7 @@ void main() {
         await tester.pumpAndSettle();
         final page = find.byKey(const Key('plan_generator_page'));
         expect(page, findsOneWidget);
-        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.byType(VrtxAlertDialog), findsNothing);
         expect(find.byType(BottomSheet), findsNothing);
         expect(tester.takeException(), isNull);
         await expectLater(
@@ -418,7 +489,7 @@ void main() {
           matchesGoldenFile('goldens/training_plan_${breite}_$theme.png'),
         );
 
-        if (breite == 320) {
+        {
           final vorschau = find.text('Vorschau erzeugen');
           await tester.ensureVisible(vorschau);
           await tester.tap(vorschau);
@@ -428,7 +499,9 @@ void main() {
           expect(tester.takeException(), isNull);
           await expectLater(
             page,
-            matchesGoldenFile('goldens/training_plan_vorschau_320_$theme.png'),
+            matchesGoldenFile(
+              'goldens/training_plan_vorschau_${breite}_$theme.png',
+            ),
           );
         }
         expect(anfragen, isEmpty);
@@ -439,9 +512,14 @@ void main() {
     }
   }
 
-  for (final dunkel in [false, true]) {
+  for (final suche in [
+    for (final breite in _breiten)
+      for (final dunkel in [false, true]) (breite, dunkel),
+  ]) {
+    final breite = suche.$1;
+    final dunkel = suche.$2;
     final theme = dunkel ? 'dunkel' : 'hell';
-    testWidgets('ernaehrung_suche_320_$theme', (tester) async {
+    testWidgets('ernaehrung_suche_${breite}_$theme', (tester) async {
       final db = await _dbMitInhalten();
       addTearDown(db.close);
       final anfragen = <http.Request>[];
@@ -458,7 +536,16 @@ void main() {
           apiClientProvider.overrideWithValue(api),
         ],
         dunkel: dunkel,
-        groesse: const Size(320, 800),
+        groesse: Size(
+          breite.toDouble(),
+          breite == 320
+              ? 800
+              : breite == 375
+              ? 812
+              : breite == 768
+              ? 1024
+              : 900,
+        ),
       );
       await tester.enterText(find.byType(TextField), 'Hafer');
       await tester.pump(const Duration(milliseconds: 350));
@@ -468,7 +555,7 @@ void main() {
       expect(tester.takeException(), isNull);
       await expectLater(
         find.byType(Scaffold).first,
-        matchesGoldenFile('goldens/ernaehrung_suche_320_$theme.png'),
+        matchesGoldenFile('goldens/ernaehrung_suche_${breite}_$theme.png'),
       );
       expect(anfragen, isEmpty);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -498,6 +585,10 @@ void main() {
         dunkel: dunkel,
         groesse: const Size(375, 812),
       );
+      await tester.tap(
+        find.byKey(const Key('einstellungen_gruppe_darstellung')),
+      );
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Akzentfarbe'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

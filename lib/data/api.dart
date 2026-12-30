@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -46,7 +47,11 @@ String? serverUrlFehler(String roh) {
 /// mit [bereit] zusaetzlich, ob ein JWT vorhanden ist.
 class ApiClient {
   final http.Client _http;
-  ApiClient({http.Client? client}) : _http = client ?? http.Client();
+  final Duration visionZeitlimit;
+  ApiClient({
+    http.Client? client,
+    this.visionZeitlimit = const Duration(seconds: 120),
+  }) : _http = client ?? http.Client();
 
   String basis = '';
   String token = '';
@@ -89,8 +94,13 @@ class ApiClient {
         'DELETE' => _http.delete(uri, headers: _kopf),
         _ => _http.post(uri, headers: _kopf, body: jsonEncode(body ?? {})),
       };
-      res =
-          await anfrage.timeout(zeitlimit ?? const Duration(seconds: 30));
+      res = await anfrage.timeout(zeitlimit ?? const Duration(seconds: 30));
+    } on TimeoutException {
+      throw const ApiException(
+        'Die Serveranfrage hat zu lange gedauert. Bitte versuche es erneut.',
+        0,
+        'timeout',
+      );
     } catch (_) {
       throw const ApiException(
         'Server nicht erreichbar. Prüfe Server-Adresse und Internetverbindung.',
@@ -165,9 +175,15 @@ class ApiClient {
 
   Future<Map<String, dynamic>> garminStatus() =>
       _anfrage('GET', '/api/garmin/status');
-  Future<Map<String, dynamic>> garminSync({int tage = 7, Duration? zeitlimit}) =>
-      _anfrage('POST', '/api/garmin/sync',
-          body: {'tage': tage}, zeitlimit: zeitlimit);
+  Future<Map<String, dynamic>> garminSync({
+    int tage = 7,
+    Duration? zeitlimit,
+  }) => _anfrage(
+    'POST',
+    '/api/garmin/sync',
+    body: {'tage': tage},
+    zeitlimit: zeitlimit,
+  );
   Future<Map<String, dynamic>> garminTag(String datum) =>
       _anfrage('GET', '/api/garmin/tag/$datum');
   Future<Map<String, dynamic>> garminReihe(String von, String bis) =>
@@ -189,15 +205,20 @@ class ApiClient {
   );
   Future<Map<String, dynamic>> barcode(String code) =>
       _anfrage('GET', '/api/ernaehrung/barcode/$code');
-  Future<Map<String, dynamic>> foto(String bildBase64, {String? hinweis}) =>
-      _anfrage(
-        'POST',
-        '/api/ernaehrung/foto',
-        body: {
-          'bildBase64': bildBase64,
-          if (hinweis != null) 'hinweis': hinweis,
-        },
-      );
+  Future<Map<String, dynamic>> foto(
+    String bildBase64, {
+    String? hinweis,
+    String mimeType = 'image/jpeg',
+  }) => _anfrage(
+    'POST',
+    '/api/ernaehrung/foto',
+    zeitlimit: visionZeitlimit,
+    body: {
+      'bildBase64': bildBase64,
+      'mimeType': mimeType,
+      if (hinweis != null) 'hinweis': hinweis,
+    },
+  );
   Future<Map<String, dynamic>> eigenesLebensmittel(Map<String, dynamic> lm) =>
       _anfrage('POST', '/api/ernaehrung/lebensmittel', body: lm);
 
@@ -228,6 +249,14 @@ class ApiClient {
     '/api/sync/mahlzeitenvorlagen',
     body: {'vorlagen': vorlagen},
   );
+  Future<Map<String, dynamic>> pushTagesVorlagen(
+    List<Map<String, dynamic>> vorlagen,
+    List<Map<String, dynamic>> loeschungen,
+  ) => _anfrage(
+    'POST',
+    '/api/sync/tagesvorlagen',
+    body: {'vorlagen': vorlagen, 'loeschungen': loeschungen},
+  );
   Future<Map<String, dynamic>> pushSyncLoeschungen(
     List<Map<String, dynamic>> loeschungen,
   ) => _anfrage(
@@ -236,15 +265,18 @@ class ApiClient {
     body: {'loeschungen': loeschungen},
   );
 
-  Future<Map<String, dynamic>> pushSupplements(
-    Map<String, dynamic> daten,
-  ) => _anfrage('POST', '/api/sync/supplements', body: daten);
+  Future<Map<String, dynamic>> pushSupplements(Map<String, dynamic> daten) =>
+      _anfrage('POST', '/api/sync/supplements', body: daten);
   Future<Map<String, dynamic>> pushUmfaenge(
     List<Map<String, dynamic>> eintraege,
   ) => _anfrage('POST', '/api/sync/umfaenge', body: {'eintraege': eintraege});
   Future<Map<String, dynamic>> pushVerletzungen(
     List<Map<String, dynamic>> eintraege,
-  ) => _anfrage('POST', '/api/sync/verletzungen', body: {'eintraege': eintraege});
+  ) => _anfrage(
+    'POST',
+    '/api/sync/verletzungen',
+    body: {'eintraege': eintraege},
+  );
   Future<Map<String, dynamic>> writebackStatus() =>
       _anfrage('GET', '/api/garmin/writeback');
   Future<Map<String, dynamic>> writebackJetzt() =>
@@ -255,14 +287,20 @@ class ApiClient {
     double? gewichtKg,
     int? alter,
     String? geschlecht,
-  }) =>
-      _anfrage('POST', '/api/vision/kfa', body: {
-        'bildBase64': bildBase64,
-        'groesseCm': groesseCm,
-        'gewichtKg': gewichtKg,
-        'alter': alter,
-        'geschlecht': geschlecht,
-      });
+    String mimeType = 'image/jpeg',
+  }) => _anfrage(
+    'POST',
+    '/api/vision/kfa',
+    zeitlimit: visionZeitlimit,
+    body: {
+      'bildBase64': bildBase64,
+      'mimeType': mimeType,
+      'groesseCm': groesseCm,
+      'gewichtKg': gewichtKg,
+      'alter': alter,
+      'geschlecht': geschlecht,
+    },
+  );
   Future<Map<String, dynamic>> pushKoerper(Map<String, dynamic> daten) =>
       _anfrage('POST', '/api/koerper', body: daten);
 }

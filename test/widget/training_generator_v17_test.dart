@@ -8,6 +8,7 @@ import 'package:vrtx_tracker/data/db.dart';
 import 'package:vrtx_tracker/state/app_state.dart';
 import 'package:vrtx_tracker/state/settings.dart';
 import 'package:vrtx_tracker/ui/training/training_hub_screen.dart';
+import 'package:vrtx_tracker/ui/common.dart';
 import 'package:vrtx_tracker/ui/training/training_screen.dart'
     show PlanEditorScreen;
 
@@ -48,7 +49,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.byKey(const Key('plan_generator_page')), findsOneWidget);
-        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.byType(VrtxAlertDialog), findsNothing);
         expect(find.byType(BottomSheet), findsNothing);
         expect(find.text('Deine Woche konfigurieren'), findsOneWidget);
         expect(

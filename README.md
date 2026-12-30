@@ -50,12 +50,16 @@ Verknüpfen von Garmin in den Einstellungen.
   Live-Karte, Distanz, Dauer und Pace.
 - Ernährungstagebuch mit Echtzeit-Suche, natürlichen Mengenangaben, Mahlzeiten,
   Makros und Mikro-Nährstoffen, eigenen Lebensmitteln, direkt startender Kamera,
-  robustem Barcode-Scanner, optionaler Foto-Analyse und Mahlzeitenvorlagen.
+  robustem Barcode-Scanner, optionaler Foto-Analyse, Mahlzeiten- und Tagesvorlagen.
 - Vital bündelt lokale Messungen und optionale Garmin-Tagesdaten. Statistiken
   enthält ausschließlich Training. Teilausfälle werden nicht als vollständiger
   Erfolg gemeldet; es werden keine Intrady-Verläufe erfunden.
-- Einstellungen als Vollbildroute für Profil, VRTX-Konto und Synchronisation,
-  Garmin, Erinnerungen und Darstellung mit klar getrennten Akzentfarben.
+- Eigener Gewichtsverlauf, verdichtete Schlafphasen und Trainingslast als
+  Volumen aus erledigten Sätzen. Fehlende Messwerte werden nicht interpoliert,
+  die Formel und Ausschlussregeln der Trainingslast sind sichtbar.
+- Einstellungen als Vollbildroute mit sechs fachlichen Gruppen, schmaler
+  Bereichsnavigation und breiter Master-Detail-Darstellung für Profil,
+  VRTX-Konto und Synchronisation, Garmin, Erinnerungen und Darstellung.
 - Android-Home-Screen-Widgets mit Garmin-Gesamtverbrauch sowie Trainings- und
   Wassererinnerungen.
 
@@ -70,8 +74,9 @@ dem Wechsel ausdrücklich darauf hin.
 
 Das JWT wird nach der Migration aus SharedPreferences in den plattformsicheren
 Schlüsselspeicher verschoben. Server-seitige Garmin-Tokens bleiben verschlüsselt.
-Die Drift-Migrationen bis zum lokalen Schema 4 und die additiven
-Postgres-Migrationen bis Version 4 sind durch Tests mit Bestandsdaten abgedeckt.
+Die Drift-Migrationen bis zum lokalen Schema 5 und die additiven
+Postgres-Migrationen bis Version 5 sind durch Tests mit Bestandsdaten abgedeckt.
+Tagesvorlagen und deren Einträge werden dabei additiv ergänzt.
 
 ## Architektur
 
@@ -86,24 +91,31 @@ Server (Node 20, TypeScript strict, Express, Postgres 16)
  └── OpenFoodFacts-Proxy und optionale Vision-Analyse
 ```
 
-## Qualitätsstand von Release 1.7.0 am 28.12.2026
+## Qualitätsstand von Release 2.0.0 am 30.12.2026
 
-Flutter 3.50.4 und Dart 3.14.4: 33 geänderte oder neue Dart-Dateien
-formatiert und geprüft, BuildRunner mit 48 Ausgaben, 156/156 Flutter-Tests und
-150/150 visuelle Tests ohne Update-Modus. Alle 224 Golden-Hashes blieben im
-Wiederholungslauf byteidentisch. Die Analyse meldet 0 Fehler, 0 Warnungen und
-58 bekannte Deprecation-Infos.
+Flutter: 42/42 Testdateien in getrennten Prozessen mit 212 bestandenen Tests
+und 0 übersprungenen Tests. Die Analyse meldet 0 Errors, 0 Warnings und 206
+nicht fatale Infos. Zwei visuelle Läufe bestanden jeweils 484 Tests mit 832
+stabilen Golden-Hashes und leerem Hash-Diff.
 
-Backend: frisches `npm ci`, TypeScript, Build, 63/63 Tests und `npm audit`
-mit 0 Schwachstellen. Actionlint, `git diff --check`, die statische Inventur
-von 204 UI-Callbacks und Gitleaks waren ohne Befund. Die Abschlussphase mit
-vier weiteren Korrekturzyklen und die tatsächliche Sichtprüfung des
-Cardio-Kontaktabzugs sowie aller 66 Onboarding-Kopfänderungen sind in
-`AUDIT-1.7.0.md` dokumentiert.
+Alle 332 neuen oder geänderten Goldens wurden einzeln klassifiziert und in zwei
+dokumentierten Runden tatsächlich sichtgeprüft. Alle 500 unveränderten Dateien
+sind durch geöffnete Kontaktbögen oder ältere Sichtnachweise abgedeckt.
 
-Native Release-Workflows und Download-Artefakte werden gesondert geprüft.
-Physische Android-/Windows-Tests, echte Kamera- und Barcode-Nutzung, echte
-Netzwerkwiederholung und der echte Garmin-Login bleiben offen.
+Backend: frisches npm ci, TypeScript-Check, Build, 74/74 Tests und npm audit
+mit 0 Schwachstellen. PostgreSQL-Migration und isolierte Produktionskopie
+bestätigten Schema 5 bei erhaltenen Bestandszählungen. Reale COMMIT- und
+ROLLBACK-Proben bestätigten die atomaren Sync-v2-Schreibzugriffe. Actionlint,
+git diff --check sowie Gitleaks für Git-Historie und Release-Verzeichnis waren ohne Befund.
+
+Der native Barcode-Ablauf wurde auf dem Android-Emulator mit EAN 4006381333931
+einschließlich Kamera-Start, Doppel-Detection, Portionsdialog, Abbruch, Rescan
+und Speichern geprüft. Details stehen in RELEASE-NOTES-2.0.0.md.
+
+Physische Android-/Windows-Tests einschließlich Installation und Updatepfad,
+echte Android-Benachrichtigung, reale Netzwerkwiederholung und der echte
+Garmin-Login bleiben offen. Der Barcode-Nachweis gilt nicht für physische
+Hardware oder jeden nativen Foto-/Galerie-Fehlerpfad.
 
 ## Releases und Selbsthosting
 
@@ -111,14 +123,14 @@ APK, App Bundle sowie portable Windows-ZIP- und Setup-EXE-Pakete werden über
 GitHub Actions für Tags `v*` erzeugt. Selbsthosting und Pflichtvariablen sind in
 `SELFHOSTING.md` beschrieben.
 
-Der aktuelle Release-Stand ist App 1.7.0+170 und unveränderter Server 1.6.0.
+Der aktuelle Release-Stand ist App 2.0.0+200 und Server 2.0.0.
 Android-APK und App Bundle verwenden denselben dedizierten privaten
 Release-Schlüssel. Über den Downloads-Hub werden APK, Windows-Setup und das
 portable Windows-ZIP angeboten.
 
 ### Android-Installation
 
-1. Die APK aus dem GitHub Release `v1.7.0` auf das Android-Gerät übertragen.
+1. Die APK aus dem GitHub Release `v2.0.0` auf das Android-Gerät übertragen.
 2. Für den verwendeten Browser oder Dateimanager die Installation aus
    unbekannten Quellen einmalig erlauben.
 3. Die APK öffnen und die Installation bestätigen.

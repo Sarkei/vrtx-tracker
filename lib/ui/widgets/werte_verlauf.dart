@@ -61,120 +61,148 @@ class WerteVerlaufDiagramm extends StatelessWidget {
           'Werteachse in $einheit, Datumsachse von ${vrtxDatumText(werte.first.$1)} bis ${vrtxDatumText(werte.last.$1)}.',
       child: SizedBox(
         height: 240,
-        child: LineChart(
-          LineChartData(
-            minX: minX.toDouble(),
-            maxX: maxX.toDouble(),
-            minY: minY,
-            maxY: maxY,
-            titlesData: FlTitlesData(
-              topTitles: const AxisTitles(
-                sideTitles: SideTitles(showTitles: false),
-              ),
-              rightTitles: const AxisTitles(
-                sideTitles: SideTitles(showTitles: false),
-              ),
-              leftTitles: AxisTitles(
-                axisNameWidget: Text(
-                  einheit,
-                  style: textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final plotBreite = math.max(0, constraints.maxWidth - 56);
+            final maxBeschriftungen = plotBreite < 220
+                ? 2
+                : plotBreite < 400
+                ? 3
+                : 5;
+            final tage = werte
+                .map(
+                  (wert) => DateTime(wert.$1.year, wert.$1.month, wert.$1.day),
+                )
+                .toSet()
+                .length;
+            final beschriftungen = tage >= maxBeschriftungen
+                ? maxBeschriftungen
+                : tage == 4
+                ? 3
+                : tage;
+            final xSpanne = (maxX - minX).toDouble();
+            final xIntervall = beschriftungen <= 1
+                ? xSpanne
+                : xSpanne / (beschriftungen - 1);
+            return LineChart(
+              LineChartData(
+                baselineX: minX.toDouble(),
+                minX: minX.toDouble(),
+                maxX: maxX.toDouble(),
+                minY: minY,
+                maxY: maxY,
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
                   ),
-                ),
-                sideTitles: SideTitles(
-                  showTitles: true,
-                  reservedSize: 56,
-                  interval: intervall,
-                  getTitlesWidget: (wert, meta) => Text(
-                    vrtxZahlText(wert, dezimalstellen: intervall < 1 ? 1 : 0),
-                    style: textTheme.bodySmall?.copyWith(fontSize: 10),
+                  rightTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
                   ),
-                ),
-              ),
-              bottomTitles: AxisTitles(
-                axisNameWidget: Text(
-                  'Datum',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                sideTitles: SideTitles(
-                  showTitles: true,
-                  reservedSize: 36,
-                  interval: math.max<double>(
-                    86400000,
-                    ((maxX - minX) / 86400000 / 4).ceil() * 86400000.0,
-                  ),
-                  getTitlesWidget: (wert, meta) {
-                    final datum = DateTime.fromMillisecondsSinceEpoch(
-                      wert.round(),
-                    );
-                    return Text(
-                      '${datum.day.toString().padLeft(2, '0')}.${datum.month.toString().padLeft(2, '0')}.',
-                      style: textTheme.bodySmall?.copyWith(fontSize: 10),
-                    );
-                  },
-                ),
-              ),
-            ),
-            gridData: FlGridData(
-              show: true,
-              drawVerticalLine: false,
-              horizontalInterval: intervall,
-              getDrawingHorizontalLine: (wert) => FlLine(
-                color: scheme.outlineVariant.withValues(alpha: 0.55),
-                strokeWidth: 1,
-              ),
-            ),
-            borderData: FlBorderData(
-              show: true,
-              border: Border(
-                left: BorderSide(color: scheme.outlineVariant),
-                bottom: BorderSide(color: scheme.outlineVariant),
-              ),
-            ),
-            lineTouchData: LineTouchData(
-              touchCallback: (event, response) {
-                if (event is! FlTapUpEvent ||
-                    response?.lineBarSpots?.isNotEmpty != true) {
-                  return;
-                }
-                final spot = response!.lineBarSpots!.first;
-                final datum = DateTime.fromMillisecondsSinceEpoch(
-                  spot.x.round(),
-                );
-                onWertGetippt?.call(datum, spot.y);
-              },
-              touchTooltipData: LineTouchTooltipData(
-                maxContentWidth: 240,
-                fitInsideHorizontally: true,
-                fitInsideVertically: true,
-                getTooltipColor: (spot) => scheme.surfaceContainerHighest,
-                getTooltipItems: (spots) => [
-                  for (final spot in spots)
-                    LineTooltipItem(
-                      '${vrtxDatumText(DateTime.fromMillisecondsSinceEpoch(spot.x.round()))}\n${format(spot.y)}',
-                      textTheme.bodySmall!.copyWith(
-                        color: scheme.onSurface,
-                        fontWeight: FontWeight.w600,
+                  leftTitles: AxisTitles(
+                    axisNameWidget: Text(
+                      einheit,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 56,
+                      interval: intervall,
+                      getTitlesWidget: (wert, meta) => Text(
+                        vrtxZahlText(
+                          wert,
+                          dezimalstellen: intervall < 1 ? 1 : 0,
+                        ),
+                        style: textTheme.bodySmall?.copyWith(fontSize: 10),
+                      ),
+                    ),
+                  ),
+                  bottomTitles: AxisTitles(
+                    axisNameWidget: Text(
+                      'Datum',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 36,
+                      interval: xIntervall,
+                      minIncluded: true,
+                      maxIncluded: beschriftungen > 1,
+                      getTitlesWidget: (wert, meta) {
+                        final datum = DateTime.fromMillisecondsSinceEpoch(
+                          wert.round(),
+                        );
+                        return Text(
+                          '${datum.day.toString().padLeft(2, '0')}.${datum.month.toString().padLeft(2, '0')}.',
+                          style: textTheme.bodySmall?.copyWith(fontSize: 10),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: false,
+                  horizontalInterval: intervall,
+                  getDrawingHorizontalLine: (wert) => FlLine(
+                    color: scheme.outlineVariant.withValues(alpha: 0.55),
+                    strokeWidth: 1,
+                  ),
+                ),
+                borderData: FlBorderData(
+                  show: true,
+                  border: Border(
+                    left: BorderSide(color: scheme.outlineVariant),
+                    bottom: BorderSide(color: scheme.outlineVariant),
+                  ),
+                ),
+                lineTouchData: LineTouchData(
+                  touchCallback: (event, response) {
+                    if (event is! FlTapUpEvent ||
+                        response?.lineBarSpots?.isNotEmpty != true) {
+                      return;
+                    }
+                    final spot = response!.lineBarSpots!.first;
+                    final datum = DateTime.fromMillisecondsSinceEpoch(
+                      spot.x.round(),
+                    );
+                    onWertGetippt?.call(datum, spot.y);
+                  },
+                  touchTooltipData: LineTouchTooltipData(
+                    maxContentWidth: 240,
+                    fitInsideHorizontally: true,
+                    fitInsideVertically: true,
+                    getTooltipColor: (spot) => scheme.surfaceContainerHighest,
+                    getTooltipItems: (spots) => [
+                      for (final spot in spots)
+                        LineTooltipItem(
+                          '${vrtxDatumText(DateTime.fromMillisecondsSinceEpoch(spot.x.round()))}\n${format(spot.y)}',
+                          textTheme.bodySmall!.copyWith(
+                            color: scheme.onSurface,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                lineBarsData: [
+                  LineChartBarData(
+                    spots: [
+                      for (final (datum, wert) in werte)
+                        FlSpot(datum.millisecondsSinceEpoch.toDouble(), wert),
+                    ],
+                    isCurved: false,
+                    barWidth: 2.5,
+                    color: scheme.primary,
+                    dotData: FlDotData(show: werte.length <= 31),
+                  ),
                 ],
               ),
-            ),
-            lineBarsData: [
-              LineChartBarData(
-                spots: [
-                  for (final (datum, wert) in werte)
-                    FlSpot(datum.millisecondsSinceEpoch.toDouble(), wert),
-                ],
-                isCurved: false,
-                barWidth: 2.5,
-                color: scheme.primary,
-                dotData: FlDotData(show: werte.length <= 31),
-              ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
@@ -202,6 +230,7 @@ class WerteVerlaufKarte extends StatelessWidget {
   final List<(DateTime, double)> werte;
   final int dezimalstellen;
   final bool nullBasis;
+  final Widget? auswahl;
   final Future<void> Function()? onDetails;
 
   const WerteVerlaufKarte({
@@ -212,6 +241,7 @@ class WerteVerlaufKarte extends StatelessWidget {
     required this.werte,
     this.dezimalstellen = 0,
     this.nullBasis = true,
+    this.auswahl,
     this.onDetails,
   });
 
@@ -282,6 +312,7 @@ class WerteVerlaufKarte extends StatelessWidget {
                 ),
               ],
             ),
+            if (auswahl != null) ...[const SizedBox(height: 16), auswahl!],
             const SizedBox(height: 20),
             if (werte.isEmpty)
               Text(

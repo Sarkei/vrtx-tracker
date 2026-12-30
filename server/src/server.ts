@@ -27,7 +27,14 @@ import {
 } from './garmin-store.js';
 import { registriereAuthUndProfil } from './auth.js';
 import { offSuche, offBarcode } from './off.js';
-import { analysiereFoto, analysiereKfaFoto } from './vision.js';
+import {
+  ERLAUBTE_BILD_MIME_TYPES,
+  analysiereFoto,
+  analysiereKfaFoto,
+  pruefeBildBase64,
+  type BildMimeType,
+} from './vision.js';
+import { garminAktivitaetenLaden } from './garmin-aktivitaeten.js';
 import { starteHintergrundZeitplan } from './timer.js';
 import { registriereSyncV2 } from './sync-v2.js';
 import { jobEinreihen, verarbeiteUserJobs, writebackUebersicht } from './garmin-write.js';
@@ -329,14 +336,8 @@ export function erstelleApp(
   });
 
   app.get('/api/garmin/aktivitaeten', auth, async (req: AuthRequest, res) => {
-    const tage = Math.min(365, Math.max(1, Number(req.query.tage ?? 30)));
-    const r = await db.query(
-      `SELECT * FROM garmin_aktivitaeten WHERE user_id = $1
-       AND start_ts >= CURRENT_DATE - $2
-       ORDER BY start_ts DESC LIMIT 200`,
-      [req.userId, tage],
-    );
-    senden(res, 200, { aktivitaeten: r.rows, fensterTage: tage });
+    const ergebnis = await garminAktivitaetenLaden(db, req.userId ?? 0, req.query.tage);
+    senden(res, 200, ergebnis);
   });
 
   /* --------------------------------------------------------- Ernährung */
@@ -384,9 +385,10 @@ export function erstelleApp(
     senden(res, 200, { quelle: 'off', lebensmittel: produkt });
   });
 
-  app.post('/api/ernaehrung/foto', auth, schreibLimit, async (req, res) => {
+  app.post('/api/ernaehrung/foto', auth, schreibLimit, async (req: AuthRequest, res) => {
     const schema = z.object({
       bildBase64: z.string().min(100).max(20_000_000),
+      mimeType: z.enum(ERLAUBTE_BILD_MIME_TYPES).optional(),
       hinweis: z.string().max(500).optional(),
     });
     const geparst = schema.safeParse(req.body);
@@ -402,11 +404,19 @@ export function erstelleApp(
       );
       return;
     }
+    let mimeType: BildMimeType;
+    try {
+      mimeType = pruefeBildBase64(geparst.data.bildBase64, geparst.data.mimeType);
+    } catch (e) {
+      fehler(res, e instanceof Error ? e.message : 'Foto konnte nicht gelesen werden.');
+      return;
+    }
     try {
       const ergebnis = await analysiereFoto(
         geparst.data.bildBase64,
         konfig,
         geparst.data.hinweis ?? null,
+        mimeType,
       );
       senden(res, 200, ergebnis);
     } catch (e) {
@@ -881,24 +891,40 @@ export function erstelleApp(
   /* ----------------------------------------------- KFA-Foto-Schätzung */
 
   app.post('/api/vision/kfa', auth, schreibLimit, async (req: AuthRequest, res) => {
-    const koerper = req.body as Record<string, unknown>;
-    const bild = typeof koerper?.bildBase64 === 'string' ? koerper.bildBase64 : '';
-    if (!bild || bild.length < 100) {
-      fehler(res, 'Foto fehlt.');
+    const schema = z.object({
+      bildBase64: z.string().min(100).max(20_000_000),
+      mimeType: z.enum(ERLAUBTE_BILD_MIME_TYPES).optional(),
+      groesseCm: z.number().positive().max(300).nullish(),
+      gewichtKg: z.number().positive().max(500).nullish(),
+      alter: z.number().positive().max(120).nullish(),
+      geschlecht: z.string().max(40).nullish(),
+    });
+    const geparst = schema.safeParse(req.body);
+    if (!geparst.success) {
+      fehler(res, 'Foto oder Körperangaben sind ungültig.');
       return;
     }
-    const zahl = (v: unknown): number | undefined =>
-      typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined;
+    if (!konfig.vision.key) {
+      fehler(res, 'Foto-Analyse ist auf dem Server nicht konfiguriert (VISION_API_KEY fehlt).', 503);
+      return;
+    }
+    let mimeType: BildMimeType;
     try {
-      const ergebnis = await analysiereKfaFoto(bild, konfig, {
-        groesseCm: zahl(koerper.groesseCm),
-        gewichtKg: zahl(koerper.gewichtKg),
-        alter: zahl(koerper.alter),
-        geschlecht: typeof koerper.geschlecht === 'string' ? koerper.geschlecht : undefined,
-      });
+      mimeType = pruefeBildBase64(geparst.data.bildBase64, geparst.data.mimeType);
+    } catch (e) {
+      fehler(res, e instanceof Error ? e.message : 'Foto konnte nicht gelesen werden.');
+      return;
+    }
+    try {
+      const ergebnis = await analysiereKfaFoto(geparst.data.bildBase64, konfig, {
+        groesseCm: geparst.data.groesseCm ?? undefined,
+        gewichtKg: geparst.data.gewichtKg ?? undefined,
+        alter: geparst.data.alter ?? undefined,
+        geschlecht: geparst.data.geschlecht ?? undefined,
+      }, mimeType);
       senden(res, 200, ergebnis);
     } catch (e) {
-      fehler(res, e instanceof Error ? e.message : 'Analyse fehlgeschlagen.');
+      fehler(res, e instanceof Error ? e.message : 'Analyse fehlgeschlagen.', 502);
     }
   });
 

@@ -229,11 +229,64 @@ void main() {
     expect(await db.select(db.verletzungen).get(), hasLength(0));
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data.values.first, 4);
+    expect(version.data.values.first, 5);
+  });
+
+  test('Schema-4-Migration ergaenzt Tagesvorlagen additiv und erhaelt Bestandsdaten', () async {
+    final verzeichnis = await Directory.systemTemp.createTemp(
+      'vrtx-tagesvorlagen-migration-',
+    );
+    addTearDown(() => verzeichnis.delete(recursive: true));
+    final datei = File('${verzeichnis.path}/vrtx-schema-4.sqlite');
+    var db = AppDb(NativeDatabase(datei));
+    await db
+        .into(db.mealTemplates)
+        .insert(
+          MealTemplatesCompanion.insert(
+            clientId: 'meal-alt',
+            name: 'Bestehende Mahlzeit',
+            mahlzeit: 'fruehstueck',
+          ),
+        );
+    await db
+        .into(db.diaryEntries)
+        .insert(
+          DiaryEntriesCompanion.insert(
+            clientId: 'diary-alt',
+            tagYmd: '2026-12-28',
+            mahlzeit: 'fruehstueck',
+            name: 'Bestehender Eintrag',
+            kcal: 321,
+          ),
+        );
+    await db.customStatement('DROP TABLE day_template_items');
+    await db.customStatement('DROP TABLE day_templates');
+    await db.customStatement('PRAGMA user_version = 4');
+    await db.close();
+
+    db = AppDb(
+      DatabaseConnection(
+        NativeDatabase(datei),
+        closeStreamsSynchronously: true,
+      ),
+    );
+    addTearDown(db.close);
+
+    expect(await db.select(db.mealTemplates).get(), hasLength(1));
+    expect(await db.select(db.diaryEntries).get(), hasLength(1));
+    expect(
+      (await db.select(db.mealTemplates).getSingle()).clientId,
+      'meal-alt',
+    );
+    expect((await db.select(db.diaryEntries).getSingle()).kcal, 321);
+    expect(await db.select(db.dayTemplates).get(), isEmpty);
+    expect(await db.select(db.dayTemplateItems).get(), isEmpty);
+    final version = await db.customSelect('PRAGMA user_version').getSingle();
+    expect(version.data.values.first, 5);
   });
 
   test(
-    'Schema-4-Migration vereinigt ISO-Datumsschlüssel ohne Datenverlust',
+    'Schema-3-Migration vereinigt ISO-Datumsschlüssel ohne Datenverlust',
     () async {
       final verzeichnis = await Directory.systemTemp.createTemp(
         'vrtx-datum-migration-',
@@ -294,7 +347,7 @@ void main() {
         neu.microsecondsSinceEpoch,
       );
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.data.values.first, 4);
+      expect(version.data.values.first, 5);
     },
   );
 }

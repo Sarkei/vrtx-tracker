@@ -20,6 +20,60 @@ class VrtxFarben {
   static const warnung = Color(0xFFFFB86B);
 }
 
+class VrtxSchlafFarben extends ThemeExtension<VrtxSchlafFarben> {
+  final Color tief;
+  final Color leicht;
+  final Color rem;
+  final Color wach;
+
+  const VrtxSchlafFarben({
+    required this.tief,
+    required this.leicht,
+    required this.rem,
+    required this.wach,
+  });
+
+  static const hell = VrtxSchlafFarben(
+    tief: Color(0xFF24548A),
+    leicht: Color(0xFF3E7C59),
+    rem: Color(0xFF76528F),
+    wach: Color(0xFFA84B16),
+  );
+
+  static const dunkel = VrtxSchlafFarben(
+    tief: Color(0xFF8FB7E8),
+    leicht: Color(0xFF8BC7A5),
+    rem: Color(0xFFC5A3E0),
+    wach: Color(0xFFFFB59B),
+  );
+
+  @override
+  VrtxSchlafFarben copyWith({
+    Color? tief,
+    Color? leicht,
+    Color? rem,
+    Color? wach,
+  }) {
+    return VrtxSchlafFarben(
+      tief: tief ?? this.tief,
+      leicht: leicht ?? this.leicht,
+      rem: rem ?? this.rem,
+      wach: wach ?? this.wach,
+    );
+  }
+
+  @override
+  VrtxSchlafFarben lerp(ThemeExtension<VrtxSchlafFarben>? other, double t) {
+    if (other is! VrtxSchlafFarben) return this;
+    return VrtxSchlafFarben(
+      tief: Color.lerp(tief, other.tief, t)!,
+      leicht: Color.lerp(leicht, other.leicht, t)!,
+      rem: Color.lerp(rem, other.rem, t)!,
+      wach: Color.lerp(wach, other.wach, t)!,
+    );
+  }
+}
+
 ThemeData vrtxThemeLight([VrtxAkzent akzent = VrtxAkzent.gruen]) =>
     _theme(akzent.akzentAnwenden(_lightScheme));
 ThemeData vrtxThemeDark([VrtxAkzent akzent = VrtxAkzent.gruen]) =>
@@ -86,6 +140,9 @@ ThemeData _theme(ColorScheme scheme) {
     displayColor: scheme.onSurface,
   );
   return basis.copyWith(
+    extensions: <ThemeExtension<dynamic>>[
+      dunkel ? VrtxSchlafFarben.dunkel : VrtxSchlafFarben.hell,
+    ],
     textTheme: textTheme.copyWith(
       headlineLarge: textTheme.headlineLarge?.copyWith(
         fontSize: 34,

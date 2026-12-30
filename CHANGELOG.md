@@ -5,6 +5,45 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
 
 ## [Unreleased]
 
+## [2.0.0] - 30.12.2026
+
+### Neu
+- Tagesvorlagen für vollständige Ernährungstage mit Portionen, Nährwerten,
+  Anwenden, Löschen und Synchronisation; lokales Drift- und PostgreSQL-Schema 5
+- Eigener Gewichtsverlauf ohne interpolierte Messtage sowie Trainingslast als
+  nachvollziehbarer Volumenverlauf aus erledigten lokalen Sätzen
+- Schlafübersicht mit Dauer, Score, Phasen und Nachtwerten; fehlende Werte
+  bleiben als fehlend kenntlich und werden nicht zu null
+- GPS-Tracking mit kontrollierten Bereit-, Aktiv-, Pause-, Fehler- und
+  Speicherzuständen
+
+### Geändert
+- Einstellungen mit sechs Gruppen und responsiver Master-Detail-Darstellung;
+  gemeinsame Dialoghülle für Trainingseditor, Trainingsdialoge und Tagesvorlagen
+- Foto-Analyse mit bytebasierter JPEG-/PNG-/WebP-Erkennung, Dateigrößengrenze,
+  aufeinander abgestimmten Timeouts und mistral-small-latest als Standardmodell
+- Garmin-Aktivitätenfenster validiert auf 1 bis 365 Tage; Kartenkontur
+  einheitlich 10 px sowie überarbeitete Statusbänder und Detailansichten
+- Sync-v2-Schreibzugriffe für Vorlagen und Löschaufträge laufen auf derselben
+  Datenbankverbindung transaktional; ein Fehler rollt den gesamten Request zurück
+
+### Verifikation
+- Flutter: 42/42 Testdateien getrennt, 212 Tests bestanden, 0 übersprungen;
+  Analyse mit 0 Errors, 0 Warnings und 206 nicht fatalen Infos
+- Visuell: zweimal 484 Tests mit 832 stabilen Golden-Hashes; 332 neue oder
+  geänderte Dateien einzeln klassifiziert und zweimal tatsächlich sichtgeprüft,
+  alle 500 unveränderten Dateien durch Sichtnachweise abgedeckt
+- Backend: frisches npm ci, Check, Build, 74/74 Tests und npm audit mit
+  0 Schwachstellen; PostgreSQL-Migration und Produktionskopie auf Schema 5
+  mit erhaltenen Bestandszählungen
+- Nativer Barcode-Ablauf auf dem Android-Emulator einschließlich Kamera,
+  Doppel-Detection, Portionsdialog, Abbruch, Rescan und Speichern bestanden
+- Actionlint, git diff --check und Gitleaks ohne Befund
+
+Details und ehrliche Abnahmegrenzen stehen in RELEASE-NOTES-2.0.0.md.
+Physische Android-/Windows-Tests, echte Android-Benachrichtigung, Garmin-Livetest
+und reale Netzwerkwiederholung bleiben offen. Play Store ist nicht freigegeben.
+
 ## [1.7.0] - 28.12.2026
 
 ### Neu

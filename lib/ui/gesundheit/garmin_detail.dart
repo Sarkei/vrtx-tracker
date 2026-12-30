@@ -7,6 +7,7 @@ import '../../data/db.dart';
 import '../../state/app_state.dart';
 import '../common.dart';
 import '../widgets/werte_verlauf.dart';
+import 'schlaf_uebersicht.dart';
 
 enum GarminMessart {
   schritte,
@@ -87,8 +88,10 @@ extension GarminMessartInfo on GarminMessart {
     GarminMessart.kalorienGesamt => 'Gesamtverbrauch inklusive Grund- und Aktivumsatz. Dieser Wert wird nicht zusätzlich zum Essensbudget addiert.',
     GarminMessart.kalorienAktiv =>
       'Aktiver Anteil des Garmin-Gesamtverbrauchs.',
-    GarminMessart.schlaf => 'Gesamte Schlafdauer pro Nacht in Stunden.',
-    GarminMessart.schlafScore => 'Von Garmin berechneter Schlafscore.',
+    GarminMessart.schlaf =>
+      'Gemeldete Schlafdauer und Schlafphasen ohne geschätzte Fehlwerte.',
+    GarminMessart.schlafScore =>
+      'Von Garmin berechneter Schlafscore mit Dauer und Phasen der Nacht.',
     GarminMessart.bodyBattery => 'Höchster Body-Battery-Wert des Tages.',
     GarminMessart.ruhepuls => 'Täglich gemeldete Herzfrequenz in Ruhe.',
     GarminMessart.hrv => 'Herzfrequenzvariabilität laut Garmin.',
@@ -350,6 +353,8 @@ class _GarminDetailSeiteState extends ConsumerState<GarminDetailSeite> {
   @override
   Widget build(BuildContext context) {
     final messart = widget.messart;
+    final istSchlaf =
+        messart == GarminMessart.schlaf || messart == GarminMessart.schlafScore;
     final heute = ref.watch(gesundheitHeuteProvider).valueOrNull;
     final reihe =
         ref.watch(gesundheitReiheProvider).valueOrNull ?? const <HealthDay>[];
@@ -368,9 +373,26 @@ class _GarminDetailSeiteState extends ConsumerState<GarminDetailSeite> {
       return !DateTime.parse(datum).isBefore(ab);
     }).toList();
     final werte = messart.historie(fenster);
+    const schlafLabels = <String>{
+      'Schlafscore',
+      'Schlafdauer',
+      'Qualität',
+      'Schlafqualität',
+      'Tiefschlaf',
+      'Leichtschlaf',
+      'REM-Schlaf',
+      'Wachzeit',
+      'Herzfrequenz im Schlaf',
+      'SpO₂ Nacht',
+      'Atemfrequenz Nacht',
+      'Stress im Schlaf',
+    };
     final zugehoerige = <VrtxDetailEintrag>[
-      if (aktuell != null) ...messart.zugehoerigeWerte(aktuell),
-      if (aktuell != null) ...widget.zusaetzlich,
+      if (aktuell != null && !istSchlaf) ...messart.zugehoerigeWerte(aktuell),
+      if (aktuell != null)
+        ...widget.zusaetzlich.where(
+          (eintrag) => !istSchlaf || !schlafLabels.contains(eintrag.label),
+        ),
     ];
     final beschriftungen = <String>{};
     final eindeutigeZugehoerige = zugehoerige
@@ -388,42 +410,46 @@ class _GarminDetailSeiteState extends ConsumerState<GarminDetailSeite> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
             Card(
-              color: scheme.primaryContainer,
+              color: istSchlaf ? scheme.surface : scheme.primaryContainer,
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(messart.icon, size: 32, color: scheme.primary),
-                    const SizedBox(height: 16),
-                    Text(
-                      aktuell == null
-                          ? 'Keine Daten'
-                          : messart.format(messart.wert(aktuell)),
-                      style: textTheme.headlineMedium?.copyWith(
-                        color: scheme.onPrimaryContainer,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          aktuell == null
-                              ? 'Für diesen Wert sind noch keine Garmin-Tagesdaten gespeichert.'
-                              : '${_datum(aktuell.tagYmd)}  |  Aktualisiert ${_zeit(aktuell.aktualisiert)}',
-                          maxLines: 1,
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: scheme.onPrimaryContainer,
+                child: istSchlaf && aktuell != null
+                    ? SchlafUebersicht(tag: aktuell, mitNachtwerten: true)
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(messart.icon, size: 32, color: scheme.primary),
+                          const SizedBox(height: 16),
+                          Text(
+                            aktuell == null
+                                ? 'Keine Daten'
+                                : messart.format(messart.wert(aktuell)),
+                            style: textTheme.headlineMedium?.copyWith(
+                              color: scheme.onPrimaryContainer,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                aktuell == null
+                                    ? 'Für diesen Wert sind noch keine Garmin-Tagesdaten gespeichert.'
+                                    : '${_datum(aktuell.tagYmd)}  |  Aktualisiert ${_zeit(aktuell.aktualisiert)}',
+                                maxLines: 1,
+                                style: textTheme.bodyMedium?.copyWith(
+                                  color: scheme.onPrimaryContainer,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
-                ),
               ),
             ),
             const SizedBox(height: 16),

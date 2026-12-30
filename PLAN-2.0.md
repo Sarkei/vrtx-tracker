@@ -1,8 +1,9 @@
 # Plan: VRTX Tracker 2.0, Trainings- und Gesundheitsplattform
 
-Datum: 27.12.2026. Auftraggeber: Tim Nagraszus.
-Status: Verbindlicher Arbeitsplan; Release 1.1.0 freigegeben, 2.0-Abnahme teilweise offen.
-Kein Commit, Push, Tag, Deploy oder Release ohne separate ausdrückliche Freigabe.
+Datum: 27.12.2026. Zuletzt synchronisiert: 30.12.2026. Auftraggeber: Tim Nagraszus.
+Status: Verbindlicher Arbeitsplan für Release 2.0.0. Der komplette Release
+einschließlich Commit, Push, Tag, nativer Downloads, Downloads-Hub-Verifikation
+und Backend-Deploy ist am 30.12.2026 freigegeben. Play Store ist nicht freigegeben.
 
 ## 1. Ausgangsbefund und verbindliche Baseline
 
@@ -82,19 +83,16 @@ sind weiterhin nicht durch Unit-, Widget- oder Golden-Tests ersetzbar.
 
 ### Flutter / Drift
 
-Schemaversion 1 wird auf 2 migriert. Bestehende Tabellen und Daten bleiben
-erhalten. Neu beziehungsweise erweitert werden:
+Bestandsinstallationen durchlaufen die vorhandenen dateibasierten Migrationen
+bis zum lokalen Schema 5. Bestehende Tabellen und Daten bleiben erhalten. Neu in
+2.0.0 sind:
 
-- Exercises und TemplateExercises für Bibliothek und Vorlagen;
-- WorkoutTemplates für freie und generative Routinen;
-- MealTemplates und MealTemplateItems;
-- SyncTombstones für Löschungen;
-- zusätzliche Felder für Mikro-Nährstoffe, Portionen, aktive Sessions,
-  Zeitstempel und Synchronisationszustand.
+- DayTemplates und DayTemplateItems für vollständige Ernährungstage;
+- additive Felder und Indizes der bereits vorhandenen Fachmodule;
+- daten-erhaltende Überführung früherer Schemata über die bestehende Kette.
 
-Migrationen werden mit einer gefüllten Version-1-Datenbank getestet. Der
-Drift-Generated-Code wird reproduzierbar neu erzeugt und nicht von Hand
-gepflegt.
+Migrationen werden mit gefüllten Bestandsdatenbanken getestet. Der
+Drift-Generated-Code wird reproduzierbar neu erzeugt und nicht von Hand gepflegt.
 
 Neue reine Dart-Module kapseln Trainingsgenerierung, adaptive Empfehlungen,
 Progressive Overload und Ernährungstext-Parsing. Dadurch sind die fachlichen
@@ -102,9 +100,9 @@ Regeln ohne Widgets und ohne Netzwerk prüfbar.
 
 ### Backend / Postgres
 
-Schemaversion 2 wird additiv auf 3 migriert. Ergänzt werden Vorlagen,
-Übungsbibliothek, Mahlzeitenvorlagen, erweiterte Nährwerte, Aktualisierungs-
-zeitpunkte und Tombstones. Bestehende Konten und Trainingsdaten bleiben
+PostgreSQL-Schema 4 wird in 2.0.0 additiv auf 5 migriert. Neu sind
+tages_vorlagen und tages_vorlagen_items sowie der Index
+tages_vorlagen_items_vorlage. Bestehende Konten und Trainingsdaten bleiben
 erhalten. Schreibrouten validieren weiterhin mit zod und Nutzerzugehörigkeit.
 
 Sync erhält Updates und Löschungen statt ausschließlich Add-only-Push.
@@ -160,7 +158,7 @@ vorliegen. Teilergebnisse werden nicht als vollständiger 2.0-Release bezeichnet
 
 ## 7. Test- und Abnahmeplan
 
-- Migration 1→2 mit Bestandsdaten und Postgres 2→3 additiv.
+- Migration 4→5 mit Bestandsdaten lokal und in PostgreSQL additiv.
 - Generator: zulässige Wochenstruktur, Zeitbudget, Equipment und keine leeren
   Pflichtübungen; adaptive Grenzfälle und nachvollziehbare Begründungen.
 - Session: Start, Neustart/Resume, Satz bearbeiten, löschen, RPE, Abschluss
@@ -171,7 +169,7 @@ vorliegen. Teilergebnisse werden nicht als vollständiger 2.0-Release bezeichnet
 - Garmin: Teilausfall mit sichtbarem Status, keine stillen Teildaten.
 - Danach flutter analyze, vollständiger flutter test, npm run check,
   npm test und npm run build ohne einen einzigen Fehlschlag.
-- Visuell: aktuelle Screenshots bei 375, 768, 1024 und 1440 px, hell/dunkel,
+- Visuell: aktuelle Screenshots bei 320, 375, 768, 1024 und 1440 px, hell/dunkel,
   reale und lange Inhalte sowie Leer-, Lade-, Fehler- und Aktivzustände.
   Mindestens zwei dokumentierte Reviewrunden; Goldens ersetzen keine native
   Laufzeitprüfung.
@@ -192,12 +190,14 @@ vorliegen. Teilergebnisse werden nicht als vollständiger 2.0-Release bezeichnet
 
 ## 9. Definition von fertig
 
-Fertig bedeutet zunächst ein vollständig geprüfter Release Candidate im
-Workspace, nicht ein Deployment. Alle genannten Kernwege müssen tatsächlich
-bedienbar und getestet sein. Nicht umgesetzte MCI-Funktionen, offizielle
-Garmin-APIs, Spracherkennung, native Laufzeittests und Livetests werden
-ausdrücklich als offen benannt. Versionen, CHANGELOG, README, PRODUCT,
-DESIGN und STAND werden erst nach dem grünen Gesamtlauf synchronisiert.
+Für den freigegebenen 2.0.0-Umfang bedeutet fertig: vollständiger grüner
+Qualitätszyklus, synchronisierte Versionen und Dokumentation, Commit, Push, Tag,
+erfolgreiche native Workflows, geprüfte Release-Assets, produktiver Health-Nachweis
+und verifizierte Downloads-Hub-Listung einschließlich Symbol. Nicht umgesetzte
+MCI-Funktionen, offizielle Garmin-APIs, Spracherkennung, physische
+Laufzeittests und Livetests werden ausdrücklich als offen benannt und nicht
+durch Widget-, Golden- oder Emulator-Tests ersetzt.
+
 ## 10. Verifizierter Release-Stand am 27.12.2026
 
 Die umgesetzten Inkremente umfassen die Drift- und Postgres-Migrationen,
@@ -221,3 +221,42 @@ nicht erfüllt. Native Android-/Windows-Laufzeittests, echter Garmin-Livetest un
 die restliche fachliche Abnahme bleiben offen. Release 1.1.0 ist ein
 installierbarer Zwischenstand, kein vollständiger 2.0-Release. Produktion und
 Downloads-Hub wurden nicht verändert.
+
+## 11. Release-Abnahme 2.0.0 am 30.12.2026
+
+Vor dem finalen Release-Zyklus waren die fachlichen Gates grün: 42/42
+Flutter-Testdateien in getrennten Prozessen mit 212 Tests und 0 übersprungen,
+Analyse mit 0 Errors, 0 Warnings und 206 nicht fatalen Infos, Backend mit
+frischem npm ci, Check, Build, 74/74 Tests und npm audit 0 sowie zwei visuelle
+Läufe mit jeweils 484 Tests und 832 stabilen Golden-Hashes.
+
+Beim finalen Diff wurde das fehlende Transaktionsboundary der Sync-v2-Routen
+behoben. Trainings-, Mahlzeiten- und Tagesvorlagen sowie Löschaufträge verwenden
+jetzt dieselbe Datenbankverbindung mit COMMIT und ROLLBACK. Der neue Unit-Test
+und reale PostgreSQL-Proben bestätigen, dass ein Item-Fehler den gesamten Request
+zurückrollt und keine leere oder partielle Vorlage zurücklässt.
+
+Alle 332 neuen oder geänderten Goldens wurden einzeln klassifiziert und in zwei
+dokumentierten Runden tatsächlich sichtgeprüft. Alle 500 unveränderten Dateien
+sind durch Kontaktbögen oder ältere Sichtnachweise abgedeckt. Actionlint,
+git diff --check und Gitleaks für Git-Historie und Release-Verzeichnis waren ohne Befund.
+
+Der native Barcode-Lauf 11 bestand auf dem Android-Emulator mit EAN
+4006381333931 und allen Kamera-, Doppel-Detection-, Produkt-, Portions-,
+Abbruch-, Rescan- und Speicher-Markern. Das zuerst verwendete Fixture war
+nachweislich nicht EAN-13-konform und wurde durch ein unabhängig dekodiertes
+Standard-Fixture ersetzt. Der Nachweis gilt nicht für physische Hardware oder
+den vollständigen Foto-/Galerie-Fehlerpfad.
+
+Vor dem Deploy wurde die produktive PostgreSQL-Datenbank als Custom-Dump
+gesichert. Die isolierte Wiederherstellung ohne öffentliche Ports stellte
+Schema 4 mit 23 Tabellen und 777 Zeilen wieder her. Die Migration auf Schema 5
+erzeugte zwei leere Tabellen und einen Index. Alle 23 Bestandszählungen
+blieben erhalten, der Wiederholungslauf war idempotent. Das bisherige Image
+1.6.0/9e661f4 startete auf der migrierten Kopie gesund als Rollback-Probe.
+Die produktive Datenbank blieb danach nachweislich unverändert.
+
+Nach den Versions- und Dokumentationsänderungen werden die betroffenen Gates
+vollständig wiederholt. Erst danach folgen Commit, Push, Deploy, Tag und native
+Release-Workflows. Physische Android-/Windows-Tests, echte Android-Benachrichtigung,
+echter Garmin-Login/MFA/Livetest und reale Netzwerkwiederholung bleiben offen.

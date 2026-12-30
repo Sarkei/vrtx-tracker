@@ -1,46 +1,89 @@
 # Produktvertrag: VRTX Tracker, Arbeitsstand 2.0
 
-Stand: 28.12.2026. Der erste Abschnitt beschreibt den aktuellen, geprüften
-Arbeitsstand. Die späteren Abschnitte halten das Bestandsprodukt und historische
-Release-Abnahmen fest. PLAN-2.0 beschreibt das weitergehende Zielbild.
+Stand: 30.12.2026. Der erste Abschnitt beschreibt den aktuellen, geprüften
+Release-Stand 2.0.0. Die späteren Abschnitte halten das Bestandsprodukt und
+historische Release-Abnahmen fest. PLAN-2.0 beschreibt das Zielbild.
 
-## Aktueller Arbeitsstand: Vital, Statistiken und Erfassung
+## Aktueller Release-Stand 2.0.0
 
-Status: App 1.7.0+170 und unverändertes Backend 1.6.0. Release 1.7.0 einschließlich
-Commit, Push, Tag, nativer Downloads und Downloads-Hub-Verifikation ist freigegeben.
-Ein Backend-Deploy und ein Play-Store-Release sind nicht Bestandteil.
+Status: App 2.0.0+200 und Backend 2.0.0. Der komplette Release einschließlich
+Commit, Push, Tag, nativer Downloads, Downloads-Hub-Verifikation und
+Backend-Deploy ist freigegeben. Ein Play-Store-Release ist nicht Bestandteil.
 
-Die fünf Hauptreiter lauten Start, Training, Essen, Vital und Statistiken.
-Einstellungen öffnen über ein gemeinsames Zahnrad als Vollbildroute. Vital
-priorisiert den heutigen Tag und bündelt die Garmin-Tagesdaten. Statistiken
-enthält ausschließlich Trainingseinheiten, Trainingszeit, Muskelgruppen und
-Wochenumfang. Eigene Messungen bleiben ein separater sekundärer Bereich.
+Die fünf Hauptreiter bleiben Start, Training, Essen, Vital und Statistiken.
+Einstellungen öffnen als Vollbildroute und gliedern sich in sechs fachliche
+Gruppen. Schmale Viewports verwenden eine Bereichsnavigation, breite Viewports
+eine Master-Detail-Darstellung.
 
-Jede Garmin-Kachel öffnet eine Vollbilddetailseite mit aktuellem Tageswert,
-zugehörigen Werten, Zeitraum, beschriftetem Diagramm und vorhandener Historie.
-Die App erhält Tageswerte, keine Intrady-Zeitreihen. Es werden keine stündlichen
-Verläufe erfunden oder interpoliert. Die Aktualisierung folgt der vorhandenen
-Synchronisation, typischerweise im 5-Minuten-App-Takt, und ist keine
-kontinuierliche Direktverbindung zur Uhr.
+### Ernährung und Tagesvorlagen
 
-Dashboard, Ernährung und Android-Widget verwenden denselben Garmin-Gesamtverbrauch.
-Das Essensbudget bleibt separat und berechnet sich als Ziel minus aufgenommene
-Kalorien. Ein fehlender Garmin-Wert entfernt den Widget-Wert, ein echter Wert 0
-bleibt erhalten. Widget-Aktualisierungen folgen auch Provider-Änderungen.
+Tagesvorlagen speichern den vollständigen Tag mit Mahlzeiten, Portionen und
+Nährwerten. Das Anwenden erzeugt ausschließlich neue Tagebucheinträge mit frischen
+Client-IDs. Quellvorlage und bereits angewendete Tage bleiben unverändert.
+Löschen verwendet eine Bestätigung und Tombstones; die Synchronisation ist über
+den authentifizierten Endpunkt /api/sync/tagesvorlagen abgesichert.
 
-Die Lebensmittelsuche zeigt während der Eingabe nach kurzer Verzögerung lokale
-und Online-Treffer und verwirft veraltete Antworten. Foto öffnet direkt einmalig
-die Kamera, Galerie bleibt eine Alternative. Der Barcode-Scanner kontrolliert
-Lifecycle und Controller-Wechsel und zeigt Lade-, Berechtigungs-, Fehler- und
-Wiederholungszustände statt eines schwarzen Standardbildes.
+Die Foto-Analyse erkennt JPEG, PNG und WebP anhand der Bytesignatur, prüft
+Base64 und Dateigröße und verhindert eine falsche Data-URI. App und Server
+verwenden aufeinander abgestimmte Timeouts mit verständlichen Fehlermeldungen.
+Standardmodell ist mistral-small-latest, konfigurierbar über VISION_MODEL und
+VISION_TIMEOUT_MS.
 
-Der Trainingsplangenerator ist eine Vollbildseite mit getrennter Konfiguration,
-Vorschau und Speicherung. Trainingstage werden mit Ruhetagen verteilt. Nach dem
-Speichern öffnet direkt der vorhandene Planeditor. Orange und Rot verwenden in
-beiden Designs eindeutige Farbwerte; alle Akzent-Auswahlflächen messen
-48 × 48 px.
+### Gesundheit und Trainingsauswertung
 
-## Verifikation von Release 1.7.0
+Der eigene Gewichtsverlauf unterstützt 30 Tage, 90 Tage und zwölf Monate.
+Ausschließlich gespeicherte KoerperLogs werden verwendet. Fehlende Messtage
+werden nicht interpoliert und keine Garmin-Werte untergeschoben.
+
+Die Schlafübersicht zeigt Dauer, Score, Qualität, Tief-, Leicht-, REM- und
+Wachphasen sowie vorhandene Nachtwerte. Fehlende Phasen bleiben als fehlend
+sichtbar und werden nicht zu null oder zu erfundenen Anteilen.
+
+Die Trainingslast ist ein Volumenverlauf aus Gewicht × Wiederholungen
+erledigter lokaler Sätze. Offene Sätze sowie fehlende oder nicht positive
+Angaben werden ausgeschlossen. Formel, einbezogene und ausgeschlossene Sätze
+sind in den Details nachvollziehbar. Es werden keine Garmin-Lastwerte erfunden.
+
+### Bedienung und native Erfassung
+
+GPS-Tracking besitzt kontrollierte Zustände für Bereitschaft, aktive
+Aufzeichnung, Pause, Fehler und Speichern. Eine gemeinsame responsive Dialoghülle
+trennt Titel, scrollbaren Inhalt und Aktionen. Trainingseditor, Trainingsdialoge
+und Tagesvorlagen verwenden sie. Karten besitzen eine einheitliche 10-px-Kontur.
+
+Der native Barcode-Ablauf ist auf dem Android-Emulator mit einem unabhängig
+dekodierten EAN-13-Fixture abgenommen. Dies ist kein Ersatz für physische
+Gerätetests oder für jeden Foto-/Galerie-Fehlerpfad.
+
+## Verifikation von Release 2.0.0
+
+Flutter: 42/42 Testdateien in getrennten Prozessen, 212 Tests bestanden und
+0 übersprungen. Die Analyse meldet 0 Errors, 0 Warnings und 206 nicht fatale
+Infos. Zwei visuelle Läufe bestanden jeweils 484 Tests mit 832 stabilen
+Golden-Hashes und leerem Hash-Diff.
+
+Alle 332 neuen oder geänderten Goldens wurden einzeln klassifiziert und in zwei
+dokumentierten Runden tatsächlich sichtgeprüft. Alle 500 unveränderten Dateien
+sind durch geöffnete Kontaktbögen oder ältere Sichtnachweise abgedeckt.
+
+Backend: frisches npm ci, TypeScript-Check, Build, 74/74 Tests und npm audit
+mit 0 Schwachstellen. PostgreSQL-Migration und isolierte Produktionskopie
+bestätigten Schema 5. Dort blieben 23 Bestandszählungen und insgesamt 777 Zeilen
+erhalten; nach der additiven Migration existierten 25 Tabellen. Ein
+Wiederholungslauf war idempotent. Die produktive Datenbank blieb während der
+Probe unverändert auf Schema 4. Reale COMMIT- und ROLLBACK-Proben
+bestätigten außerdem die atomaren Sync-v2-Schreibzugriffe.
+
+Der native Barcode-Test auf dem Android-Emulator bestand mit EAN 4006381333931,
+Kamera-Start, Doppel-Detection und Stopp, Produktsuche, Portionsdialog, Abbruch,
+Neustart, Rescan und Speichern. Actionlint, git diff --check sowie Gitleaks für
+Git und Directory waren ohne Befund.
+
+Physische Android-/Windows-Tests einschließlich Installation und Updatepfad,
+echte Android-Benachrichtigung, echter Garmin-Login/MFA/Livetest und reale
+Netzwerkwiederholung bleiben offen. Play Store ist nicht freigegeben.
+
+## Historischer Verifikationsabschnitt Release 1.7.0
 
 Vor Commit und Tag wurden mit Flutter 3.50.4 und Dart 3.14.4 alle 33
 geänderten oder neuen Dart-Dateien formatiert und ohne weitere Änderung
@@ -153,15 +196,17 @@ Training, Cardio, Ernährung, Körperdaten und Erinnerungen funktionieren lokal.
    Trainingsfeedback. Schmerzen und Warnsignale führen nicht zu automatisch
    höherer Belastung.
 6. Ernährungstagebuch mit vier Mahlzeiten, Echtzeit-Suche, Portionen,
-   Mikro-Nährstoffen, Kamera, Barcode, Bearbeiten, Verschieben, Löschen und
-   Mahlzeitenvorlagen.
-7. Statistiken ausschließlich für Trainingseinheiten, Trainingszeit,
-   Muskelgruppen und Wochenumfang.
-8. Vital mit Garmin-Tageswerten, Vollbilddetails, Zeiträumen und Historien sowie
-   separater eigener Messung und getrennten Server- und Garmin-Aktionen.
-9. Dark-Lab-Darstellung, fünf responsive Hauptreiter und aktive Trainingsleiste.
-10. Einstellungen als Vollbildroute für Profil, VRTX-Konto und Sync, Garmin,
-    Erinnerungen, Darstellung, Onboarding und Abmeldung.
+   Mikro-Nährstoffen, Kamera, Barcode, Mahlzeiten- und Tagesvorlagen.
+7. Statistiken für Trainingseinheiten, Trainingszeit, Muskelgruppen, Wochenumfang
+   und nachvollziehbare Trainingslast aus erledigten lokalen Sätzen.
+8. Vital mit Garmin-Tageswerten, Vollbilddetails, Zeiträumen, Historien und
+   verdichteter Schlafübersicht ohne erfundene Fehlwerte.
+9. Eigener Gewichtsverlauf für 30 Tage, 90 Tage und zwölf Monate ohne
+   interpolierte Messtage oder untergeschobene Garmin-Werte.
+10. Dark-Lab-Darstellung, fünf responsive Hauptreiter und aktive Trainingsleiste.
+11. Einstellungen mit sechs Gruppen, schmaler Bereichsnavigation und breiter
+    Master-Detail-Darstellung.
+12. GPS-Tracking und gemeinsame responsive Dialoge mit erreichbaren Aktionen.
 
 ## Konten und Daten
 
@@ -170,7 +215,7 @@ Training, Cardio, Ernährung, Körperdaten und Erinnerungen funktionieren lokal.
 - Garmin-only-Konten können ein VRTX-Passwort zur Wiederherstellung setzen.
 - Lokale Daten sind nach Identität getrennt. Abmelden oder Garmin trennen löscht
   keine lokalen Daten; eine stille Übertragung in ein anderes Konto findet nicht statt.
-- Drift-Migrationen bis zum lokalen Schema 4 und Postgres-Migrationen bis 4 erhalten Bestandsdaten.
+- Drift-Migrationen bis zum lokalen Schema 5 und Postgres-Migrationen bis 5 erhalten Bestandsdaten. Tagesvorlagen werden additiv ergänzt.
 - Sync unterstützt Updates, Löschungen und Tombstones. Garmin-Teilausfälle
   überschreiben erfolgreiche Bestandswerte nicht mit leeren Werten.
 
@@ -181,7 +226,7 @@ Training, Cardio, Ernährung, Körperdaten und Erinnerungen funktionieren lokal.
   bidirektionale Konfliktlösung.
 - Adaptive Empfehlungen sind keine medizinische oder therapeutische Diagnose.
 - Historische Release-Freigaben sind in CHANGELOG.md und STAND.md dokumentiert.
-  Für Release 1.2.0 gilt die Freigabe im ersten Abschnitt.
+  Für Release 2.0.0 gilt die Freigabe im ersten Abschnitt.
 - Kein echter Garmin-Livetest ohne freiwillige Anmeldung durch Tim.
 
 ## Historisches Abnahmeprotokoll Release 1.1.0 am 27.12.2026

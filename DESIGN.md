@@ -1,6 +1,6 @@
 # Design Contract: VRTX Tracker Dark Lab
 
-Stand: 28.12.2026. Verbindliche visuelle Richtung für den aktuellen Umbau.
+Stand: 30.12.2026. Verbindliche visuelle Richtung für den aktuellen Umbau.
 Die frühere Richtung „Ruhige Präzision“ aus dem 1.1-Vertrag ist durch diese
 Dark-Lab-Fassung ersetzt.
 
@@ -31,6 +31,9 @@ Abstand, feinen vollständigen Linien und klarer Handlungshierarchie.
 - Sekundärtext hell: #4B5348; Sekundärtext dunkel: #A8B3A4.
 - Linien hell: #CBD1C7; Linien dunkel: #303830.
 - Warnungen: #FFB86B; Fehler verwenden die semantischen ColorScheme-Farben.
+- Schlafphasen hell: Tief #24548A, Leicht #3E7C59, REM #76528F, Wach #A84B16.
+  Dunkel: Tief #8FB7E8, Leicht #8BC7A5, REM #C5A3E0, Wach #FFB59B. Die Farben
+  werden stets mit Phasennamen und Werten kombiniert, nicht allein als Code verwendet.
 - Akzent Orange bleibt hell #C2410C und dunkel #FFB59B. Rot ist hell #BE123C
   und dunkel #FF7A90. Der CIE76-Abstand beträgt etwa 33,0 beziehungsweise 33,4.
   Dunkles Rot erreicht auf #0B0D0C einen Kontrast von etwa 7,83:1.
@@ -73,6 +76,11 @@ vor großem leerem Kartenraum.
 - VrtxLeerZustand: Icon, kurze Erklärung und konkrete nächste Aktion.
 - VrtxStatusBand: Lade-, Fehler-, Erfolgs- und Hinweiszustände; fachliche
   Teilausfälle werden als Hinweis mit benannten Endpunkten dargestellt.
+- VrtxDialog: gemeinsame responsive Hülle mit Titel, scrollbarem Inhalt und
+  getrennten Aktionen für Trainingseditor, Trainingsdialoge und Tagesvorlagen.
+- SchlafUebersicht: Dauer, Score, Phasen und Nachtwerte ohne erfundene Fehlwerte.
+  GewichtsverlaufKarte und TrainingslastKarte verwenden gemeinsame WerteVerlauf-
+  diagramme mit sichtbarer Datenherkunft und Ausschlussregeln.
 - VrtxFortschritt: linearer Onboarding-Fortschritt mit Schrittname.
 - VrtxKennzahl: kompakter Messwert mit einheitlicher Typografie; nur bei
   vorhandener Detailaktion mit Semantics, InkWell und Detail-Chevron.
@@ -133,9 +141,28 @@ Zahlenformate und eindeutige Einheiten sind verbindlich. Serverbestand und
 externer Garmin-Abruf bleiben getrennte Aktionen. Bei Teilausfällen bleiben
 Bestandswerte sichtbar.
 
+### Gesundheit und Trainingslast
+
+Eigene Gewichtsmessungen und Garmin-Gesundheitswerte bleiben getrennt. Fehlende
+Messtage werden nicht interpoliert. Schlafphasen zeigen nur tatsächlich
+gespeicherte Werte; fehlende Phasen werden benannt statt zu null gesetzt.
+
+Trainingslast bedeutet hier ausschließlich Volumen aus Gewicht × Wiederholungen
+erledigter lokaler Sätze. Offene Sätze und fehlende oder nicht positive Angaben
+werden ausgeschlossen. Formel und Zählung sind in den Details sichtbar.
+
+### Dialoge
+
+Lange Inhalte erhalten eine gemeinsame responsive Hülle mit festem Titel,
+scrollbarem Inhalt und getrennten Aktionen. Bei schmalen Viewports stapeln
+Aktionen, statt Text mitten im Wort umzubrechen. Destruktive Aktionen bleiben
+explizit bestätigt und erreichbar.
+
 ### Einstellungen
 
-Einstellungen öffnen als Vollbildroute über ein gemeinsames Zahnrad. Profil,
+Einstellungen öffnen als Vollbildroute über ein gemeinsames Zahnrad und gliedern
+sich in sechs fachliche Gruppen. Schmale Viewports verwenden eine
+Bereichsnavigation, breite Viewports eine Master-Detail-Darstellung. Profil,
 VRTX-Konto und Synchronisation, Garmin, Erinnerungen und Darstellung sind
 getrennt benannt. Akzent-Auswahlflächen messen mindestens 48 × 48 px. Erfolg,
 Teilausfall und technischer Abbruch erzeugen unterschiedliche Meldungen.
@@ -165,21 +192,25 @@ sowie hell und dunkel zu prüfen: Kontrast, Überläufe, Abstände, Typografie,
 Fokus, Touch-Ziele sowie Lade-, Fehler-, Leer- und Aktivzustände. Widget-Tests
 ersetzen keine native Laufzeitprüfung.
 
-Finaler visueller Nachweis: 150/150 visuelle Tests ohne Update-Modus und 224
-byteidentische Golden-Hashes im Wiederholungslauf. Der abschließende
-Cardio-Kontaktabzug umfasst zehn Ansichten bei 320, 375, 768, 1024 und 1440 px
-in Hell und Dunkel. Das gemeinsame Einstellungen-Zahnrad ist auf jeder Ansicht
-vorhanden; es wurden keine Überlappungen oder abgeschnittenen Inhalte gefunden.
+Finaler visueller Nachweis für 2.0.0: Zwei Läufe mit jeweils 484 visuellen
+Tests, 832 stabilen Golden-Hashes und leerem Hash-Diff. Alle 332 neuen oder
+geänderten Dateien wurden einzeln klassifiziert und in zwei dokumentierten
+Runden tatsächlich sichtgeprüft. Die Serien umfassten Foto, Scanner, GPS,
+Trainingseditor und Dialoge, Einstellungen, Onboarding, Start, Statistiken,
+Statusband, Tagesvorlagen, Ernährung, Training und Vital bei 320, 375, 768,
+1024 und 1440 px in Hell und Dunkel.
 
-Sechs zusätzliche Übersichten mit allen 66 Onboarding-Kopfänderungen wurden
-tatsächlich geöffnet. Ausschließlich die Schrittanzeige von vier auf fünf und
-der zugehörige Fortschrittsbalken ändern sich. Orange und Rot bleiben durch
-getrennte Farbwerte, rechnerische Kontrastprüfungen und die Akzent-Goldens
-abgesichert. Die Touch-Flächen von 48 × 48 px sind per Widget-Test nachgewiesen.
+Alle 500 unveränderten Bestandsdateien sind durch geöffnete Kontaktbögen oder
+ältere Sichtnachweise abgedeckt. Es wurde kein offener defensibler Clipping-,
+Überlappungs- oder Layoutbefund bestätigt. Golden-Tests ersetzen keine native
+Laufzeitprüfung.
 
-Vor Commit und Tag bestanden außerdem 156/156 Flutter-Tests. Vier weitere
-Korrekturzyklen in der Abschlussphase sind in `AUDIT-1.7.0.md` dokumentiert.
+Vor dem Release bestanden außerdem 212 Flutter-Tests in 42 getrennten
+Testdateien. Die Analyse meldet 0 Errors, 0 Warnings und 206 nicht fatale Infos.
+Der native Barcode-Ablauf wurde auf dem Android-Emulator einschließlich Kamera,
+Doppel-Detection, Portionsdialog, Abbruch, Rescan und Speichern geprüft.
 
-Native Android-/Windows-Tests auf physischer Hardware, echte Kamera- und
-Barcode-Nutzung, echte Netzwerkwiederholung, die echte Garmin-Abnahme und eine
-formale Fokus- und Tastaturprüfung bleiben ausdrücklich offen.
+Physische Android-/Windows-Tests, echte
+Android-Benachrichtigung, echte Netzwerkwiederholung, die echte Garmin-Abnahme
+und eine formale Fokus- und Tastaturprüfung bleiben ausdrücklich offen. Der
+Barcode-Nachweis gilt nicht für jeden nativen Foto-/Galerie-Fehlerpfad.

@@ -7,6 +7,7 @@ import '../../data/api.dart';
 import '../../main.dart';
 import '../../state/app_state.dart';
 import '../../state/dienste.dart';
+import '../../services/benachrichtigungen.dart';
 import '../../state/settings.dart';
 
 import 'akzent_karte.dart';
@@ -34,6 +35,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
   bool _arbeit = false;
   VrtxStatusArt? _statusArt;
   String? _status;
+  String? _bereich;
 
   @override
   void dispose() {
@@ -203,7 +205,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
   Future<void> _garminTrennen() async {
     final bestaetigt = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => VrtxAlertDialog(
         title: const Text('Garmin trennen?'),
         content: const Text(
           'Die Verbindung und serverseitigen Garmin-Zugangsdaten werden entfernt. Lokale Trainings- und Gesundheitsdaten bleiben erhalten.',
@@ -254,7 +256,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
   Future<void> _abmelden() async {
     final bestaetigt = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => VrtxAlertDialog(
         title: const Text('Anmeldung beenden?'),
         content: const Text(
           'Du gelangst zurück zum Start. Lokale Daten und Profile bleiben auf diesem Gerät erhalten und werden nicht zwischen Konten vermischt.',
@@ -279,7 +281,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
   Future<void> _kontoHinzufuegen() async {
     final bestaetigt = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => VrtxAlertDialog(
         title: const Text('VRTX-Konto hinzufügen?'),
         content: const Text(
           'Deine lokalen Daten bleiben auf diesem Gerät erhalten. Sie werden nicht automatisch in das neue Konto übertragen. Nach der Anmeldung verwendet das Konto eine eigene Datenbank.',
@@ -306,7 +308,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
     _serverDialog.text = e.serverUrl;
     final url = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => VrtxAlertDialog(
         title: const Text('VRTX-Server wechseln'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -349,451 +351,644 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
     await notifier.abmelden();
   }
 
+  void _zurueckZurUebersicht() {
+    setState(() => _bereich = null);
+  }
+
   @override
   Widget build(BuildContext context) {
     final e = ref.watch(einstellungenProvider);
     final ben = ref.watch(benachrichtigungsProvider);
     final messung = ref.watch(umsatzMessungProvider).valueOrNull;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Einstellungen')),
-      body: SafeArea(
-        child: VrtxPage(
-          maxBreite: 900,
-          children: [
-            if (_status != null) ...[
-              VrtxStatusBand(art: _statusArt!, text: _status!),
-              const SizedBox(height: 16),
+    final gruppen = <_EinstellungsGruppe>[
+      _EinstellungsGruppe(
+        id: 'profil',
+        titel: 'Profil und Ziele',
+        beschreibung: 'Ziele, Körperdaten und Onboarding',
+        icon: Icons.person_outline,
+        inhalt: () => _profilInhalt(context, e, messung),
+      ),
+      _EinstellungsGruppe(
+        id: 'konto',
+        titel: 'Konto und Synchronisation',
+        beschreibung: 'Anmeldung, Server und Datenaustausch',
+        icon: Icons.cloud_outlined,
+        inhalt: () => _kontoInhalt(context, e),
+      ),
+      _EinstellungsGruppe(
+        id: 'garmin',
+        titel: 'Garmin und Datenquellen',
+        beschreibung: 'Verbindung und optionale Gesundheitsdaten',
+        icon: Icons.watch_outlined,
+        inhalt: () => _garminInhalt(context, e),
+      ),
+      _EinstellungsGruppe(
+        id: 'erinnerungen',
+        titel: 'Erinnerungen und Pausen',
+        beschreibung: 'Training, Wasser und Urlaubsmodus',
+        icon: Icons.notifications_outlined,
+        inhalt: () => _erinnerungenInhalt(context, e, ben),
+      ),
+      _EinstellungsGruppe(
+        id: 'darstellung',
+        titel: 'Darstellung',
+        beschreibung: 'Hell oder dunkel und Akzentfarbe',
+        icon: Icons.palette_outlined,
+        inhalt: () => _darstellungInhalt(context, e),
+      ),
+      _EinstellungsGruppe(
+        id: 'sitzung',
+        titel: 'Sitzung und Info',
+        beschreibung: 'Abmelden und App-Information',
+        icon: Icons.logout,
+        inhalt: () => _sitzungInhalt(context, e),
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final breit = constraints.maxWidth >= 900;
+        _EinstellungsGruppe? ausgewaehlt;
+        for (final gruppe in gruppen) {
+          if (gruppe.id == _bereich) ausgewaehlt = gruppe;
+        }
+        final detail = breit ? (ausgewaehlt ?? gruppen.first) : ausgewaehlt;
+        final mobilDetail = !breit && detail != null;
+
+        return PopScope(
+          canPop: !mobilDetail,
+          onPopInvokedWithResult: (didPop, result) {
+            if (!didPop && mobilDetail) _zurueckZurUebersicht();
+          },
+          child: Scaffold(
+            appBar: AppBar(
+              leading: mobilDetail
+                  ? BackButton(onPressed: _zurueckZurUebersicht)
+                  : null,
+              title: const Text('Einstellungen'),
+            ),
+            body: SafeArea(
+              child: breit
+                  ? Row(
+                      children: [
+                        SizedBox(
+                          width: 320,
+                          child: _uebersicht(
+                            context,
+                            gruppen,
+                            breit: true,
+                            ausgewaehlt: detail!.id,
+                            mitStatus: false,
+                          ),
+                        ),
+                        const VerticalDivider(width: 1),
+                        Expanded(child: _detail(context, detail)),
+                      ],
+                    )
+                  : detail != null
+                  ? _detail(context, detail)
+                  : _uebersicht(
+                      context,
+                      gruppen,
+                      breit: false,
+                      ausgewaehlt: null,
+                      mitStatus: true,
+                    ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _uebersicht(
+    BuildContext context,
+    List<_EinstellungsGruppe> gruppen, {
+    required bool breit,
+    required String? ausgewaehlt,
+    required bool mitStatus,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return VrtxPage(
+      maxBreite: 900,
+      children: [
+        if (mitStatus && _status != null) ...[
+          VrtxStatusBand(art: _statusArt!, text: _status!),
+          const SizedBox(height: 16),
+        ],
+        Card(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < gruppen.length; i++) ...[
+                if (i > 0) const Divider(height: 1),
+                ListTile(
+                  key: Key('einstellungen_gruppe_${gruppen[i].id}'),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  leading: Icon(
+                    gruppen[i].icon,
+                    color: breit && ausgewaehlt == gruppen[i].id
+                        ? scheme.primary
+                        : null,
+                  ),
+                  title: Text(gruppen[i].titel),
+                  subtitle: Text(gruppen[i].beschreibung),
+                  isThreeLine: true,
+                  selected: breit && ausgewaehlt == gruppen[i].id,
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => setState(() => _bereich = gruppen[i].id),
+                ),
+              ],
             ],
-            const VrtxAbschnitt('Profil und Personalisierung'),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _detail(BuildContext context, _EinstellungsGruppe gruppe) {
+    return VrtxPage(
+      key: ValueKey('einstellungen_detail_${gruppe.id}'),
+      maxBreite: 900,
+      children: [
+        if (_status != null) ...[
+          VrtxStatusBand(art: _statusArt!, text: _status!),
+          const SizedBox(height: 16),
+        ],
+        if (_arbeit) ...[
+          const LinearProgressIndicator(minHeight: 4),
+          const SizedBox(height: 16),
+        ],
+        VrtxAbschnitt(gruppe.titel, beschreibung: gruppe.beschreibung),
+        ...gruppe.inhalt(),
+      ],
+    );
+  }
+
+  List<Widget> _profilInhalt(
+    BuildContext context,
+    Einstellungen e,
+    double? messung,
+  ) {
+    return [
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                e.displayName,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 12),
+              _ProfilZeile(
+                'Hauptziel',
+                zielNamen[e.ziel] ?? 'Allgemein fitter werden',
+              ),
+              _ProfilZeile(
+                'Erfahrung',
+                trainingLevelNamen[e.trainingLevel] ?? e.trainingLevel,
+              ),
+              _ProfilZeile('Trainingstage', '${e.trainingDays} pro Woche'),
+              _ProfilZeile('Kalorienziel', '${e.kalorienZiel} kcal pro Tag'),
+              _ProfilZeile(
+                'Kalorien-Grundlage',
+                messung != null
+                    ? 'Garmin-Verbrauch Ø ${messung.round()} kcal'
+                    : 'Schätzung (Mifflin-St Jeor)',
+              ),
+              _ProfilZeile('Ernährungsstil', e.makroStyle.name),
+              _ProfilZeile(
+                'Körperdaten',
+                '${e.gewichtKg.toStringAsFixed(1)} kg  |  ${e.groesseCm.toStringAsFixed(0)} cm  |  ${e.alter} Jahre',
+              ),
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: _arbeit
+                    ? null
+                    : () => ref
+                          .read(einstellungenProvider.notifier)
+                          .speichern(e.kopie(onboardingAbgeschlossen: false)),
+                icon: const Icon(Icons.tune),
+                label: const Text('Profil und Onboarding bearbeiten'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _kontoInhalt(BuildContext context, Einstellungen e) {
+    return [
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: e.authModus == AuthModus.lokal
+              ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      e.displayName,
-                      style: Theme.of(context).textTheme.titleLarge,
+                    const ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.phone_iphone),
+                      title: Text('Nur lokale Nutzung'),
+                      subtitle: Text(
+                        'Kein Konto, kein Server und keine Netzwerkverbindung erforderlich.',
+                      ),
                     ),
                     const SizedBox(height: 12),
-                    _ProfilZeile(
-                      'Hauptziel',
-                      zielNamen[e.ziel] ?? 'Allgemein fitter werden',
+                    const Text(
+                      'Wenn du später ein Konto hinzufügst, bleibt die lokale Datenbank erhalten. Sie wird nicht automatisch in ein Konto übertragen oder mit anderen Konten vermischt.',
                     ),
-                    _ProfilZeile(
-                      'Erfahrung',
-                      trainingLevelNamen[e.trainingLevel] ?? e.trainingLevel,
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: _arbeit ? null : _kontoHinzufuegen,
+                      icon: const Icon(Icons.cloud_outlined),
+                      label: const Text('Konto hinzufügen'),
                     ),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _ProfilZeile('Kontoart', e.authModus.bezeichnung),
                     _ProfilZeile(
-                      'Trainingstage',
-                      '${e.trainingDays} pro Woche',
+                      'E-Mail',
+                      e.email.isEmpty ? 'Nicht verfügbar' : e.email,
                     ),
+                    _ProfilZeile('Server', e.serverUrl),
                     _ProfilZeile(
-                      'Kalorienziel',
-                      '${e.kalorienZiel} kcal pro Tag',
+                      'Profil-Sync',
+                      e.profilSyncAusstehend
+                          ? 'Ausstehend'
+                          : 'Auf dem aktuellen Stand',
                     ),
-                    _ProfilZeile(
-                      'Kalorien-Grundlage',
-                      messung != null
-                          ? 'Garmin-Verbrauch Ø ${messung.round()} kcal'
-                          : 'Schätzung (Mifflin-St Jeor)',
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: _arbeit ? null : _sync,
+                          icon: const Icon(Icons.sync),
+                          label: const Text('Jetzt synchronisieren'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _arbeit ? null : _serverPruefen,
+                          icon: const Icon(Icons.network_check),
+                          label: const Text('Server prüfen'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _arbeit ? null : _serverWechseln,
+                          icon: const Icon(Icons.dns_outlined),
+                          label: const Text('Server wechseln'),
+                        ),
+                      ],
                     ),
-                    _ProfilZeile('Ernährungsstil', e.makroStyle.name),
-                    _ProfilZeile(
-                      'Körperdaten',
-                      '${e.gewichtKg.toStringAsFixed(1)} kg  |  ${e.groesseCm.toStringAsFixed(0)} cm  |  ${e.alter} Jahre',
+                    if (e.authModus == AuthModus.garmin) ...[
+                      const SizedBox(height: 20),
+                      const Divider(),
+                      const SizedBox(height: 16),
+                      Text(
+                        e.hatPasswort
+                            ? 'VRTX-Passwort zur Wiederherstellung ist hinterlegt.'
+                            : 'VRTX-Passwort zur Wiederherstellung festlegen',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Damit kannst du dich später ohne Garmin mit E-Mail und einem separaten VRTX-Passwort anmelden. Dein Garmin-Passwort wird dafür nicht verwendet.',
+                      ),
+                      if (!e.hatPasswort) ...[
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _neuesPasswort,
+                          enabled: !_arbeit,
+                          obscureText: true,
+                          autofillHints: const [AutofillHints.newPassword],
+                          decoration: const InputDecoration(
+                            labelText: 'Neues VRTX-Passwort',
+                            helperText: 'Mindestens 8 Zeichen.',
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: FilledButton(
+                            onPressed: _arbeit ? null : _passwortSetzen,
+                            child: const Text('VRTX-Passwort speichern'),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _garminInhalt(BuildContext context, Einstellungen e) {
+    return [
+      const Card(
+        child: ListTile(
+          leading: Icon(Icons.sync_outlined),
+          title: Text('Live-Sync'),
+          subtitle: Text(
+            'Der Server ruft Garmin alle 10 Minuten ab; die App synchronisiert bei jedem Start, alle 5 Minuten im Vordergrund und beim Nach-unten-Ziehen von Dashboard und Gesundheit.',
+          ),
+        ),
+      ),
+      const SizedBox(height: 16),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: e.authModus == AuthModus.lokal
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Für eine Garmin-Verbindung wird ein VRTX-Konto benötigt. Die lokale Nutzung bleibt davon unberührt.',
                     ),
                     const SizedBox(height: 16),
                     OutlinedButton.icon(
-                      onPressed: _arbeit
-                          ? null
-                          : () => ref
-                                .read(einstellungenProvider.notifier)
-                                .speichern(
-                                  e.kopie(onboardingAbgeschlossen: false),
-                                ),
-                      icon: const Icon(Icons.tune),
-                      label: const Text('Profil und Onboarding bearbeiten'),
+                      onPressed: _arbeit ? null : _kontoHinzufuegen,
+                      icon: const Icon(Icons.cloud_outlined),
+                      label: const Text('Zuerst VRTX-Konto einrichten'),
                     ),
                   ],
-                ),
-              ),
-            ),
-            const VrtxAbschnitt(
-              'VRTX-Konto und Synchronisation',
-              beschreibung: 'Das VRTX-Konto ist vom Garmin-Konto getrennt. Der Server gehört zu deinem VRTX-Backend.',
-            ),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: e.authModus == AuthModus.lokal
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: Icon(Icons.phone_iphone),
-                            title: Text('Nur lokale Nutzung'),
-                            subtitle: Text(
-                              'Kein Konto, kein Server und keine Netzwerkverbindung erforderlich.',
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'Wenn du später ein Konto hinzufügst, bleibt die lokale Datenbank erhalten. Sie wird nicht automatisch in ein Konto übertragen oder mit anderen Konten vermischt.',
-                          ),
-                          const SizedBox(height: 16),
-                          FilledButton.icon(
-                            onPressed: _arbeit ? null : _kontoHinzufuegen,
-                            icon: const Icon(Icons.cloud_outlined),
-                            label: const Text('Konto hinzufügen'),
-                          ),
-                        ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _ProfilZeile('Kontoart', e.authModus.bezeichnung),
-                          _ProfilZeile(
-                            'E-Mail',
-                            e.email.isEmpty ? 'Nicht verfügbar' : e.email,
-                          ),
-                          _ProfilZeile('Server', e.serverUrl),
-                          _ProfilZeile(
-                            'Profil-Sync',
-                            e.profilSyncAusstehend
-                                ? 'Ausstehend'
-                                : 'Auf dem aktuellen Stand',
-                          ),
-                          const SizedBox(height: 16),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              FilledButton.icon(
-                                onPressed: _arbeit ? null : _sync,
-                                icon: const Icon(Icons.sync),
-                                label: const Text('Jetzt synchronisieren'),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: _arbeit ? null : _serverPruefen,
-                                icon: const Icon(Icons.network_check),
-                                label: const Text('Server prüfen'),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: _arbeit ? null : _serverWechseln,
-                                icon: const Icon(Icons.dns_outlined),
-                                label: const Text('Server wechseln'),
-                              ),
-                            ],
-                          ),
-                          if (e.authModus == AuthModus.garmin) ...[
-                            const SizedBox(height: 20),
-                            const Divider(),
-                            const SizedBox(height: 16),
-                            Text(
-                              e.hatPasswort
-                                  ? 'VRTX-Passwort zur Wiederherstellung ist hinterlegt.'
-                                  : 'VRTX-Passwort zur Wiederherstellung festlegen',
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'Damit kannst du dich später ohne Garmin mit E-Mail und einem separaten VRTX-Passwort anmelden. Dein Garmin-Passwort wird dafür nicht verwendet.',
-                            ),
-                            if (!e.hatPasswort) ...[
-                              const SizedBox(height: 12),
-                              TextField(
-                                controller: _neuesPasswort,
-                                enabled: !_arbeit,
-                                obscureText: true,
-                                autofillHints: const [
-                                  AutofillHints.newPassword,
-                                ],
-                                decoration: const InputDecoration(
-                                  labelText: 'Neues VRTX-Passwort',
-                                  helperText: 'Mindestens 8 Zeichen.',
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: FilledButton(
-                                  onPressed: _arbeit ? null : _passwortSetzen,
-                                  child: const Text('VRTX-Passwort speichern'),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ],
-                      ),
-              ),
-            ),
-            const VrtxAbschnitt(
-              'Garmin und Live-Sync',
-              beschreibung: 'Optionale Datenquelle für Schritte, Schlaf und Gesundheitswerte.',
-            ),
-            const Card(
-              child: ListTile(
-                leading: Icon(Icons.sync_outlined),
-                title: Text('Live-Sync'),
-                subtitle: Text(
-                  'Der Server ruft Garmin alle 10 Minuten ab; die App synchronisiert bei jedem Start, alle 5 Minuten im Vordergrund und beim Nach-unten-Ziehen von Dashboard und Gesundheit.',
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: e.authModus == AuthModus.lokal
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Für eine Garmin-Verbindung wird ein VRTX-Konto benötigt. Die lokale Nutzung bleibt davon unberührt.',
-                          ),
-                          const SizedBox(height: 16),
-                          OutlinedButton.icon(
-                            onPressed: _arbeit ? null : _kontoHinzufuegen,
-                            icon: const Icon(Icons.cloud_outlined),
-                            label: const Text('Zuerst VRTX-Konto einrichten'),
-                          ),
-                        ],
-                      )
-                    : e.garminVerbunden
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: const Icon(Icons.watch_outlined),
-                            title: const Text('Garmin verbunden'),
-                            subtitle: Text(e.garminEmail),
-                          ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              FilledButton.tonalIcon(
-                                onPressed: _arbeit ? null : _sync,
-                                icon: const Icon(Icons.sync),
-                                label: const Text('Garmin-Daten laden'),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: _arbeit ? null : _garminTrennen,
-                                icon: const Icon(Icons.link_off),
-                                label: const Text('Garmin trennen'),
-                              ),
-                            ],
-                          ),
-                        ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const Text(
-                            'Verbinde ein Garmin-Konto mit deinem vorhandenen VRTX-Konto. Die Anmeldung nutzt den inoffiziellen Garmin-Login und unterstützt Zwei-Faktor-Authentifizierung.',
-                          ),
-                          const SizedBox(height: 16),
-                          if (_flowId == null) ...[
-                            TextField(
-                              controller: _garminEmail,
-                              enabled: !_arbeit,
-                              keyboardType: TextInputType.emailAddress,
-                              autocorrect: false,
-                              decoration: const InputDecoration(
-                                labelText: 'Garmin-E-Mail',
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            TextField(
-                              controller: _garminPasswort,
-                              enabled: !_arbeit,
-                              obscureText: true,
-                              autofillHints: const [AutofillHints.password],
-                              decoration: const InputDecoration(
-                                labelText: 'Garmin-Passwort',
-                              ),
-                            ),
-                          ] else ...[
-                            TextField(
-                              controller: _mfaCode,
-                              enabled: !_arbeit,
-                              autofocus: true,
-                              keyboardType: TextInputType.number,
-                              decoration: InputDecoration(
-                                labelText: 'Garmin-Bestätigungscode',
-                                helperText: _mfaHinweis,
-                                helperMaxLines: 4,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 16),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: FilledButton.icon(
-                              onPressed: _arbeit
-                                  ? null
-                                  : (_flowId == null
-                                        ? _garminVerbinden
-                                        : _mfaBestaetigen),
-                              icon: _arbeit
-                                  ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Icon(Icons.link),
-                              label: Text(
-                                _flowId == null
-                                    ? 'Garmin verbinden'
-                                    : 'Code bestätigen',
-                              ),
-                            ),
-                          ),
-                          if (_flowId != null)
-                            TextButton(
-                              onPressed: _arbeit
-                                  ? null
-                                  : () => setState(() {
-                                      _flowId = null;
-                                      _mfaHinweis = garminMfaStandardHinweis;
-                                      _mfaCode.clear();
-                                      _status = null;
-                                    }),
-                              child: const Text('Verbindung neu starten'),
-                            ),
-                        ],
-                      ),
-              ),
-            ),
-            const VrtxAbschnitt('Erinnerungen'),
-            Card(
-              child: Column(
-                children: [
-                  SwitchListTile(
-                    secondary: const Icon(Icons.fitness_center_outlined),
-                    title: const Text('Trainingserinnerung'),
-                    value: e.erinnereTraining,
-                    onChanged: (an) async {
-                      await ref
-                          .read(einstellungenProvider.notifier)
-                          .speichern(e.kopie(erinnereTraining: an));
-                      ben.konfiguriere(
-                        trainingsErinnerung: an,
-                        trainingsZeit: e.trainingsZeit,
-                        wasserErinnerung: e.erinnereWasser,
-                      );
-                    },
-                  ),
-                  if (e.erinnereTraining)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      child: TextFormField(
-                        initialValue: e.trainingsZeit,
-                        decoration: const InputDecoration(
-                          labelText: 'Uhrzeit',
-                          hintText: '18:00',
+                )
+              : e.garminVerbunden
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.watch_outlined),
+                      title: const Text('Garmin verbunden'),
+                      subtitle: Text(e.garminEmail),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton.tonalIcon(
+                          onPressed: _arbeit ? null : _sync,
+                          icon: const Icon(Icons.sync),
+                          label: const Text('Garmin-Daten laden'),
                         ),
-                        onChanged: (wert) async {
-                          await ref
-                              .read(einstellungenProvider.notifier)
-                              .speichern(e.kopie(trainingsZeit: wert.trim()));
-                          ben.konfiguriere(
-                            trainingsErinnerung:
-                                e.erinnereTraining && !e.urlaubsModus,
-                            trainingsZeit: wert.trim(),
-                            wasserErinnerung: e.erinnereWasser,
-                          );
-                        },
+                        OutlinedButton.icon(
+                          onPressed: _arbeit ? null : _garminTrennen,
+                          icon: const Icon(Icons.link_off),
+                          label: const Text('Garmin trennen'),
+                        ),
+                      ],
+                    ),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Verbinde ein Garmin-Konto mit deinem vorhandenen VRTX-Konto. Die Anmeldung nutzt den inoffiziellen Garmin-Login und unterstützt Zwei-Faktor-Authentifizierung.',
+                    ),
+                    const SizedBox(height: 16),
+                    if (_flowId == null) ...[
+                      TextField(
+                        controller: _garminEmail,
+                        enabled: !_arbeit,
+                        keyboardType: TextInputType.emailAddress,
+                        autocorrect: false,
+                        decoration: const InputDecoration(
+                          labelText: 'Garmin-E-Mail',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _garminPasswort,
+                        enabled: !_arbeit,
+                        obscureText: true,
+                        autofillHints: const [AutofillHints.password],
+                        decoration: const InputDecoration(
+                          labelText: 'Garmin-Passwort',
+                        ),
+                      ),
+                    ] else ...[
+                      TextField(
+                        controller: _mfaCode,
+                        enabled: !_arbeit,
+                        autofocus: true,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: 'Garmin-Bestätigungscode',
+                          helperText: _mfaHinweis,
+                          helperMaxLines: 4,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FilledButton.icon(
+                        onPressed: _arbeit
+                            ? null
+                            : (_flowId == null
+                                  ? _garminVerbinden
+                                  : _mfaBestaetigen),
+                        icon: _arbeit
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.link),
+                        label: Text(
+                          _flowId == null
+                              ? 'Garmin verbinden'
+                              : 'Code bestätigen',
+                        ),
                       ),
                     ),
-                  SwitchListTile(
-                    secondary: const Icon(Icons.beach_access_outlined),
-                    title: const Text('Urlaubsmodus'),
-                    subtitle: const Text(
-                      'Pausiert den Trainingsplan und alle Erinnerungen.',
-                    ),
-                    value: e.urlaubsModus,
-                    onChanged: (an) async {
-                      await ref
-                          .read(einstellungenProvider.notifier)
-                          .speichern(e.kopie(urlaubsModus: an));
-                      ben.konfiguriere(
-                        trainingsErinnerung: e.erinnereTraining && !an,
-                        trainingsZeit: e.trainingsZeit,
-                        wasserErinnerung: e.erinnereWasser,
-                      );
-                    },
-                  ),
-                  SwitchListTile(
-                    secondary: const Icon(Icons.water_drop_outlined),
-                    title: const Text('Wassererinnerung'),
-                    value: e.erinnereWasser,
-                    onChanged: (an) async {
-                      await ref
-                          .read(einstellungenProvider.notifier)
-                          .speichern(e.kopie(erinnereWasser: an));
-                      ben.konfiguriere(
-                        trainingsErinnerung:
-                            e.erinnereTraining && !e.urlaubsModus,
-                        trainingsZeit: e.trainingsZeit,
-                        wasserErinnerung: an,
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-            const VrtxAbschnitt('Darstellung'),
-            Card(
-              child: SwitchListTile(
-                secondary: const Icon(Icons.dark_mode_outlined),
-                title: const Text('Dunkles Design'),
-                subtitle: const Text(
-                  'Hell und dunkel verwenden dieselben Inhalte und Funktionen.',
+                    if (_flowId != null)
+                      TextButton(
+                        onPressed: _arbeit
+                            ? null
+                            : () => setState(() {
+                                _flowId = null;
+                                _mfaHinweis = garminMfaStandardHinweis;
+                                _mfaCode.clear();
+                                _status = null;
+                              }),
+                        child: const Text('Verbindung neu starten'),
+                      ),
+                  ],
                 ),
-                value: e.dunkel,
-                onChanged: (an) => ref
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _erinnerungenInhalt(
+    BuildContext context,
+    Einstellungen e,
+    BenachrichtigungsDienst ben,
+  ) {
+    final schmal = MediaQuery.sizeOf(context).width < 420;
+    return [
+      Card(
+        child: Column(
+          children: [
+            SwitchListTile(
+              secondary: schmal
+                  ? null
+                  : const Icon(Icons.fitness_center_outlined),
+              title: const Text('Trainingserinnerung'),
+              value: e.erinnereTraining,
+              onChanged: (an) async {
+                await ref
                     .read(einstellungenProvider.notifier)
-                    .speichern(e.kopie(dunkel: an)),
-              ),
+                    .speichern(e.kopie(erinnereTraining: an));
+                ben.konfiguriere(
+                  trainingsErinnerung: an,
+                  trainingsZeit: e.trainingsZeit,
+                  wasserErinnerung: e.erinnereWasser,
+                );
+              },
             ),
-            const AkzentKarte(),
-            const VrtxAbschnitt('Sitzung'),
-            Card(
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 8,
+            if (e.erinnereTraining)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: TextFormField(
+                  initialValue: e.trainingsZeit,
+                  decoration: const InputDecoration(
+                    labelText: 'Uhrzeit',
+                    hintText: '18:00',
+                  ),
+                  onChanged: (wert) async {
+                    await ref
+                        .read(einstellungenProvider.notifier)
+                        .speichern(e.kopie(trainingsZeit: wert.trim()));
+                    ben.konfiguriere(
+                      trainingsErinnerung:
+                          e.erinnereTraining && !e.urlaubsModus,
+                      trainingsZeit: wert.trim(),
+                      wasserErinnerung: e.erinnereWasser,
+                    );
+                  },
                 ),
-                leading: const Icon(Icons.logout),
-                title: Text(
-                  e.authModus == AuthModus.lokal
-                      ? 'Lokales Profil verlassen'
-                      : 'Abmelden',
-                ),
-                subtitle: const Text(
-                  'Lokale Daten bleiben auf diesem Gerät erhalten.',
-                ),
-                onTap: _arbeit ? null : _abmelden,
               ),
+            SwitchListTile(
+              secondary: schmal
+                  ? null
+                  : const Icon(Icons.beach_access_outlined),
+              title: const Text('Urlaubsmodus'),
+              subtitle: const Text(
+                'Pausiert den Trainingsplan und alle Erinnerungen.',
+              ),
+              value: e.urlaubsModus,
+              onChanged: (an) async {
+                await ref
+                    .read(einstellungenProvider.notifier)
+                    .speichern(e.kopie(urlaubsModus: an));
+                ben.konfiguriere(
+                  trainingsErinnerung: e.erinnereTraining && !an,
+                  trainingsZeit: e.trainingsZeit,
+                  wasserErinnerung: e.erinnereWasser,
+                );
+              },
             ),
-            const SizedBox(height: 24),
-            Text(
-              'VRTX Tracker  |  Version $vrtxVersion',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
+            SwitchListTile(
+              secondary: schmal ? null : const Icon(Icons.water_drop_outlined),
+              title: const Text('Wassererinnerung'),
+              value: e.erinnereWasser,
+              onChanged: (an) async {
+                await ref
+                    .read(einstellungenProvider.notifier)
+                    .speichern(e.kopie(erinnereWasser: an));
+                ben.konfiguriere(
+                  trainingsErinnerung: e.erinnereTraining && !e.urlaubsModus,
+                  trainingsZeit: e.trainingsZeit,
+                  wasserErinnerung: an,
+                );
+              },
             ),
           ],
         ),
       ),
-    );
+    ];
   }
+
+  List<Widget> _darstellungInhalt(BuildContext context, Einstellungen e) {
+    final schmal = MediaQuery.sizeOf(context).width < 420;
+    return [
+      Card(
+        child: SwitchListTile(
+          secondary: schmal ? null : const Icon(Icons.dark_mode_outlined),
+          title: const Text('Dunkles Design'),
+          subtitle: const Text(
+            'Hell und dunkel verwenden dieselben Inhalte und Funktionen.',
+          ),
+          value: e.dunkel,
+          onChanged: (an) => ref
+              .read(einstellungenProvider.notifier)
+              .speichern(e.kopie(dunkel: an)),
+        ),
+      ),
+      const AkzentKarte(),
+    ];
+  }
+
+  List<Widget> _sitzungInhalt(BuildContext context, Einstellungen e) {
+    return [
+      Card(
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 8,
+          ),
+          leading: const Icon(Icons.logout),
+          title: Text(
+            e.authModus == AuthModus.lokal
+                ? 'Lokales Profil verlassen'
+                : 'Abmelden',
+          ),
+          subtitle: const Text(
+            'Lokale Daten bleiben auf diesem Gerät erhalten.',
+          ),
+          onTap: _arbeit ? null : _abmelden,
+        ),
+      ),
+      const SizedBox(height: 24),
+      Text(
+        'VRTX Tracker  |  Version $vrtxVersion',
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+    ];
+  }
+}
+
+class _EinstellungsGruppe {
+  final String id;
+  final String titel;
+  final String beschreibung;
+  final IconData icon;
+  final List<Widget> Function() inhalt;
+
+  const _EinstellungsGruppe({
+    required this.id,
+    required this.titel,
+    required this.beschreibung,
+    required this.icon,
+    required this.inhalt,
+  });
 }
 
 class _ProfilZeile extends StatelessWidget {

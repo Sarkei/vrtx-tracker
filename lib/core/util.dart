@@ -4,6 +4,15 @@ library;
 
 import 'package:clock/clock.dart';
 
+int _clientIdZaehler = 0;
+
+/// Ergibt auch bei angehaltener Testuhr und schnellem Doppel-Tipp eindeutige IDs.
+String neueEindeutigeClientId(String praefix) {
+  final zeit = clock.now().microsecondsSinceEpoch.toRadixString(36);
+  final zaehler = ++_clientIdZaehler;
+  return '${praefix}_${zeit}_${zaehler.toRadixString(36)}';
+}
+
 String ymd(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 

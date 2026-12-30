@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:clock/clock.dart';
+
 import '../../core/util.dart';
 import '../../state/app_state.dart';
 import '../common.dart';
@@ -16,10 +17,13 @@ class SupplementKarte extends ConsumerWidget {
     final tag = ymd(clock.now());
     final supplements = ref.watch(supplementsProvider).value ?? [];
     final logs = ref.watch(supplementLogsTagProvider(tag)).value ?? [];
-    final aktiv =
-        supplements.where((s) => s.aktiv && s.deletedAt == null).toList();
-    final genommen =
-        logs.where((l) => l.genommen).map((l) => l.supplementId).toSet();
+    final aktiv = supplements
+        .where((s) => s.aktiv && s.deletedAt == null)
+        .toList();
+    final genommen = logs
+        .where((l) => l.genommen)
+        .map((l) => l.supplementId)
+        .toSet();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -41,7 +45,8 @@ class SupplementKarte extends ConsumerWidget {
               leading: const Icon(Icons.medication_outlined),
               title: const Text('Noch keine Supplemente'),
               subtitle: const Text(
-                  'Kreatin, Magnesium, Vitamin D und mehr per Checkbox erfassen.'),
+                'Kreatin, Magnesium, Vitamin D und mehr per Checkbox erfassen.',
+              ),
               trailing: const Icon(Icons.add),
               onTap: () => _verwalten(context, ref),
             ),
@@ -74,8 +79,9 @@ class SupplementKarte extends ConsumerWidget {
     );
   }
 
-  static String _dosisText(double mg) =>
-      mg >= 1000 ? '${(mg / 1000).toStringAsFixed(mg % 1000 == 0 ? 0 : 1)} g' : '${mg.toStringAsFixed(0)} mg';
+  static String _dosisText(double mg) => mg >= 1000
+      ? '${(mg / 1000).toStringAsFixed(mg % 1000 == 0 ? 0 : 1)} g'
+      : '${mg.toStringAsFixed(0)} mg';
 
   void _verwalten(BuildContext context, WidgetRef ref) {
     showDialog<void>(
@@ -119,7 +125,7 @@ class _SupplementVerwaltungState extends ConsumerState<_SupplementVerwaltung> {
   @override
   Widget build(BuildContext context) {
     final liste = ref.watch(supplementsProvider).value ?? [];
-    return AlertDialog(
+    return VrtxAlertDialog(
       title: const Text('Supplemente verwalten'),
       content: SizedBox(
         width: 420,
@@ -144,8 +150,7 @@ class _SupplementVerwaltungState extends ConsumerState<_SupplementVerwaltung> {
                     ? IconButton(
                         tooltip: '${s.name} löschen',
                         icon: const Icon(Icons.delete_outline),
-                        onPressed: () =>
-                            supplementLoeschen(ref, s),
+                        onPressed: () => supplementLoeschen(ref, s),
                       )
                     : TextButton(
                         onPressed: () => supplementLoeschen(ref, s),
@@ -164,8 +169,9 @@ class _SupplementVerwaltungState extends ConsumerState<_SupplementVerwaltung> {
             const SizedBox(height: 8),
             TextField(
               controller: _dosis,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: const InputDecoration(
                 labelText: 'Dosis in mg (optional)',
                 hintText: 'z. B. 5000',
@@ -188,10 +194,7 @@ class _SupplementVerwaltungState extends ConsumerState<_SupplementVerwaltung> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Fertig'),
         ),
-        FilledButton(
-          onPressed: _anlegen,
-          child: const Text('Anlegen'),
-        ),
+        FilledButton(onPressed: _anlegen, child: const Text('Anlegen')),
       ],
     );
   }

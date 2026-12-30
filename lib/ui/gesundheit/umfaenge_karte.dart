@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'package:clock/clock.dart';
 
+import '../../core/bildformat.dart';
 import '../../core/util.dart';
 import '../../data/api.dart';
 import '../../data/db.dart';
@@ -116,6 +117,14 @@ class _UmfaengeKarteState extends ConsumerState<UmfaengeKarte> {
     });
     try {
       final bytes = await aufnahme.readAsBytes();
+      final mimeType = mimeTypeFuerBild(bytes);
+      if (mimeType == null) {
+        throw const ApiException(
+          ungueltigesBildFormatMeldung,
+          0,
+          'unsupported_image',
+        );
+      }
       final e = ref.read(einstellungenProvider);
       final api = ref.read(apiClientProvider);
       final antwort = await api.kfaFoto(
@@ -124,6 +133,7 @@ class _UmfaengeKarteState extends ConsumerState<UmfaengeKarte> {
         gewichtKg: e.gewichtKg > 0 ? e.gewichtKg : null,
         alter: e.alter > 0 ? e.alter : null,
         geschlecht: e.geschlecht.isEmpty ? null : e.geschlecht,
+        mimeType: mimeType,
       );
       final kfa = (antwort['kfaProzent'] as num?)?.toDouble();
       final min = (antwort['bereichMin'] as num?)?.toDouble();

@@ -265,7 +265,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('vrtx_detail_page')), findsOneWidget);
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(VrtxAlertDialog), findsNothing);
       final detailSheet = find.byKey(const Key('vrtx_detail_page'));
       expect(
         find.descendant(of: detailSheet, matching: find.text('10,00 km')),

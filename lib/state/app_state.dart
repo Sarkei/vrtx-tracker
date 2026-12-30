@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:clock/clock.dart';
 
+import '../core/trainingslast.dart';
 import '../core/util.dart';
 import '../data/api.dart';
 import '../data/db.dart';
@@ -186,6 +187,40 @@ final sessionsVerlaufProvider = StreamProvider<List<WorkoutSession>>((ref) {
   return query.watch();
 });
 
+/// Trainingslast aus erledigten Sätzen nicht gelöschter Sessions.
+/// Der Satz-Stream liefert die Rohwerte; der Sessions-Provider liefert
+/// Startzeit und Löschstatus und invalidiert die Auswertung bei Änderungen.
+final trainingslastProvider = StreamProvider.family<TrainingslastDaten, int>((
+  ref,
+  tage,
+) {
+  final db = ref.watch(dbProvider);
+  final sessions =
+      ref.watch(sessionsVerlaufProvider).valueOrNull ??
+      const <WorkoutSession>[];
+  final jetzt = clock.now().toLocal();
+  final heute = DateTime(jetzt.year, jetzt.month, jetzt.day);
+  final von = heute.subtract(Duration(days: tage - 1));
+  return db.select(db.sessionSets).watch().map((sets) {
+    final sessionNachId = {for (final session in sessions) session.id: session};
+    return trainingslastBerechnen(
+      [
+        for (final satz in sets)
+          if (sessionNachId.containsKey(satz.sessionId))
+            TrainingslastSatz(
+              sessionId: satz.sessionId,
+              startedAt: sessionNachId[satz.sessionId]!.startedAt,
+              done: satz.done,
+              gewichtKg: satz.weightKg,
+              wiederholungen: satz.reps,
+            ),
+      ],
+      von: von,
+      bis: heute,
+    );
+  });
+});
+
 /* ------------------------------------------- Bibliothek und Vorlagen */
 
 final uebungenProvider = StreamProvider<List<Exercise>>((ref) async* {
@@ -268,6 +303,33 @@ final mahlzeitenVorlagenProvider =
         yield ergebnis;
       }
     });
+
+class TagesvorlageMitItems {
+  final DayTemplate vorlage;
+  final List<DayTemplateItem> items;
+  const TagesvorlageMitItems(this.vorlage, this.items);
+}
+
+final tagesvorlagenProvider = StreamProvider<List<TagesvorlageMitItems>>((
+  ref,
+) async* {
+  final db = ref.watch(dbProvider);
+  final query = db.select(db.dayTemplates)
+    ..where((t) => t.deletedAt.isNull())
+    ..orderBy([(t) => OrderingTerm.asc(t.name)]);
+  await for (final vorlagen in query.watch()) {
+    final ergebnis = <TagesvorlageMitItems>[];
+    for (final vorlage in vorlagen) {
+      final items =
+          await (db.select(db.dayTemplateItems)
+                ..where((t) => t.templateId.equals(vorlage.id))
+                ..orderBy([(t) => OrderingTerm.asc(t.sortIndex)]))
+              .get();
+      ergebnis.add(TagesvorlageMitItems(vorlage, items));
+    }
+    yield ergebnis;
+  }
+});
 
 /* ------------------------------------------------------------- Sync */
 
@@ -625,9 +687,12 @@ Future<void> pushUngesichert(WidgetRef ref) async {
     }
   }
 
-  final loeschungen = await (db.select(
-    db.syncTombstones,
-  )..where((t) => t.synced.equals(false))).get();
+  final loeschungen =
+      (await (db.select(
+            db.syncTombstones,
+          )..where((t) => t.synced.equals(false))).get())
+          .where((t) => t.entityType != 'day_template')
+          .toList();
   if (loeschungen.isNotEmpty) {
     try {
       await api.pushSyncLoeschungen(
@@ -651,6 +716,78 @@ Future<void> pushUngesichert(WidgetRef ref) async {
       }
     } on ApiException catch (e) {
       ref.read(syncStatusProvider.notifier).state = e.meldung;
+    }
+  }
+  final tagesvorlagen = await (db.select(
+    db.dayTemplates,
+  )..where((t) => t.synced.equals(false) & t.deletedAt.isNull())).get();
+  final tagesvorlagenLoeschungen =
+      await (db.select(db.syncTombstones)..where(
+            (t) => t.synced.equals(false) & t.entityType.equals('day_template'),
+          ))
+          .get();
+  if (tagesvorlagen.isNotEmpty || tagesvorlagenLoeschungen.isNotEmpty) {
+    try {
+      final daten = <Map<String, dynamic>>[];
+      for (final v in tagesvorlagen) {
+        final items =
+            await (db.select(db.dayTemplateItems)
+                  ..where((t) => t.templateId.equals(v.id))
+                  ..orderBy([(t) => OrderingTerm.asc(t.sortIndex)]))
+                .get();
+        daten.add({
+          'clientId': v.clientId,
+          'name': v.name,
+          'updatedIso': v.updatedAt.toIso8601String(),
+          'items': items
+              .map(
+                (i) => {
+                  'foodId': i.foodId,
+                  'mahlzeit': i.mahlzeit,
+                  'name': i.name,
+                  'gramm': i.gramm,
+                  'portionAmount': i.portionAmount,
+                  'portionUnit': i.portionUnit,
+                  'kcal': i.kcal,
+                  'eiweiss': i.eiweiss,
+                  'kohlenhydrate': i.kohlenhydrate,
+                  'fett': i.fett,
+                  'ballaststoffe': i.ballaststoffe,
+                  'zucker': i.zucker,
+                  'salz': i.salz,
+                  'sortIndex': i.sortIndex,
+                },
+              )
+              .toList(),
+        });
+      }
+      await api.pushTagesVorlagen(
+        daten,
+        tagesvorlagenLoeschungen
+            .map(
+              (t) => {
+                'clientId': t.entityId,
+                'deletedIso': t.deletedAt.toIso8601String(),
+              },
+            )
+            .toList(),
+      );
+      for (final v in tagesvorlagen) {
+        await (db.update(db.dayTemplates)..where((t) => t.id.equals(v.id)))
+            .write(const DayTemplatesCompanion(synced: Value(true)));
+      }
+      for (final t in tagesvorlagenLoeschungen) {
+        await (db.update(db.syncTombstones)..where(
+              (x) =>
+                  x.entityType.equals(t.entityType) &
+                  x.entityId.equals(t.entityId),
+            ))
+            .write(const SyncTombstonesCompanion(synced: Value(true)));
+      }
+    } on ApiException catch (e) {
+      ref.read(syncStatusProvider.notifier).state = e.status == 404
+          ? 'Tagesvorlagen bleiben lokal, weil das Backend sie noch nicht unterstützt.'
+          : e.meldung;
     }
   }
   if (ref.read(syncStatusProvider).isEmpty) {
@@ -689,6 +826,19 @@ final koerperProvider = StreamProvider<KoerperLog?>((ref) {
   return query.watchSingleOrNull();
 });
 
+/// Eigene Körpermessungen im einschließlich heutigen Zeitraum.
+final koerperReiheProvider = StreamProvider.family<List<KoerperLog>, int>((
+  ref,
+  tage,
+) {
+  final db = ref.watch(dbProvider);
+  final von = ymd(clock.now().subtract(Duration(days: tage - 1)));
+  final query = db.select(db.koerperLogs)
+    ..where((t) => t.tagYmd.isBiggerOrEqualValue(von))
+    ..orderBy([(t) => OrderingTerm.asc(t.tagYmd)]);
+  return query.watch();
+});
+
 /* -------------------------------------------------------- Supplements */
 
 final supplementsProvider = StreamProvider<List<Supplement>>((ref) {
@@ -707,11 +857,7 @@ final supplementLogsTagProvider =
       return query.watch();
     });
 
-String neueClientId(String praefix) {
-  final jetzt = clock.now().microsecondsSinceEpoch.toRadixString(36);
-  final zufall = clock.now().microsecondsSinceEpoch % 1679616;
-  return '${praefix}_$jetzt${zufall.toRadixString(36)}';
-}
+String neueClientId(String praefix) => neueEindeutigeClientId(praefix);
 
 Future<void> supplementAnlegen(
   WidgetRef ref, {

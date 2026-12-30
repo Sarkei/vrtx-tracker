@@ -67,6 +67,7 @@ Future<void> pumpMitEinstellungen(
   bool dunkel = false,
   Size? groesse,
   bool settle = true,
+  bool debugBanner = true,
 }) async {
   SharedPreferences.setMockInitialValues({
     'settings_version': 2,
@@ -89,6 +90,7 @@ Future<void> pumpMitEinstellungen(
             theme: vrtxThemeLight(akzent),
             darkTheme: vrtxThemeDark(akzent),
             themeMode: dunkel ? ThemeMode.dark : ThemeMode.light,
+            debugShowCheckedModeBanner: debugBanner,
             home: e.initialisiert ? home : const SizedBox.shrink(),
           );
         },

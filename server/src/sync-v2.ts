@@ -1,6 +1,6 @@
 import express, { type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import { z } from 'zod';
-import type { DbClient } from './db.js';
+import { inTransaktion, type DbClient } from './db.js';
 
 type AuthRequest = Request & { userId?: number };
 
@@ -62,6 +62,36 @@ const mahlzeitenSchema = z.object({
   })).max(50),
 });
 
+const tagesItemSchema = z.object({
+  foodId: z.number().int().positive().max(1000000000).nullish(),
+  mahlzeit: z.enum(['fruehstueck', 'mittag', 'abend', 'snack']),
+  name: z.string().min(1).max(200),
+  gramm: z.number().min(0).max(100000).nullish(),
+  portionAmount: z.number().min(0).max(100000).nullish(),
+  portionUnit: z.string().max(30).nullish(),
+  kcal: z.number().min(0).max(100000),
+  eiweiss: z.number().min(0).max(100000).nullish(),
+  kohlenhydrate: z.number().min(0).max(100000).nullish(),
+  fett: z.number().min(0).max(100000).nullish(),
+  ballaststoffe: z.number().min(0).max(100000).nullish(),
+  zucker: z.number().min(0).max(100000).nullish(),
+  salz: z.number().min(0).max(100000).nullish(),
+  sortIndex: z.number().int().min(0).max(1000),
+});
+
+const tagesvorlagenSchema = z.object({
+  vorlagen: z.array(z.object({
+    clientId: z.string().min(6).max(80),
+    name: z.string().min(1).max(200),
+    updatedIso: z.string().min(6).max(80).optional(),
+    items: z.array(tagesItemSchema).max(200),
+  })).max(50),
+  loeschungen: z.array(z.object({
+    clientId: z.string().min(6).max(80),
+    deletedIso: z.string().min(6).max(80),
+  })).max(200),
+});
+
 const loeschSchema = z.object({
   loeschungen: z.array(z.object({
     entityType: z.enum(['session', 'cardio', 'diary', 'training_template', 'meal_template']),
@@ -84,37 +114,40 @@ export function registriereSyncV2(args: {
       res.status(400).json({ fehler: 'Trainingsvorlagen unvollständig oder ungültig.' });
       return;
     }
-    let gespeichert = 0;
-    for (const v of geparst.data.vorlagen) {
-      const r = await db.query(
-        `INSERT INTO training_vorlagen (
-           user_id, client_id, name, description, focus, estimated_minutes, updated_at, deleted_at
-         ) VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7, now()), NULL)
-         ON CONFLICT (user_id, client_id) DO UPDATE SET (
-           name, description, focus, estimated_minutes, updated_at, deleted_at
-         ) = (
-           EXCLUDED.name, EXCLUDED.description, EXCLUDED.focus, EXCLUDED.estimated_minutes,
-           EXCLUDED.updated_at, NULL
-         ) RETURNING id`,
-        [req.userId, v.clientId, v.name, v.description ?? null, v.focus ?? null,
-          v.estimatedMinutes, v.updatedIso ?? null],
-      );
-      const id = r.rows[0]?.id;
-      if (typeof id !== 'number') continue;
-      await db.query('DELETE FROM training_vorlagen_uebungen WHERE vorlage_id = $1', [id]);
-      for (const u of v.uebungen) {
-        await db.query(
-          `INSERT INTO training_vorlagen_uebungen (
-             vorlage_id, name, muscle_group, sort_index, target_sets, reps_min, reps_max,
-             weight_kg, rpe, rest_sec, notes
-           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-          [id, u.name, u.muscleGroup ?? null, u.sortIndex, u.targetSets, u.repsMin,
-            u.repsMax, u.weightKg ?? null, u.rpe ?? null, u.restSec, u.notes ?? null],
+    const ergebnis = await inTransaktion(db, async (db) => {
+      let gespeichert = 0;
+      for (const v of geparst.data.vorlagen) {
+        const r = await db.query(
+          `INSERT INTO training_vorlagen (
+             user_id, client_id, name, description, focus, estimated_minutes, updated_at, deleted_at
+           ) VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7, now()), NULL)
+           ON CONFLICT (user_id, client_id) DO UPDATE SET (
+             name, description, focus, estimated_minutes, updated_at, deleted_at
+           ) = (
+             EXCLUDED.name, EXCLUDED.description, EXCLUDED.focus, EXCLUDED.estimated_minutes,
+             EXCLUDED.updated_at, NULL
+           ) RETURNING id`,
+          [req.userId, v.clientId, v.name, v.description ?? null, v.focus ?? null,
+            v.estimatedMinutes, v.updatedIso ?? null],
         );
+        const id = r.rows[0]?.id;
+        if (typeof id !== 'number') continue;
+        await db.query('DELETE FROM training_vorlagen_uebungen WHERE vorlage_id = $1', [id]);
+        for (const u of v.uebungen) {
+          await db.query(
+            `INSERT INTO training_vorlagen_uebungen (
+               vorlage_id, name, muscle_group, sort_index, target_sets, reps_min, reps_max,
+               weight_kg, rpe, rest_sec, notes
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+            [id, u.name, u.muscleGroup ?? null, u.sortIndex, u.targetSets, u.repsMin,
+              u.repsMax, u.weightKg ?? null, u.rpe ?? null, u.restSec, u.notes ?? null],
+          );
+        }
+        gespeichert += 1;
       }
-      gespeichert += 1;
-    }
-    res.json({ gespeichert });
+      return { gespeichert };
+    });
+    res.json(ergebnis);
   }));
 
   app.post('/api/sync/mahlzeitenvorlagen', auth, schreibLimit, asyncRoute(async (req, res) => {
@@ -123,35 +156,100 @@ export function registriereSyncV2(args: {
       res.status(400).json({ fehler: 'Mahlzeitenvorlagen unvollständig oder ungültig.' });
       return;
     }
-    let gespeichert = 0;
-    for (const v of geparst.data.vorlagen) {
-      const r = await db.query(
-        `INSERT INTO mahlzeiten_vorlagen (
-           user_id, client_id, name, mahlzeit, updated_at, deleted_at
-         ) VALUES ($1,$2,$3,$4,COALESCE($5, now()), NULL)
-         ON CONFLICT (user_id, client_id) DO UPDATE SET (
-           name, mahlzeit, updated_at, deleted_at
-         ) = (EXCLUDED.name, EXCLUDED.mahlzeit, EXCLUDED.updated_at, NULL)
-         RETURNING id`,
-        [req.userId, v.clientId, v.name, v.mahlzeit, v.updatedIso ?? null],
-      );
-      const id = r.rows[0]?.id;
-      if (typeof id !== 'number') continue;
-      await db.query('DELETE FROM mahlzeiten_vorlagen_items WHERE vorlage_id = $1', [id]);
-      for (const i of v.items) {
-        await db.query(
-          `INSERT INTO mahlzeiten_vorlagen_items (
-             vorlage_id, name, gramm, portion_amount, portion_unit, kcal, eiweiss,
-             kohlenhydrate, fett, ballaststoffe, zucker, salz, sort_index
-           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-          [id, i.name, i.gramm ?? null, i.portionAmount ?? null, i.portionUnit ?? null,
-            i.kcal, i.eiweiss ?? null, i.kohlenhydrate ?? null, i.fett ?? null,
-            i.ballaststoffe ?? null, i.zucker ?? null, i.salz ?? null, i.sortIndex],
+    const ergebnis = await inTransaktion(db, async (db) => {
+      let gespeichert = 0;
+      for (const v of geparst.data.vorlagen) {
+        const r = await db.query(
+          `INSERT INTO mahlzeiten_vorlagen (
+             user_id, client_id, name, mahlzeit, updated_at, deleted_at
+           ) VALUES ($1,$2,$3,$4,COALESCE($5, now()), NULL)
+           ON CONFLICT (user_id, client_id) DO UPDATE SET (
+             name, mahlzeit, updated_at, deleted_at
+           ) = (EXCLUDED.name, EXCLUDED.mahlzeit, EXCLUDED.updated_at, NULL)
+           RETURNING id`,
+          [req.userId, v.clientId, v.name, v.mahlzeit, v.updatedIso ?? null],
         );
+        const id = r.rows[0]?.id;
+        if (typeof id !== 'number') continue;
+        await db.query('DELETE FROM mahlzeiten_vorlagen_items WHERE vorlage_id = $1', [id]);
+        for (const i of v.items) {
+          await db.query(
+            `INSERT INTO mahlzeiten_vorlagen_items (
+               vorlage_id, name, gramm, portion_amount, portion_unit, kcal, eiweiss,
+               kohlenhydrate, fett, ballaststoffe, zucker, salz, sort_index
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+            [id, i.name, i.gramm ?? null, i.portionAmount ?? null, i.portionUnit ?? null,
+              i.kcal, i.eiweiss ?? null, i.kohlenhydrate ?? null, i.fett ?? null,
+              i.ballaststoffe ?? null, i.zucker ?? null, i.salz ?? null, i.sortIndex],
+          );
+        }
+        gespeichert += 1;
       }
-      gespeichert += 1;
+      return { gespeichert };
+    });
+    res.json(ergebnis);
+  }));
+
+  app.post('/api/sync/tagesvorlagen', auth, schreibLimit, asyncRoute(async (req, res) => {
+    const geparst = tagesvorlagenSchema.safeParse(req.body);
+    if (!geparst.success) {
+      res.status(400).json({ fehler: 'Tagesvorlagen unvollständig oder ungültig.' });
+      return;
     }
-    res.json({ gespeichert });
+    const ergebnis = await inTransaktion(db, async (db) => {
+      let gespeichert = 0;
+      for (const v of geparst.data.vorlagen) {
+        const r = await db.query(
+          `INSERT INTO tages_vorlagen (
+             user_id, client_id, name, updated_at, deleted_at
+           ) VALUES ($1,$2,$3,COALESCE($4, now()), NULL)
+           ON CONFLICT (user_id, client_id) DO UPDATE SET (
+             name, updated_at, deleted_at
+           ) = (EXCLUDED.name, EXCLUDED.updated_at, NULL)
+           RETURNING id`,
+          [req.userId, v.clientId, v.name, v.updatedIso ?? null],
+        );
+        const id = r.rows[0]?.id;
+        if (typeof id !== 'number') continue;
+        await db.query('DELETE FROM tages_vorlagen_items WHERE vorlage_id = $1', [id]);
+        for (const i of v.items) {
+          await db.query(
+            `INSERT INTO tages_vorlagen_items (
+               vorlage_id, food_id, mahlzeit, name, gramm, portion_amount, portion_unit,
+               kcal, eiweiss, kohlenhydrate, fett, ballaststoffe, zucker, salz, sort_index
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+            [id, i.foodId ?? null, i.mahlzeit, i.name, i.gramm ?? null,
+              i.portionAmount ?? null, i.portionUnit ?? null, i.kcal, i.eiweiss ?? null,
+              i.kohlenhydrate ?? null, i.fett ?? null, i.ballaststoffe ?? null,
+              i.zucker ?? null, i.salz ?? null, i.sortIndex],
+          );
+        }
+        gespeichert += 1;
+      }
+      let geloescht = 0;
+      for (const l of geparst.data.loeschungen) {
+        await db.query(
+          `INSERT INTO sync_tombstones (user_id, entity_type, entity_id, deleted_at)
+           VALUES ($1,'day_template',$2,$3)
+           ON CONFLICT (user_id, entity_type, entity_id) DO UPDATE SET deleted_at = EXCLUDED.deleted_at`,
+          [req.userId, l.clientId, l.deletedIso],
+        );
+        await db.query(
+          `UPDATE tages_vorlagen SET deleted_at = $3, updated_at = $3
+           WHERE user_id = $1 AND client_id = $2`,
+          [req.userId, l.clientId, l.deletedIso],
+        );
+        await db.query(
+          `DELETE FROM tages_vorlagen_items WHERE vorlage_id IN (
+             SELECT id FROM tages_vorlagen WHERE user_id = $1 AND client_id = $2
+           )`,
+          [req.userId, l.clientId],
+        );
+        geloescht += 1;
+      }
+      return { gespeichert, geloescht };
+    });
+    res.json(ergebnis);
   }));
 
   app.post('/api/sync/loeschungen', auth, schreibLimit, asyncRoute(async (req, res) => {
@@ -160,28 +258,31 @@ export function registriereSyncV2(args: {
       res.status(400).json({ fehler: 'Löschaufträge unvollständig oder ungültig.' });
       return;
     }
-    let gespeichert = 0;
-    for (const l of geparst.data.loeschungen) {
-      await db.query(
-        `INSERT INTO sync_tombstones (user_id, entity_type, entity_id, deleted_at)
-         VALUES ($1,$2,$3,$4)
-         ON CONFLICT (user_id, entity_type, entity_id) DO UPDATE SET deleted_at = EXCLUDED.deleted_at`,
-        [req.userId, l.entityType, l.entityId, l.deletedIso],
-      );
-      const table = {
-        session: 'trainings_sess',
-        cardio: 'cardio_aktivitaeten',
-        diary: 'tagebuch',
-        training_template: 'training_vorlagen',
-        meal_template: 'mahlzeiten_vorlagen',
-      }[l.entityType];
-      await db.query(
-        'UPDATE ' + table + ` SET deleted_at = $3, updated_at = $3
-         WHERE user_id = $1 AND client_id = $2`,
-        [req.userId, l.entityId, l.deletedIso],
-      );
-      gespeichert += 1;
-    }
-    res.json({ gespeichert });
+    const ergebnis = await inTransaktion(db, async (db) => {
+      let gespeichert = 0;
+      for (const l of geparst.data.loeschungen) {
+        await db.query(
+          `INSERT INTO sync_tombstones (user_id, entity_type, entity_id, deleted_at)
+           VALUES ($1,$2,$3,$4)
+           ON CONFLICT (user_id, entity_type, entity_id) DO UPDATE SET deleted_at = EXCLUDED.deleted_at`,
+          [req.userId, l.entityType, l.entityId, l.deletedIso],
+        );
+        const table = {
+          session: 'trainings_sess',
+          cardio: 'cardio_aktivitaeten',
+          diary: 'tagebuch',
+          training_template: 'training_vorlagen',
+          meal_template: 'mahlzeiten_vorlagen',
+        }[l.entityType];
+        await db.query(
+          'UPDATE ' + table + ` SET deleted_at = $3, updated_at = $3
+           WHERE user_id = $1 AND client_id = $2`,
+          [req.userId, l.entityId, l.deletedIso],
+        );
+        gespeichert += 1;
+      }
+      return { gespeichert };
+    });
+    res.json(ergebnis);
   }));
 }

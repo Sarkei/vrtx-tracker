@@ -16,11 +16,29 @@ export class FakeDb implements DbClient {
   tokens = new Map<number, string>();
   garminTage: FakeZeile[] = [];
   queries: Array<{ text: string; params: unknown[] }> = [];
+  failure: ((sql: string) => boolean) | null = null;
+  connects = 0;
+  releases = 0;
   private nextId = 1;
+
+  async connect(): Promise<FakeDb> {
+    this.connects += 1;
+    return this;
+  }
+
+  release(): void {
+    this.releases += 1;
+  }
 
   async query(text: string, params: unknown[] = []): Promise<{ rows: FakeZeile[]; rowCount: number }> {
     const sql = text.trim().replace(/\s+/g, ' ');
     this.queries.push({ text, params });
+    if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') {
+      return { rows: [], rowCount: 0 };
+    }
+    if (this.failure?.(sql)) {
+      throw new Error('Injectierter Datenbankfehler');
+    }
 
     if (sql.startsWith('INSERT INTO users')) {
       const email = String(params[0] ?? '').toLowerCase();
@@ -108,6 +126,9 @@ export class FakeDb implements DbClient {
     }
     if (sql.startsWith('INSERT INTO mahlzeiten_vorlagen (')) {
       return { rows: [{ id: 12 }], rowCount: 1 };
+    }
+    if (sql.startsWith('INSERT INTO tages_vorlagen (')) {
+      return { rows: [{ id: 13 }], rowCount: 1 };
     }
     if (sql.startsWith('SELECT to_char(datum') && sql.includes('FROM garmin_tage')) {
       const rows = this.garminTage.map((row) => ({ ...row }));

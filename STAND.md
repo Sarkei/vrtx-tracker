@@ -1,11 +1,14 @@
 # Stand
 
-Datum: 28.12.2026.
+Datum: 30.12.2026.
 
 ## Version und Freigabe
 
-- App: 1.7.0+170 für den Tag v1.7.0. Server bleibt unverändert 1.6.0 (Schema-Version 4, Write-Back).
-- Server: 1.6.0. Der produktive Short-SHA ist im Release-Nachweis festgehalten.
+- App: 2.0.0+200 für den Tag v2.0.0. Server 2.0.0 mit PostgreSQL-Schema 5.
+- Server: 2.0.0. Der finale produktive Short-SHA wird im Release-Nachweis festgehalten.
+- 2.0.0 ergänzt Tagesvorlagen mit Sync, eigenen Gewichtsverlauf, Trainingslast,
+  Schlafphasen, kontrolliertes GPS-Tracking, sechs Einstellungsgruppen und
+  gemeinsame responsive Dialoge. Foto-Analyse und Timeouts sind gehärtet.
 - 1.7.0 trennt Vital und Trainingsstatistiken, ergänzt Garmin-Vollbilddetails,
   vereinheitlicht den Gesamtverbrauch und überarbeitet Suche, Kamera, Scanner,
   Plangenerator und Akzentfarben. Backend-Code und App-Symbole bleiben unverändert.
@@ -36,6 +39,9 @@ Datum: 28.12.2026.
   Setup-EXE werden über die Tag-Workflows erzeugt.
 - Android-APK und App Bundle verwenden einen dedizierten privaten
   Release-Schlüssel. Schlüsseldaten sind nicht Bestandteil des Repositories.
+- Commit, Push, Tag, GitHub-Release, native Downloads, Downloads-Hub-Verifikation
+  und Backend-Deploy sind für 2.0.0 am 30.12.2026 ausdrücklich freigegeben.
+  Play Store ist nicht freigegeben.
 - Commit, Push, Tag, Release, Backend-Deploy und Downloads-Hub wurden für
   1.6.0 am 28.12.2026 ausdrücklich freigegeben. Die Aufnahme des portablen ZIP
   in den Downloads-Hub war bereits am 27.12.2026 freigegeben und bestanden.
@@ -43,6 +49,46 @@ Datum: 28.12.2026.
   Verifikation sind für 1.7.0 ausdrücklich freigegeben. Kein Play-Store-Release,
   kein Backend-Deploy und keine Änderung an App-Icon oder Hub-Symbol.
 
+## Release 2.0.0: Tagesvorlagen, Verlauf und kontrollierte Erfassung
+
+- Tagesvorlagen speichern vollständige Ernährungstage einschließlich Portionen
+  und Nährwerten. Anwenden erzeugt neue Tagebucheinträge, ohne Quelle oder
+  bereits angewendete Tage zu verändern. Löschen und Sync sind enthalten.
+- Lokales Drift-Schema 5 und PostgreSQL-Schema 5 ergänzen die Tagesvorlagen
+  additiv. Die isolierte Produktionskopie migrierte von Schema 4 auf 5 mit 23
+  auf 25 Tabellen. Alle 23 Bestandszählungen und insgesamt 777 Zeilen blieben
+  erhalten, der Wiederholungslauf war idempotent.
+- Sync-v2-Vorlagen und Löschaufträge werden auf derselben Verbindung
+  transaktional geschrieben. Unit-Tests sowie reale PostgreSQL-COMMIT- und
+  ROLLBACK-Proben verhindern leere oder partielle Vorlagen nach einem Fehler.
+- Eigener Gewichtsverlauf für 30 Tage, 90 Tage und zwölf Monate verwendet nur
+  gespeicherte KoerperLogs. Fehlende Messtage werden nicht interpoliert.
+- Trainingslast ist das Volumen aus Gewicht × Wiederholungen erledigter lokaler
+  Sätze. Offene und unplausible Sätze sind ausgeschlossen, Formel und Zählung
+  sind sichtbar. Es werden keine Garmin-Lastwerte erfunden.
+- Die Schlafübersicht zeigt Dauer, Score, Qualität, Tief-, Leicht-, REM- und
+  Wachphasen sowie Nachtwerte. Fehlende Werte bleiben als fehlend kenntlich.
+- GPS-Tracking besitzt kontrollierte Bereit-, Aktiv-, Pause-, Fehler- und
+  Speicherzustände. Einstellungen verwenden sechs Gruppen und responsive
+  Master-Detail-Navigation. Eine gemeinsame Dialoghülle sichert lange Inhalte
+  und erreichbare Aktionen. Karten verwenden einheitlich 10 px Kontur.
+- Foto-Analyse prüft JPEG, PNG und WebP anhand der Bytesignatur, Base64 und
+  Dateigröße. App und Server besitzen abgestimmte Timeouts. Standardmodell ist
+  mistral-small-latest, konfigurierbar über VISION_MODEL und VISION_TIMEOUT_MS.
+- Verifikation: 42/42 Flutter-Testdateien getrennt mit 212 Tests und 0
+  übersprungen; Analyse 0 Errors, 0 Warnings, 206 nicht fatale Infos. Zwei
+  visuelle Läufe mit jeweils 484 Tests und 832 stabilen Golden-Hashes.
+- Alle 332 neuen oder geänderten Goldens wurden einzeln klassifiziert und in
+  zwei Runden tatsächlich sichtgeprüft. Alle 500 unveränderten Dateien sind
+  durch Kontaktbögen oder ältere Sichtnachweise abgedeckt.
+- Backend: frisches npm ci, Check, Build, 74/74 Tests und npm audit mit 0
+  Schwachstellen. Actionlint, git diff --check und Gitleaks ohne Befund.
+- Nativer Barcode-Test auf dem Android-Emulator mit EAN 4006381333931 sowie
+  Kamera, Doppel-Detection, Produktsuche, Portionsdialog, Abbruch, Rescan und
+  Speichern bestanden. Dies ist kein physischer Gerätetest.
+- Offen bleiben physische Android-/Windows-Tests einschließlich Installation
+  und Updatepfad, echte Android-Benachrichtigung, echter Garmin-Login/MFA/
+  Livetest, reale Netzwerkwiederholung und formale Fokus-/Tastaturprüfung.
 
 ## Release 1.7.0: Vital, Statistiken und zuverlässige Erfassung
 
@@ -120,10 +166,10 @@ Datum: 28.12.2026.
 - Adaptive, regelbasierte Empfehlungen nach Training mit Schlaf, Muskelkater,
   Schmerzen und Satzleistung einschließlich Progressive Overload und Deload.
 - Ernährungstagebuch mit zentraler Erfassung, deterministischem Mengenparser,
-  Bearbeiten, Verschieben, Löschen, Mikro-Nährstoffen, Portionen und
-  Mahlzeitenvorlagen.
-- Reale dateibasierte Drift-Migrationen bis zum lokalen Schema 4 sowie additive
-  Postgres-Migrationen bis Version 4 mit Update-, Delete- und Tombstone-Sync.
+  Bearbeiten, Verschieben, Löschen, Mikro-Nährstoffen, Portionen, Mahlzeiten-
+  und Tagesvorlagen einschließlich Synchronisation.
+- Reale dateibasierte Drift-Migrationen bis zum lokalen Schema 5 sowie additive
+  Postgres-Migrationen bis Version 5 mit Update-, Delete- und Tombstone-Sync.
 - Garmin-Sync mit Endpunktberichten, inkrementeller Historie, begrenzten
   Aktivitätsdetails und bestandsschonender Persistenz. Technischer Abbruch,
   fachlicher Teilausfall und vollständiger Erfolg werden getrennt angezeigt.
@@ -233,10 +279,11 @@ Datum: 28.12.2026.
 
 - Installation und nativer Laufzeittest auf Tims physischem Android-Gerät,
   einschließlich des Updatepfads ab gleich signierten Builds.
+- Echte Android-Benachrichtigung auf physischer Hardware.
 - Nativer Windows-Laufzeittest für portables ZIP und Setup auf physischer Hardware.
 - Echter Garmin-Livetest und fachliche Abnahme mit freiwilliger Anmeldung durch Tim.
 - Formale Kontrast-, Fokus- und Tastaturprüfung sowie echte Netzwerkwiederholung.
-- Restliche fachliche Abnahme aus PLAN-2.0. Release 1.2.0 ist kein abgeschlossener
-  2.0-Release.
+- Die visuelle Suite und der native Emulator-Barcode-Test ersetzen nicht die
+  oben genannten physischen Geräte-, Benachrichtigungs- und Livetests.
 - Fachlich weiterhin offen: Strava-Export, vollständiger mehrgeräteübergreifender
   Pull und Konfliktlösung, Play-Store-Freigabe und Apple-Plattform.

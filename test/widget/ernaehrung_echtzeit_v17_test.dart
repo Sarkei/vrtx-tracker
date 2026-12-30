@@ -26,7 +26,10 @@ const _online = {
 class _FakeImagePicker extends ImagePicker {
   int aufrufe = 0;
   ImageSource? quelle;
+  final quellen = <ImageSource>[];
+  int? abbrechenBeiAufruf;
   bool fehler = false;
+  Uint8List bytes = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0]);
 
   @override
   Future<XFile?> pickImage({
@@ -39,11 +42,47 @@ class _FakeImagePicker extends ImagePicker {
   }) async {
     aufrufe++;
     quelle = source;
+    quellen.add(source);
+    if (abbrechenBeiAufruf == aufrufe) return null;
     if (fehler) throw StateError('Kamera verweigert');
-    return XFile.fromData(
-      Uint8List.fromList([1, 2, 3]),
-      name: 'foto.jpg',
-      mimeType: 'image/jpeg',
+    return XFile.fromData(bytes, name: 'foto.jpg', mimeType: 'image/jpeg');
+  }
+}
+
+class _NavHost extends StatefulWidget {
+  final Widget Function() ziel;
+
+  const _NavHost({required this.ziel});
+
+  @override
+  State<_NavHost> createState() => _NavHostState();
+}
+
+class _NavHostState extends State<_NavHost> {
+  bool? ergebnis;
+
+  Future<void> _oeffnen() async {
+    final wert = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => widget.ziel()));
+    if (mounted) setState(() => ergebnis = wert);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(ergebnis == null ? 'Kein Ergebnis' : 'Ergebnis: $ergebnis'),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _oeffnen,
+              child: const Text('Erfassung öffnen'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -99,6 +138,26 @@ ApiClient _api(Future<http.Response> Function(http.Request) handler) {
   api.konfiguriere(url: 'https://vrtx.test', token: 'test-token');
   return api;
 }
+
+http.Response _fotoAntwort() => http.Response(
+  jsonEncode({
+    'gerichte': [
+      {
+        'name': 'Ofengemüse mit Kartoffeln und Kräuterquark',
+        'menge_g': 350,
+        'kcal': 420,
+        'eiweiss_g': 18,
+        'kohlenhydrate_g': 45,
+        'fett_g': 16,
+        'ballaststoffe_g': 9,
+        'zucker_g': 8,
+        'salz_g': 1.2,
+      },
+    ],
+    'hinweis': 'Die Nährwerte sind eine Schätzung.',
+  }),
+  200,
+);
 
 http.Response _suchAntwort(String name) => http.Response(
   jsonEncode({
@@ -262,16 +321,235 @@ void main() {
       expect(picker.aufrufe, 1);
       expect(picker.quelle, ImageSource.camera);
       expect(anfragen.single.url.path, '/api/ernaehrung/foto');
+      final fotoBody = jsonDecode(anfragen.single.body) as Map<String, dynamic>;
+      expect(fotoBody['mimeType'], 'image/jpeg');
       await tester.pump();
       expect(picker.aufrufe, 1);
+      expect(
+        find.textContaining('Auf dem Foto wurde kein Gericht erkannt'),
+        findsOneWidget,
+      );
+      expect(find.text('Foto aufnehmen'), findsOneWidget);
 
       picker.fehler = true;
       await tester.tap(find.text('Foto aufnehmen'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 20));
       expect(picker.aufrufe, 2);
-      expect(find.textContaining('Kamera verweigert'), findsOneWidget);
+      expect(
+        find.textContaining('Das Foto konnte nicht verarbeitet werden'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Kamera verweigert'), findsNothing);
       expect(find.text('Foto aufnehmen'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await _aufraeumen(tester);
+    },
+  );
+
+  testWidgets(
+    'Foto speichert Nährwerte im Tagebuch und meldet das Ergebnis zurück',
+    (tester) async {
+      final db = AppDb(NativeDatabase.memory());
+      addTearDown(db.close);
+      final anfragen = <http.Request>[];
+      final api = _api((request) async {
+        anfragen.add(request);
+        if (request.url.path == '/api/ernaehrung/foto') return _fotoAntwort();
+        if (request.url.path == '/api/sync/ernaehrung') {
+          return http.Response('{}', 200);
+        }
+        return http.Response('{}', 404);
+      });
+      addTearDown(api.dispose);
+      final picker = _FakeImagePicker();
+      await _pumpen(
+        tester,
+        _NavHost(
+          ziel: () => HinzufuegenScreen(
+            weg: 'foto',
+            mahlzeit: 'abendessen',
+            datum: DateTime.utc(2026, 12, 27),
+            imagePicker: picker,
+          ),
+        ),
+        db,
+        api,
+        settle: false,
+      );
+
+      await tester.tap(find.text('Erfassung öffnen'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump();
+      expect(
+        find.text('Ofengemüse mit Kartoffeln und Kräuterquark'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Hinzufügen'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ergebnis: true'), findsOneWidget);
+      final eintraege = await db.select(db.diaryEntries).get();
+      expect(eintraege, hasLength(1));
+      final eintrag = eintraege.single;
+      expect(eintrag.name, 'Ofengemüse mit Kartoffeln und Kräuterquark');
+      expect(eintrag.mahlzeit, 'abendessen');
+      expect(eintrag.tagYmd, '2026-12-27');
+      expect(eintrag.gramm, 350);
+      expect(eintrag.kcal, 420);
+      expect(eintrag.eiweiss, 18);
+      expect(eintrag.kohlenhydrate, 45);
+      expect(eintrag.fett, 16);
+      expect(eintrag.ballaststoffe, 9);
+      expect(eintrag.zucker, 8);
+      expect(eintrag.salz, 1.2);
+      expect(eintrag.synced, isTrue);
+      expect(
+        anfragen.map((r) => r.url.path),
+        containsAll(['/api/ernaehrung/foto', '/api/sync/ernaehrung']),
+      );
+      expect(tester.takeException(), isNull);
+      await _aufraeumen(tester);
+    },
+  );
+
+  testWidgets('Kameraabbruch erlaubt die Wiederholung über die Galerie', (
+    tester,
+  ) async {
+    final db = AppDb(NativeDatabase.memory());
+    addTearDown(db.close);
+    final anfragen = <http.Request>[];
+    final api = _api((request) async {
+      anfragen.add(request);
+      return _fotoAntwort();
+    });
+    addTearDown(api.dispose);
+    final picker = _FakeImagePicker()..abbrechenBeiAufruf = 1;
+    await _pumpen(
+      tester,
+      _NavHost(
+        ziel: () => HinzufuegenScreen(
+          weg: 'foto',
+          mahlzeit: 'mittagessen',
+          imagePicker: picker,
+        ),
+      ),
+      db,
+      api,
+      settle: false,
+    );
+
+    await tester.tap(find.text('Erfassung öffnen'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(picker.quellen, [ImageSource.camera]);
+    expect(anfragen, isEmpty);
+    expect(find.text('Aus Galerie'), findsOneWidget);
+
+    await tester.tap(find.text('Aus Galerie'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump();
+    expect(picker.quellen, [ImageSource.camera, ImageSource.gallery]);
+    expect(anfragen, hasLength(1));
+    expect(
+      find.text('Ofengemüse mit Kartoffeln und Kräuterquark'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+    await _aufraeumen(tester);
+  });
+
+  testWidgets(
+    'Barcode speichert die geänderte Portion und schließt die Erfassung',
+    (tester) async {
+      final db = AppDb(NativeDatabase.memory());
+      addTearDown(db.close);
+      final anfragen = <http.Request>[];
+      final api = _api((request) async {
+        anfragen.add(request);
+        if (request.url.path.contains('/api/ernaehrung/barcode/')) {
+          return http.Response(
+            jsonEncode({
+              'lebensmittel': {
+                'name': 'Riegel',
+                'kcal100': 450,
+                'eiweiss100': 20,
+                'kohlen100': 60,
+                'fett100': 15,
+                'portionG': 50,
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/sync/ernaehrung') {
+          return http.Response('{}', 200);
+        }
+        return http.Response('{}', 404);
+      });
+      addTearDown(api.dispose);
+      final controller = _FakeScannerController();
+      addTearDown(() {
+        if (!controller.disposed) controller.dispose();
+      });
+      await _pumpen(
+        tester,
+        _NavHost(
+          ziel: () => HinzufuegenScreen(
+            weg: 'scan',
+            mahlzeit: 'snack',
+            datum: DateTime.utc(2026, 12, 27),
+            scannerController: controller,
+          ),
+        ),
+        db,
+        api,
+        settle: false,
+      );
+
+      await tester.tap(find.text('Erfassung öffnen'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 30));
+      final scanner = tester.widget<MobileScanner>(
+        find.byKey(const Key('barcode_scanner')),
+      );
+      scanner.onDetect!(
+        const BarcodeCapture(barcodes: [Barcode(rawValue: '4006381333931')]),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
+      await tester.pump();
+      expect(find.text('Riegel'), findsOneWidget);
+      expect(controller.stops, 1);
+
+      await tester.enterText(find.byType(TextFormField), '75');
+      await tester.tap(find.widgetWithText(FilledButton, 'Hinzufügen'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ergebnis: true'), findsOneWidget);
+      final eintraege = await db.select(db.diaryEntries).get();
+      expect(eintraege, hasLength(1));
+      expect(eintraege.single.name, 'Riegel');
+      expect(eintraege.single.gramm, 75);
+      expect(eintraege.single.kcal, 337.5);
+      expect(eintraege.single.eiweiss, 15);
+      expect(eintraege.single.kohlenhydrate, 45);
+      expect(eintraege.single.fett, 11.25);
+      expect(eintraege.single.synced, isTrue);
+      expect(controller.starts, 1);
+      expect(controller.stops, 1);
+      expect(
+        anfragen.map((r) => r.url.path),
+        containsAll([
+          '/api/ernaehrung/barcode/4006381333931',
+          '/api/sync/ernaehrung',
+        ]),
+      );
       expect(tester.takeException(), isNull);
       await _aufraeumen(tester);
     },
@@ -453,4 +731,119 @@ void main() {
     expect(tester.takeException(), isNull);
     await _aufraeumen(tester);
   });
+
+  testWidgets(
+    'Foto mit unbekanntem Format wird vor dem Serveraufruf abgelehnt',
+    (tester) async {
+      final db = AppDb(NativeDatabase.memory());
+      addTearDown(db.close);
+      final anfragen = <http.Request>[];
+      final api = _api((request) async {
+        anfragen.add(request);
+        return http.Response(jsonEncode({'gerichte': []}), 200);
+      });
+      addTearDown(api.dispose);
+      final picker = _FakeImagePicker()..bytes = Uint8List.fromList([1, 2, 3]);
+      await _pumpen(
+        tester,
+        HinzufuegenScreen(
+          weg: 'foto',
+          mahlzeit: 'mittagessen',
+          imagePicker: picker,
+        ),
+        db,
+        api,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(anfragen, isEmpty);
+      expect(find.textContaining('JPEG, PNG oder WebP'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await _aufraeumen(tester);
+    },
+  );
+
+  testWidgets(
+    'Scanner sperrt Doppel-Detection und scannt nach Abbruch erneut',
+    (tester) async {
+      final db = AppDb(NativeDatabase.memory());
+      addTearDown(db.close);
+      final gate = Completer<http.Response>();
+      final anfragen = <http.Request>[];
+      final api = _api((request) async {
+        anfragen.add(request);
+        return gate.future;
+      });
+      addTearDown(api.dispose);
+      final controller = _FakeScannerController();
+      addTearDown(() {
+        if (!controller.disposed) controller.dispose();
+      });
+      await _pumpen(
+        tester,
+        HinzufuegenScreen(
+          weg: 'scan',
+          mahlzeit: 'snack',
+          scannerController: controller,
+        ),
+        db,
+        api,
+        settle: false,
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      final scanner = tester.widget<MobileScanner>(
+        find.byKey(const Key('barcode_scanner')),
+      );
+      void detect() {
+        scanner.onDetect!(
+          const BarcodeCapture(barcodes: [Barcode(rawValue: '4006381333931')]),
+        );
+      }
+
+      detect();
+      detect();
+      await tester.pump();
+      expect(anfragen, hasLength(1));
+      expect(controller.stops, 1);
+      expect(controller.starts, 1);
+
+      gate.complete(
+        http.Response(
+          jsonEncode({
+            'lebensmittel': {'name': 'Riegel', 'kcal100': 450, 'portionG': 50},
+          }),
+          200,
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
+      await tester.pump();
+      expect(find.text('Riegel'), findsOneWidget);
+      expect(controller.starts, 1);
+
+      detect();
+      await tester.pump();
+      expect(anfragen, hasLength(1));
+      expect(controller.starts, 1);
+
+      await tester.tap(find.text('Abbrechen'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(controller.starts, 2);
+
+      detect();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
+      await tester.pump();
+      expect(anfragen, hasLength(2));
+      expect(controller.stops, 2);
+      expect(find.text('Riegel'), findsOneWidget);
+      await tester.tap(find.text('Abbrechen'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(controller.starts, 3);
+      expect(tester.takeException(), isNull);
+      await _aufraeumen(tester);
+    },
+  );
 }

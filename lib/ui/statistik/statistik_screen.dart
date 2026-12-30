@@ -13,6 +13,7 @@ import '../einstellungen/einstellungen_action.dart';
 import '../shell.dart';
 import '../widgets/werte_verlauf.dart';
 import 'muskelkarte.dart';
+import 'trainingslast_karte.dart';
 
 /// Ausschliesslich Trainingsauswertung. Garmin-Gesundheitswerte liegen in Vital.
 class StatistikScreen extends ConsumerStatefulWidget {
@@ -93,6 +94,8 @@ class _StatistikScreenState extends ConsumerState<StatistikScreen> {
                     'Summe abgeschlossener Trainingseinheiten pro Kalendertag.',
                 werte: tagewerte,
               ),
+              const SizedBox(height: 12),
+              TrainingslastKarte(tage: _bereich),
               const SizedBox(height: 12),
               _WochenKarte(einheiten: fenster),
               const VrtxAbschnitt(

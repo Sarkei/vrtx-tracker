@@ -1,9 +1,83 @@
 /**
  * Foto-Analyse von Gerichten über ein OpenAI-kompatibles Vision-Modell
- * (Standard: Mistral Pixtral, konfigurierbar über die Umgebung). Der Server
+ * (Standard: Mistral Small, konfigurierbar über die Umgebung). Der Server
  * erzwingt ein striktes JSON-Schema und normalisiert die Antwort.
  */
+import { Buffer } from 'node:buffer';
 import type { Konfig } from './config.js';
+
+export const ERLAUBTE_BILD_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export type BildMimeType = (typeof ERLAUBTE_BILD_MIME_TYPES)[number];
+
+export function bildDataUri(bildBase64: string, mimeType: BildMimeType): string {
+  return `data:${mimeType};base64,${bildBase64}`;
+}
+
+export function pruefeBildBase64(
+  bildBase64: string,
+  deklarierterMimeType?: string,
+): BildMimeType {
+  const normalisiert = bildBase64.trim();
+  if (
+    !normalisiert ||
+    normalisiert.length % 4 !== 0 ||
+    !/^[A-Za-z0-9+/]*={0,2}$/.test(normalisiert)
+  ) {
+    throw new Error('Das Foto konnte nicht gelesen werden. Bitte wähle es erneut aus.');
+  }
+  const bytes = Buffer.from(normalisiert, 'base64');
+  if (bytes.toString('base64') !== normalisiert) {
+    throw new Error('Das Foto konnte nicht gelesen werden. Bitte wähle es erneut aus.');
+  }
+  if (bytes.length > 15_000_000) {
+    throw new Error('Das Foto ist zu groß. Bitte verwende ein kleineres Bild.');
+  }
+
+  let erkannt: BildMimeType | null = null;
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    erkannt = 'image/jpeg';
+  } else if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
+    bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a
+  ) {
+    erkannt = 'image/png';
+  } else if (
+    bytes.length >= 12 &&
+    bytes.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    bytes.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    erkannt = 'image/webp';
+  }
+  if (!erkannt) {
+    throw new Error('Das Bildformat wird nicht unterstützt. Bitte verwende JPEG, PNG oder WebP.');
+  }
+  if (deklarierterMimeType && deklarierterMimeType !== erkannt) {
+    throw new Error('Die Bilddatei entspricht nicht dem angegebenen Format. Bitte wähle das Foto erneut aus.');
+  }
+  return erkannt;
+}
+
+async function sendeVisionAnfrage(
+  konfig: Konfig,
+  init: { method: string; headers: Record<string, string>; body: string },
+) {
+  const controller = new AbortController();
+  const zeitgeber = setTimeout(
+    () => controller.abort(),
+    konfig.vision.timeoutMs ?? 110000,
+  );
+  try {
+    return await fetch(konfig.vision.url, { ...init, signal: controller.signal });
+  } catch (fehler) {
+    if (controller.signal.aborted) {
+      throw new Error('Das Vision-Modell hat nicht rechtzeitig geantwortet. Bitte versuche es erneut.');
+    }
+    throw fehler;
+  } finally {
+    clearTimeout(zeitgeber);
+  }
+}
 
 export interface VisionGericht {
   name: string;
@@ -69,6 +143,7 @@ export async function analysiereFoto(
   bildBase64: string,
   konfig: Konfig,
   nutzerHinweis?: string | null,
+  mimeType: BildMimeType = 'image/jpeg',
 ): Promise<VisionErgebnis> {
   if (!konfig.vision.key) {
     throw new Error('VISION_API_KEY ist nicht konfiguriert.');
@@ -76,7 +151,7 @@ export async function analysiereFoto(
   const nutzerText =
     'Analysiere dieses Gericht.' +
     (nutzerHinweis ? ` Nutzerhinweis: ${nutzerHinweis}` : '');
-  const res = await fetch(konfig.vision.url, {
+  const res = await sendeVisionAnfrage(konfig, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -94,7 +169,7 @@ export async function analysiereFoto(
             { type: 'text', text: nutzerText },
             {
               type: 'image_url',
-              image_url: { url: `data:image/jpeg;base64,${bildBase64}` },
+              image_url: { url: bildDataUri(bildBase64, mimeType) },
             },
           ],
         },
@@ -102,10 +177,7 @@ export async function analysiereFoto(
     }),
   });
   if (!res.ok) {
-    const body = await res.text().catch(() => '');
-    throw new Error(
-      `Vision-Modell antwortete mit ${res.status}${body ? `: ${body.slice(0, 200)}` : '.'}`,
-    );
+    throw new Error(`Vision-Modell antwortete mit ${res.status}. Bitte versuche es später erneut.`);
   }
   const daten = (await res.json()) as {
     choices?: Array<{ message?: { content?: string } }>;
@@ -163,6 +235,7 @@ export async function analysiereKfaFoto(
   bildBase64: string,
   konfig: Konfig,
   kontext?: { groesseCm?: number; gewichtKg?: number; alter?: number; geschlecht?: string } | null,
+  mimeType: BildMimeType = 'image/jpeg',
 ): Promise<KfaErgebnis> {
   if (!konfig.vision.key) {
     throw new Error('VISION_API_KEY ist nicht konfiguriert.');
@@ -174,7 +247,7 @@ export async function analysiereKfaFoto(
     if (kontext.alter) teile.push('Alter: ' + kontext.alter + ' Jahre.');
     if (kontext.geschlecht) teile.push('Geschlecht: ' + kontext.geschlecht + '.');
   }
-  const res = await fetch(konfig.vision.url, {
+  const res = await sendeVisionAnfrage(konfig, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -192,7 +265,7 @@ export async function analysiereKfaFoto(
             { type: 'text', text: teile.join(' ') },
             {
               type: 'image_url',
-              image_url: { url: 'data:image/jpeg;base64,' + bildBase64 },
+              image_url: { url: bildDataUri(bildBase64, mimeType) },
             },
           ],
         },
@@ -200,10 +273,7 @@ export async function analysiereKfaFoto(
     }),
   });
   if (!res.ok) {
-    const body = await res.text().catch(() => '');
-    throw new Error(
-      'Vision-Modell antwortete mit ' + res.status + (body ? ': ' + body.slice(0, 200) : '.'),
-    );
+    throw new Error('Vision-Modell antwortete mit ' + res.status + '. Bitte versuche es später erneut.');
   }
   const daten = (await res.json()) as {
     choices?: Array<{ message?: { content?: string } }>;

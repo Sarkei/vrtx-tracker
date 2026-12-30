@@ -1,6 +1,6 @@
 {
   "name": "vrtx-tracker-server",
-  "version": "1.6.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "description": "Backend des VRTX Tracker: Garmin-Sync, Ernährung, Foto-Analyse, Synchronisierung.",

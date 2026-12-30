@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:clock/clock.dart';
+
 import '../../core/util.dart';
 import '../../data/db.dart';
 import '../../state/app_state.dart';
@@ -21,8 +22,9 @@ Future<void> diaryEntryBearbeiten(
   );
   if (ergebnis == null || !context.mounted) return;
   final db = ref.read(dbProvider);
-  await (db.update(db.diaryEntries)..where((t) => t.id.equals(eintrag.id)))
-      .write(
+  await (db.update(
+    db.diaryEntries,
+  )..where((t) => t.id.equals(eintrag.id))).write(
     DiaryEntriesCompanion(
       tagYmd: Value(ymd(ergebnis.datum)),
       mahlzeit: Value(ergebnis.mahlzeit),
@@ -43,9 +45,8 @@ Future<void> diaryEntryBearbeiten(
   );
   unawaited(pushUngesichert(ref));
   if (context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Eintrag aktualisiert.')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Eintrag aktualisiert.')));
   }
 }
 
@@ -56,16 +57,18 @@ Future<void> diaryEntryLoeschen(
 ) async {
   final bestaetigt = await showDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => VrtxAlertDialog(
       title: const Text('Eintrag löschen?'),
       content: Text('„${eintrag.name}“ wird aus dem Tagebuch entfernt.'),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Abbrechen')),
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Abbrechen'),
+        ),
         FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Löschen')),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Löschen'),
+        ),
       ],
     ),
   );
@@ -73,8 +76,9 @@ Future<void> diaryEntryLoeschen(
   final db = ref.read(dbProvider);
   final jetzt = clock.now();
   await db.transaction(() async {
-    await (db.update(db.diaryEntries)..where((t) => t.id.equals(eintrag.id)))
-        .write(
+    await (db.update(
+      db.diaryEntries,
+    )..where((t) => t.id.equals(eintrag.id))).write(
       DiaryEntriesCompanion(
         deletedAt: Value(jetzt),
         updatedAt: Value(jetzt),
@@ -148,15 +152,17 @@ class _DiaryEntryDialogState extends State<_DiaryEntryDialog> {
     final e = widget.eintrag;
     _name = TextEditingController(text: e.name);
     _gramm = TextEditingController(text: e.gramm?.toString() ?? '');
-    _portionAmount =
-        TextEditingController(text: e.portionAmount?.toString() ?? '');
+    _portionAmount = TextEditingController(
+      text: e.portionAmount?.toString() ?? '',
+    );
     _portionUnit = TextEditingController(text: e.portionUnit ?? '');
     _kcal = TextEditingController(text: e.kcal.toString());
     _eiweiss = TextEditingController(text: e.eiweiss?.toString() ?? '');
     _kh = TextEditingController(text: e.kohlenhydrate?.toString() ?? '');
     _fett = TextEditingController(text: e.fett?.toString() ?? '');
-    _ballaststoffe =
-        TextEditingController(text: e.ballaststoffe?.toString() ?? '');
+    _ballaststoffe = TextEditingController(
+      text: e.ballaststoffe?.toString() ?? '',
+    );
     _zucker = TextEditingController(text: e.zucker?.toString() ?? '');
     _salz = TextEditingController(text: e.salz?.toString() ?? '');
     _datum = DateTime.tryParse(e.tagYmd) ?? clock.now();
@@ -176,15 +182,18 @@ class _DiaryEntryDialogState extends State<_DiaryEntryDialog> {
       _fett,
       _ballaststoffe,
       _zucker,
-      _salz
+      _salz,
     ]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  TextFormField _feld(TextEditingController controller, String label,
-      {bool erforderlich = false}) {
+  TextFormField _feld(
+    TextEditingController controller,
+    String label, {
+    bool erforderlich = false,
+  }) {
     return TextFormField(
       controller: controller,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -206,136 +215,151 @@ class _DiaryEntryDialogState extends State<_DiaryEntryDialog> {
   void _speichern() {
     if (_formKey.currentState?.validate() != true) return;
     Navigator.pop(
-        context,
-        _DiaryEditResult(
-          datum: _datum,
-          mahlzeit: _mahlzeit,
-          name: _name.text.trim(),
-          gramm: _zahl(_gramm.text),
-          portionAmount: _zahl(_portionAmount.text),
-          portionUnit: _portionUnit.text.trim().isEmpty
-              ? null
-              : _portionUnit.text.trim(),
-          kcal: _zahl(_kcal.text) ?? 0,
-          eiweiss: _zahl(_eiweiss.text),
-          kohlenhydrate: _zahl(_kh.text),
-          fett: _zahl(_fett.text),
-          ballaststoffe: _zahl(_ballaststoffe.text),
-          zucker: _zahl(_zucker.text),
-          salz: _zahl(_salz.text),
-        ));
+      context,
+      _DiaryEditResult(
+        datum: _datum,
+        mahlzeit: _mahlzeit,
+        name: _name.text.trim(),
+        gramm: _zahl(_gramm.text),
+        portionAmount: _zahl(_portionAmount.text),
+        portionUnit: _portionUnit.text.trim().isEmpty
+            ? null
+            : _portionUnit.text.trim(),
+        kcal: _zahl(_kcal.text) ?? 0,
+        eiweiss: _zahl(_eiweiss.text),
+        kohlenhydrate: _zahl(_kh.text),
+        fett: _zahl(_fett.text),
+        ballaststoffe: _zahl(_ballaststoffe.text),
+        zucker: _zahl(_zucker.text),
+        salz: _zahl(_salz.text),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return VrtxAlertDialog(
       title: const Text('Eintrag bearbeiten'),
       content: LayoutBuilder(
         builder: (context, constraints) {
-          final verfuegbar =
-              constraints.maxWidth.isFinite ? constraints.maxWidth : 520.0;
+          final verfuegbar = constraints.maxWidth.isFinite
+              ? constraints.maxWidth
+              : 520.0;
           final breite = verfuegbar < 520 ? verfuegbar : 520.0;
           final feldBreite = breite >= 472 ? 230.0 : breite;
           return SizedBox(
             width: breite,
             child: Form(
               key: _formKey,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextFormField(
-                      controller: _name,
-                      decoration: const InputDecoration(labelText: 'Name'),
-                      validator: (wert) =>
-                          (wert?.trim().isEmpty ?? true) ? 'Name fehlt.' : null,
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: [
-                        SizedBox(
-                          width: feldBreite,
-                          child: DropdownButtonFormField<String>(
-                            initialValue: _mahlzeit,
-                            isExpanded: true,
-                            decoration:
-                                const InputDecoration(labelText: 'Mahlzeit'),
-                            items: [
-                              for (final m in mahlzeiten)
-                                DropdownMenuItem(
-                                    value: m,
-                                    child: Text(mahlzeitNamen[m] ?? m)),
-                            ],
-                            onChanged: (wert) =>
-                                setState(() => _mahlzeit = wert ?? _mahlzeit),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: _name,
+                    decoration: const InputDecoration(labelText: 'Name'),
+                    validator: (wert) =>
+                        (wert?.trim().isEmpty ?? true) ? 'Name fehlt.' : null,
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      SizedBox(
+                        width: feldBreite,
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _mahlzeit,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Mahlzeit',
+                          ),
+                          items: [
+                            for (final m in mahlzeiten)
+                              DropdownMenuItem(
+                                value: m,
+                                child: Text(mahlzeitNamen[m] ?? m),
+                              ),
+                          ],
+                          onChanged: (wert) =>
+                              setState(() => _mahlzeit = wert ?? _mahlzeit),
+                        ),
+                      ),
+                      SizedBox(
+                        width: feldBreite,
+                        child: OutlinedButton.icon(
+                          onPressed: _datumWaehlen,
+                          icon: const Icon(Icons.calendar_today_outlined),
+                          label: Text(ymd(_datum)),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      SizedBox(
+                        width: feldBreite,
+                        child: _feld(_gramm, 'Gramm'),
+                      ),
+                      SizedBox(
+                        width: feldBreite,
+                        child: _feld(_portionAmount, 'Portionsmenge'),
+                      ),
+                      SizedBox(
+                        width: feldBreite,
+                        child: TextFormField(
+                          controller: _portionUnit,
+                          decoration: const InputDecoration(
+                            labelText: 'Einheit',
+                            isDense: true,
                           ),
                         ),
-                        SizedBox(
-                          width: feldBreite,
-                          child: OutlinedButton.icon(
-                            onPressed: _datumWaehlen,
-                            icon: const Icon(Icons.calendar_today_outlined),
-                            label: Text(ymd(_datum)),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: [
-                        SizedBox(
-                            width: feldBreite, child: _feld(_gramm, 'Gramm')),
-                        SizedBox(
-                            width: feldBreite,
-                            child: _feld(_portionAmount, 'Portionsmenge')),
-                        SizedBox(
-                          width: feldBreite,
-                          child: TextFormField(
-                            controller: _portionUnit,
-                            decoration: const InputDecoration(
-                                labelText: 'Einheit', isDense: true),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    _feld(_kcal, 'Kalorien in kcal', erforderlich: true),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: [
-                        SizedBox(
-                            width: feldBreite,
-                            child: _feld(_eiweiss, 'Eiweiß g')),
-                        SizedBox(
-                            width: feldBreite,
-                            child: _feld(_kh, 'Kohlenhydrate g')),
-                        SizedBox(
-                            width: feldBreite, child: _feld(_fett, 'Fett g')),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: [
-                        SizedBox(
-                            width: feldBreite,
-                            child: _feld(_ballaststoffe, 'Ballaststoffe g')),
-                        SizedBox(
-                            width: feldBreite,
-                            child: _feld(_zucker, 'Zucker g')),
-                        SizedBox(
-                            width: feldBreite, child: _feld(_salz, 'Salz g')),
-                      ],
-                    ),
-                  ],
-                ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  _feld(_kcal, 'Kalorien in kcal', erforderlich: true),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      SizedBox(
+                        width: feldBreite,
+                        child: _feld(_eiweiss, 'Eiweiß g'),
+                      ),
+                      SizedBox(
+                        width: feldBreite,
+                        child: _feld(_kh, 'Kohlenhydrate g'),
+                      ),
+                      SizedBox(
+                        width: feldBreite,
+                        child: _feld(_fett, 'Fett g'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      SizedBox(
+                        width: feldBreite,
+                        child: _feld(_ballaststoffe, 'Ballaststoffe g'),
+                      ),
+                      SizedBox(
+                        width: feldBreite,
+                        child: _feld(_zucker, 'Zucker g'),
+                      ),
+                      SizedBox(
+                        width: feldBreite,
+                        child: _feld(_salz, 'Salz g'),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           );
@@ -343,8 +367,9 @@ class _DiaryEntryDialogState extends State<_DiaryEntryDialog> {
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Abbrechen')),
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Abbrechen'),
+        ),
         FilledButton(onPressed: _speichern, child: const Text('Speichern')),
       ],
     );
@@ -360,15 +385,17 @@ Future<void> mahlzeitAlsVorlageSpeichern(
   if (eintraege.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-          content:
-              Text('Füge zuerst mindestens einen Eintrag zur Mahlzeit hinzu.')),
+        content: Text(
+          'Füge zuerst mindestens einen Eintrag zur Mahlzeit hinzu.',
+        ),
+      ),
     );
     return;
   }
   final controller = TextEditingController();
   final name = await showDialog<String>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => VrtxAlertDialog(
       title: const Text('Mahlzeit als Vorlage speichern'),
       content: TextField(
         controller: controller,
@@ -377,8 +404,9 @@ Future<void> mahlzeitAlsVorlageSpeichern(
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Abbrechen')),
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Abbrechen'),
+        ),
         FilledButton(
           onPressed: () => Navigator.pop(ctx, controller.text.trim()),
           child: const Text('Speichern'),
@@ -386,39 +414,45 @@ Future<void> mahlzeitAlsVorlageSpeichern(
       ],
     ),
   );
-  unawaited(Future<void>.delayed(
-      const Duration(milliseconds: 300), controller.dispose));
+  unawaited(
+    Future<void>.delayed(const Duration(milliseconds: 300), controller.dispose),
+  );
   if (name == null || name.isEmpty || !context.mounted) return;
   final db = ref.read(dbProvider);
   final jetzt = clock.now();
   await db.transaction(() async {
-    final id =
-        await db.into(db.mealTemplates).insert(MealTemplatesCompanion.insert(
-              clientId: 'm-${jetzt.microsecondsSinceEpoch}',
-              name: name,
-              mahlzeit: mahlzeit,
-              updatedAt: Value(jetzt),
-            ));
+    final id = await db
+        .into(db.mealTemplates)
+        .insert(
+          MealTemplatesCompanion.insert(
+            clientId: 'm-${jetzt.microsecondsSinceEpoch}',
+            name: name,
+            mahlzeit: mahlzeit,
+            updatedAt: Value(jetzt),
+          ),
+        );
     for (var index = 0; index < eintraege.length; index++) {
       final e = eintraege[index];
       await db
           .into(db.mealTemplateItems)
-          .insert(MealTemplateItemsCompanion.insert(
-            templateId: id,
-            foodId: Value(e.foodId),
-            name: e.name,
-            gramm: Value(e.gramm),
-            portionAmount: Value(e.portionAmount),
-            portionUnit: Value(e.portionUnit),
-            kcal: e.kcal,
-            eiweiss: Value(e.eiweiss),
-            kohlenhydrate: Value(e.kohlenhydrate),
-            fett: Value(e.fett),
-            ballaststoffe: Value(e.ballaststoffe),
-            zucker: Value(e.zucker),
-            salz: Value(e.salz),
-            sortIndex: Value(index),
-          ));
+          .insert(
+            MealTemplateItemsCompanion.insert(
+              templateId: id,
+              foodId: Value(e.foodId),
+              name: e.name,
+              gramm: Value(e.gramm),
+              portionAmount: Value(e.portionAmount),
+              portionUnit: Value(e.portionUnit),
+              kcal: e.kcal,
+              eiweiss: Value(e.eiweiss),
+              kohlenhydrate: Value(e.kohlenhydrate),
+              fett: Value(e.fett),
+              ballaststoffe: Value(e.ballaststoffe),
+              zucker: Value(e.zucker),
+              salz: Value(e.salz),
+              sortIndex: Value(index),
+            ),
+          );
     }
   });
   unawaited(pushUngesichert(ref));
@@ -429,7 +463,10 @@ class MahlzeitenVorlagenBereich extends ConsumerWidget {
   const MahlzeitenVorlagenBereich({super.key, required this.datum});
 
   Future<void> _anwenden(
-      BuildContext context, WidgetRef ref, MahlzeitVorlageMitItems v) async {
+    BuildContext context,
+    WidgetRef ref,
+    MahlzeitVorlageMitItems v,
+  ) async {
     final ziel = await showDialog<String>(
       context: context,
       builder: (ctx) => _MahlzeitZielDialog(initial: v.vorlage.mahlzeit),
@@ -440,24 +477,28 @@ class MahlzeitenVorlagenBereich extends ConsumerWidget {
     await db.transaction(() async {
       for (var index = 0; index < v.items.length; index++) {
         final i = v.items[index];
-        await db.into(db.diaryEntries).insert(DiaryEntriesCompanion.insert(
-              clientId: 'e-${jetzt.microsecondsSinceEpoch}-$index',
-              foodId: Value(i.foodId),
-              tagYmd: ymd(datum),
-              mahlzeit: ziel,
-              name: i.name,
-              gramm: Value(i.gramm),
-              portionAmount: Value(i.portionAmount),
-              portionUnit: Value(i.portionUnit),
-              kcal: i.kcal,
-              eiweiss: Value(i.eiweiss),
-              kohlenhydrate: Value(i.kohlenhydrate),
-              fett: Value(i.fett),
-              ballaststoffe: Value(i.ballaststoffe),
-              zucker: Value(i.zucker),
-              salz: Value(i.salz),
-              updatedAt: Value(jetzt),
-            ));
+        await db
+            .into(db.diaryEntries)
+            .insert(
+              DiaryEntriesCompanion.insert(
+                clientId: 'e-${jetzt.microsecondsSinceEpoch}-$index',
+                foodId: Value(i.foodId),
+                tagYmd: ymd(datum),
+                mahlzeit: ziel,
+                name: i.name,
+                gramm: Value(i.gramm),
+                portionAmount: Value(i.portionAmount),
+                portionUnit: Value(i.portionUnit),
+                kcal: i.kcal,
+                eiweiss: Value(i.eiweiss),
+                kohlenhydrate: Value(i.kohlenhydrate),
+                fett: Value(i.fett),
+                ballaststoffe: Value(i.ballaststoffe),
+                zucker: Value(i.zucker),
+                salz: Value(i.salz),
+                updatedAt: Value(jetzt),
+              ),
+            );
       }
     });
     unawaited(pushUngesichert(ref));
@@ -469,20 +510,26 @@ class MahlzeitenVorlagenBereich extends ConsumerWidget {
   }
 
   Future<void> _loeschen(
-      BuildContext context, WidgetRef ref, MahlzeitVorlageMitItems v) async {
+    BuildContext context,
+    WidgetRef ref,
+    MahlzeitVorlageMitItems v,
+  ) async {
     final bestaetigt = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => VrtxAlertDialog(
         title: const Text('Mahlzeitenvorlage löschen?'),
         content: Text(
-            '„${v.vorlage.name}“ wird entfernt. Tagebucheinträge bleiben erhalten.'),
+          '„${v.vorlage.name}“ wird entfernt. Tagebucheinträge bleiben erhalten.',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Abbrechen')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Abbrechen'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Löschen')),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Löschen'),
+          ),
         ],
       ),
     );
@@ -490,18 +537,18 @@ class MahlzeitenVorlagenBereich extends ConsumerWidget {
     final db = ref.read(dbProvider);
     final jetzt = clock.now();
     await db.transaction(() async {
-      await (db.update(db.mealTemplates)
-            ..where((t) => t.id.equals(v.vorlage.id)))
-          .write(
+      await (db.update(
+        db.mealTemplates,
+      )..where((t) => t.id.equals(v.vorlage.id))).write(
         MealTemplatesCompanion(
           deletedAt: Value(jetzt),
           updatedAt: Value(jetzt),
           synced: const Value(false),
         ),
       );
-      await (db.delete(db.mealTemplateItems)
-            ..where((t) => t.templateId.equals(v.vorlage.id)))
-          .go();
+      await (db.delete(
+        db.mealTemplateItems,
+      )..where((t) => t.templateId.equals(v.vorlage.id))).go();
       await db.tombstone('meal_template', v.vorlage.clientId);
     });
     unawaited(pushUngesichert(ref));
@@ -519,9 +566,10 @@ class MahlzeitenVorlagenBereich extends ConsumerWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const VrtxAbschnitt('Mahlzeitenvorlagen',
-                beschreibung:
-                    'Gespeicherte Kombinationen mit einem Tipp auf das ausgewählte Datum anwenden.'),
+            const VrtxAbschnitt(
+              'Mahlzeitenvorlagen',
+              beschreibung: 'Gespeicherte Kombinationen mit einem Tipp auf das ausgewählte Datum anwenden.',
+            ),
             for (final v in liste)
               Card(
                 child: ListTile(
@@ -536,9 +584,13 @@ class MahlzeitenVorlagenBereich extends ConsumerWidget {
                     },
                     itemBuilder: (_) => const [
                       PopupMenuItem(
-                          value: 'apply', child: Text('Auf Datum anwenden')),
+                        value: 'apply',
+                        child: Text('Auf Datum anwenden'),
+                      ),
                       PopupMenuItem(
-                          value: 'delete', child: Text('Vorlage löschen')),
+                        value: 'delete',
+                        child: Text('Vorlage löschen'),
+                      ),
                     ],
                   ),
                   onTap: () => _anwenden(context, ref, v),
@@ -564,7 +616,7 @@ class _MahlzeitZielDialogState extends State<_MahlzeitZielDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return VrtxAlertDialog(
       title: const Text('Zielmahlzeit wählen'),
       content: DropdownButton<String>(
         value: _ziel,
@@ -577,16 +629,17 @@ class _MahlzeitZielDialogState extends State<_MahlzeitZielDialog> {
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Abbrechen')),
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Abbrechen'),
+        ),
         FilledButton(
-            onPressed: () => Navigator.pop(context, _ziel),
-            child: const Text('Anwenden')),
+          onPressed: () => Navigator.pop(context, _ziel),
+          child: const Text('Anwenden'),
+        ),
       ],
     );
   }
 }
-
 
 double? _zahl(String text) {
   final wert = text.trim().replaceFirst(',', '.');

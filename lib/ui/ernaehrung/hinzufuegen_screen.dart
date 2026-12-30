@@ -11,7 +11,9 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'package:clock/clock.dart';
 
+import '../../core/bildformat.dart';
 import '../../core/util.dart';
+import '../../data/api.dart';
 import '../../data/db.dart';
 import '../../state/app_state.dart';
 import '../../state/settings.dart';
@@ -48,6 +50,7 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
   final _suche = TextEditingController();
   List<Map<String, dynamic>> _ergebnisse = [];
   bool _laedt = false;
+  bool _barcodeVerarbeitung = false;
   String? _fehler;
   Timer? _debounce;
   int _suchRevision = 0;
@@ -211,9 +214,14 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
             key: const Key('barcode_scanner'),
             controller: controller,
             onDetect: (capture) {
-              final code = capture.barcodes.firstOrNull?.rawValue;
-              if (code == null || _laedt) return;
-              unawaited(controller.stop());
+              final code = capture.barcodes.firstOrNull?.rawValue?.trim();
+              if (code == null ||
+                  code.isEmpty ||
+                  _laedt ||
+                  _barcodeVerarbeitung) {
+                return;
+              }
+              _barcodeVerarbeitung = true;
               unawaited(_barcodeSuchen(code));
             },
             errorBuilder: (context, error, child) => _scannerFehlerWidget(
@@ -255,21 +263,28 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
 
   Widget _scannerFehlerWidget(String text) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.no_photography_outlined, size: 48),
-            const SizedBox(height: 16),
-            Text(text, textAlign: TextAlign.center),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _scannerWiederholen,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Kamera erneut starten'),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: SizedBox(
+          key: const Key('scanner_fehler_inhalt'),
+          width: double.infinity,
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.no_photography_outlined, size: 48),
+                const SizedBox(height: 16),
+                Text(text, textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: _scannerWiederholen,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Kamera erneut starten'),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -292,8 +307,9 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
     await _scannerStarten();
   }
 
-  Future<void> _scannerStarten() async {
+  Future<void> _scannerStarten({bool trotzVerarbeitung = false}) async {
     if (_scannerStartet ||
+        (!trotzVerarbeitung && (_laedt || _barcodeVerarbeitung)) ||
         !mounted ||
         _lifecycle == AppLifecycleState.paused ||
         _lifecycle == AppLifecycleState.hidden ||
@@ -327,12 +343,21 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
   }
 
   Future<void> _barcodeSuchen(String code) async {
-    setState(() => _laedt = true);
+    if (!mounted) {
+      _barcodeVerarbeitung = false;
+      return;
+    }
+    setState(() {
+      _laedt = true;
+      _fehler = null;
+    });
     final api = ref.read(apiClientProvider);
+    var gespeichert = false;
     try {
+      await _scannerController?.stop();
       final antwort = await api.barcode(code);
       if (!mounted) return;
-      await _portionFragen(
+      gespeichert = await _portionFragen(
         name:
             (antwort['lebensmittel'] as Map?)?['name'] as String? ?? 'Produkt',
         kcal100: _d((antwort['lebensmittel'] as Map?)?['kcal100']),
@@ -350,10 +375,13 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
     } catch (e) {
       if (mounted) setState(() => _fehler = e.toString());
     } finally {
-      if (mounted) {
+      if (mounted && !gespeichert) {
         setState(() => _laedt = false);
-        if (_aktiverWeg == 'scan') unawaited(_scannerStarten());
+        if (_aktiverWeg == 'scan') {
+          await _scannerStarten(trotzVerarbeitung: true);
+        }
       }
+      _barcodeVerarbeitung = false;
     }
   }
 
@@ -367,100 +395,190 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
     if (_gerichte.isNotEmpty) {
       return _gerichteListe();
     }
-    return Center(
-      child: _fotoLaeuft
-          ? const CircularProgressIndicator()
-          : Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (_fehler != null) ...[
-                    VrtxStatusBand(art: VrtxStatusArt.fehler, text: _fehler!),
-                    const SizedBox(height: 16),
-                  ],
-                  const Text('Foto vom Gericht aufnehmen oder auswählen.'),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: _fotoMachen,
-                    icon: const Icon(Icons.photo_camera),
-                    label: const Text('Foto aufnehmen'),
-                  ),
-                  const SizedBox(height: 8),
-                  FilledButton.tonalIcon(
-                    onPressed: () => _fotoMachen(galerie: true),
-                    icon: const Icon(Icons.photo_library),
-                    label: const Text('Aus Galerie'),
-                  ),
-                ],
+    final Widget inhalt = _fotoLaeuft
+        ? const Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(height: 16),
+              Text(
+                'Foto wird geladen und analysiert …',
+                textAlign: TextAlign.center,
               ),
+            ],
+          )
+        : Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_fehler != null) ...[
+                  VrtxStatusBand(art: VrtxStatusArt.fehler, text: _fehler!),
+                  const SizedBox(height: 16),
+                ],
+                const Text(
+                  'Foto vom Gericht aufnehmen oder auswählen.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: _fotoMachen,
+                  icon: const Icon(Icons.photo_camera),
+                  label: const Text('Foto aufnehmen'),
+                ),
+                const SizedBox(height: 8),
+                FilledButton.tonalIcon(
+                  onPressed: () => _fotoMachen(galerie: true),
+                  icon: const Icon(Icons.photo_library),
+                  label: const Text('Aus Galerie'),
+                ),
+              ],
             ),
+          );
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: SizedBox(
+          key: const Key('foto_start_inhalt'),
+          width: double.infinity,
+          child: inhalt,
+        ),
+      ),
     );
   }
 
   Future<void> _fotoMachen({bool galerie = false}) async {
+    if (_fotoLaeuft || !mounted) return;
     final picker = widget.imagePicker ?? ImagePicker();
-    setState(() => _fotoLaeuft = true);
+    setState(() {
+      _fotoLaeuft = true;
+      _fehler = null;
+    });
     try {
       final datei = await picker.pickImage(
         source: galerie ? ImageSource.gallery : ImageSource.camera,
         maxWidth: 1280,
+        maxHeight: 1280,
         imageQuality: 80,
       );
       if (datei == null) return;
       final bytes = await datei.readAsBytes();
+      final mimeType = mimeTypeFuerBild(bytes);
+      if (mimeType == null) {
+        throw const ApiException(
+          ungueltigesBildFormatMeldung,
+          0,
+          'unsupported_image',
+        );
+      }
       final api = ref.read(apiClientProvider);
-      final antwort = await api.foto(base64Encode(bytes));
+      final antwort = await api.foto(base64Encode(bytes), mimeType: mimeType);
+      final gerichte = ((antwort['gerichte'] as List?) ?? [])
+          .map((g) => Map<String, dynamic>.from(g as Map))
+          .toList();
       if (!mounted) return;
       setState(() {
-        _gerichte = ((antwort['gerichte'] as List?) ?? [])
-            .map((g) => Map<String, dynamic>.from(g as Map))
-            .toList();
+        _gerichte = gerichte;
         _hinweis = antwort['hinweis'] as String?;
+        _fehler = gerichte.isEmpty
+            ? 'Auf dem Foto wurde kein Gericht erkannt. Bitte versuche es mit einem schärferen Foto erneut.'
+            : null;
       });
-    } catch (e) {
-      if (mounted) setState(() => _fehler = e.toString());
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _fehler = e.meldung);
+    } on IOException {
+      if (mounted) {
+        setState(() => _fehler = 'Foto konnte nicht gelesen werden.');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _fehler = 'Das Foto konnte nicht verarbeitet werden. Bitte versuche es erneut.';
+        });
+      }
     } finally {
       if (mounted) setState(() => _fotoLaeuft = false);
     }
   }
 
   Widget _gerichteListe() {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        if (_hinweis != null)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(_hinweis!),
+    String meta(Map<String, dynamic> g) =>
+        '${_d(g['menge_g'])?.toStringAsFixed(0) ?? '?'} g · '
+        '${_d(g['kcal'])?.toStringAsFixed(0) ?? '?'} kcal';
+
+    Widget hinzufuegen(Map<String, dynamic> g) => FilledButton(
+      onPressed: () => _eintragEinfuegen(
+        name: g['name'] as String? ?? 'Gericht',
+        gramm: _d(g['menge_g']) ?? 0,
+        kcal: _d(g['kcal']) ?? 0,
+        eiweiss: _d(g['eiweiss_g']),
+        kh: _d(g['kohlenhydrate_g']),
+        fett: _d(g['fett_g']),
+        ballaststoffe: _d(g['ballaststoffe_g']),
+        zucker: _d(g['zucker_g']),
+        salz: _d(g['salz_g']),
+      ),
+      child: const Text('Hinzufügen'),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final kompakt = constraints.maxWidth < 600;
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: ListView(
+              key: const Key('foto_ergebnis_liste'),
+              padding: const EdgeInsets.all(16),
+              children: [
+                if (_hinweis != null)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(_hinweis!),
+                    ),
+                  ),
+                for (final g in _gerichte)
+                  Card(
+                    child: kompakt
+                        ? Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  g['name'] as String? ?? 'Gericht',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  meta(g),
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                      ),
+                                ),
+                                const SizedBox(height: 12),
+                                hinzufuegen(g),
+                              ],
+                            ),
+                          )
+                        : ListTile(
+                            title: Text(g['name'] as String? ?? 'Gericht'),
+                            subtitle: Text(meta(g)),
+                            trailing: hinzufuegen(g),
+                          ),
+                  ),
+              ],
             ),
           ),
-        for (final g in _gerichte)
-          Card(
-            child: ListTile(
-              title: Text(g['name'] as String? ?? 'Gericht'),
-              subtitle: Text(
-                '${_d(g['menge_g'])?.toStringAsFixed(0) ?? '?'} g · '
-                '${_d(g['kcal'])?.toStringAsFixed(0) ?? '?'} kcal',
-              ),
-              trailing: FilledButton(
-                onPressed: () => _eintragEinfuegen(
-                  name: g['name'] as String? ?? 'Gericht',
-                  gramm: _d(g['menge_g']) ?? 0,
-                  kcal: _d(g['kcal']) ?? 0,
-                  eiweiss: _d(g['eiweiss_g']),
-                  kh: _d(g['kohlenhydrate_g']),
-                  fett: _d(g['fett_g']),
-                  ballaststoffe: _d(g['ballaststoffe_g']),
-                  zucker: _d(g['zucker_g']),
-                  salz: _d(g['salz_g']),
-                ),
-                child: const Text('Hinzufügen'),
-              ),
-            ),
-          ),
-      ],
+        );
+      },
     );
   }
 
@@ -672,7 +790,7 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
 
   /* --------------------------------------------------- Gemeinsames */
 
-  Future<void> _portionFragen({
+  Future<bool> _portionFragen({
     required String name,
     required double? kcal100,
     double? eiweiss100,
@@ -687,7 +805,7 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
       context: context,
       builder: (_) => _PortionDialog(name: name, standardGramm: standardGramm),
     );
-    if (g == null || !mounted) return;
+    if (g == null || !mounted) return false;
     await _eintragEinfuegen(
       name: name,
       gramm: g,
@@ -701,6 +819,7 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
       zucker: zucker100 != null ? zucker100 * g / 100 : null,
       salz: salz100 != null ? salz100 * g / 100 : null,
     );
+    return true;
   }
 
   Future<void> _manuellDialog() async {
@@ -831,7 +950,7 @@ class _PortionDialogState extends State<_PortionDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return VrtxAlertDialog(
       title: Text(widget.name),
       content: Form(
         key: _formKey,
@@ -957,53 +1076,51 @@ class _ManuellDialogState extends State<_ManuellDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return VrtxAlertDialog(
       title: const Text('Lebensmittel manuell erfassen'),
       content: SizedBox(
         width: 500,
         child: Form(
           key: _formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: _name,
-                  autofocus: true,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(labelText: 'Name'),
-                  validator: (wert) => (wert?.trim().isEmpty ?? true)
-                      ? 'Bitte gib einen Namen ein.'
-                      : null,
-                ),
-                const SizedBox(height: 12),
-                _zahlFeld(_kcal100, 'Kalorien pro 100 g', erforderlich: true),
-                const SizedBox(height: 12),
-                _zahlFeld(
-                  _gramm,
-                  'Übliche Portion in Gramm',
-                  erforderlich: true,
-                  positiv: true,
-                ),
-                const SizedBox(height: 12),
-                _zahlFeld(_eiweiss, 'Eiweiß in g pro 100 g'),
-                const SizedBox(height: 12),
-                _zahlFeld(_kh, 'Kohlenhydrate in g pro 100 g'),
-                const SizedBox(height: 12),
-                _zahlFeld(_fett, 'Fett in g pro 100 g'),
-                const SizedBox(height: 12),
-                _zahlFeld(_ballaststoffe, 'Ballaststoffe in g pro 100 g'),
-                const SizedBox(height: 12),
-                _zahlFeld(_zucker, 'Zucker in g pro 100 g'),
-                const SizedBox(height: 12),
-                _zahlFeld(_salz, 'Salz in g pro 100 g'),
-                const SizedBox(height: 12),
-                Text(
-                  'Das Lebensmittel wird auf diesem Gerät gespeichert und steht bei der nächsten Suche wieder zur Verfügung.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: _name,
+                autofocus: true,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(labelText: 'Name'),
+                validator: (wert) => (wert?.trim().isEmpty ?? true)
+                    ? 'Bitte gib einen Namen ein.'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              _zahlFeld(_kcal100, 'Kalorien pro 100 g', erforderlich: true),
+              const SizedBox(height: 12),
+              _zahlFeld(
+                _gramm,
+                'Übliche Portion in Gramm',
+                erforderlich: true,
+                positiv: true,
+              ),
+              const SizedBox(height: 12),
+              _zahlFeld(_eiweiss, 'Eiweiß in g pro 100 g'),
+              const SizedBox(height: 12),
+              _zahlFeld(_kh, 'Kohlenhydrate in g pro 100 g'),
+              const SizedBox(height: 12),
+              _zahlFeld(_fett, 'Fett in g pro 100 g'),
+              const SizedBox(height: 12),
+              _zahlFeld(_ballaststoffe, 'Ballaststoffe in g pro 100 g'),
+              const SizedBox(height: 12),
+              _zahlFeld(_zucker, 'Zucker in g pro 100 g'),
+              const SizedBox(height: 12),
+              _zahlFeld(_salz, 'Salz in g pro 100 g'),
+              const SizedBox(height: 12),
+              Text(
+                'Das Lebensmittel wird auf diesem Gerät gespeichert und steht bei der nächsten Suche wieder zur Verfügung.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
           ),
         ),
       ),

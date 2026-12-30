@@ -219,6 +219,36 @@ class MealTemplateItems extends Table {
   IntColumn get sortIndex => integer().withDefault(const Constant(0))();
 }
 
+class DayTemplates extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get clientId => text()();
+  TextColumn get name => text()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  BoolColumn get synced => boolean().withDefault(const Constant(false))();
+}
+
+class DayTemplateItems extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get templateId =>
+      integer().references(DayTemplates, #id, onDelete: KeyAction.cascade)();
+  IntColumn get foodId => integer().nullable()();
+  TextColumn get mahlzeit => text()();
+  TextColumn get name => text()();
+  RealColumn get gramm => real().nullable()();
+  RealColumn get portionAmount => real().nullable()();
+  TextColumn get portionUnit => text().nullable()();
+  RealColumn get kcal => real()();
+  RealColumn get eiweiss => real().nullable()();
+  RealColumn get kohlenhydrate => real().nullable()();
+  RealColumn get fett => real().nullable()();
+  RealColumn get ballaststoffe => real().nullable()();
+  RealColumn get zucker => real().nullable()();
+  RealColumn get salz => real().nullable()();
+  IntColumn get sortIndex => integer().withDefault(const Constant(0))();
+}
+
 class SyncTombstones extends Table {
   TextColumn get entityType => text()();
   TextColumn get entityId => text()();
@@ -352,6 +382,8 @@ class Einstellungen extends Table {
     DiaryEntries,
     MealTemplates,
     MealTemplateItems,
+    DayTemplates,
+    DayTemplateItems,
     SyncTombstones,
     HealthDays,
     KoerperLogs,
@@ -384,7 +416,7 @@ class AppDb extends _$AppDb {
   }
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -454,6 +486,10 @@ class AppDb extends _$AppDb {
       }
       if (from < 4) {
         await gesundheitsDatumNormalisieren();
+      }
+      if (from < 5) {
+        await m.createTable(dayTemplates);
+        await m.createTable(dayTemplateItems);
       }
     },
     beforeOpen: (details) async => customStatement('PRAGMA foreign_keys = ON'),

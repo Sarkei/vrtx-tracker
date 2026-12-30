@@ -7,9 +7,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../common.dart';
+
 import 'package:latlong2/latlong.dart';
 
 import 'package:clock/clock.dart';
+
 import '../../core/calc.dart';
 import '../../core/util.dart';
 import '../../data/db.dart';
@@ -21,7 +25,9 @@ import '../../state/settings.dart';
 /// (ForegroundNotificationConfig) hält das Tracking am Leben.
 class TrackingScreen extends ConsumerStatefulWidget {
   final String typ;
-  const TrackingScreen({super.key, required this.typ});
+  final TileProvider? tileProvider;
+
+  const TrackingScreen({super.key, required this.typ, this.tileProvider});
 
   @override
   ConsumerState<TrackingScreen> createState() => _TrackingScreenState();
@@ -43,8 +49,9 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
     if (start == null) return 0;
     final jetzt = clock.now();
     final brutto = jetzt.difference(start).inSeconds;
-    final pauseJetzt =
-        _pausiertSeit != null ? jetzt.difference(_pausiertSeit!).inSeconds : 0;
+    final pauseJetzt = _pausiertSeit != null
+        ? jetzt.difference(_pausiertSeit!).inSeconds
+        : 0;
     return brutto - _pausiertSek - pauseJetzt;
   }
 
@@ -99,16 +106,18 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
 
     _abo = Geolocator.getPositionStream(locationSettings: einstellungen)
         .listen((pos) {
-      if (_pausiertSeit != null) return;
-      setState(() {
-        _punkte.add([pos.latitude, pos.longitude, pos.altitude]);
-      });
-      if (_punkte.length > 1) {
-        final letzte = _punkte.last;
-        _kartenController.move(
-            LatLng(letzte[0], letzte[1]), _kartenController.camera.zoom);
-      }
-    });
+          if (_pausiertSeit != null) return;
+          setState(() {
+            _punkte.add([pos.latitude, pos.longitude, pos.altitude]);
+          });
+          if (_punkte.length > 1) {
+            final letzte = _punkte.last;
+            _kartenController.move(
+              LatLng(letzte[0], letzte[1]),
+              _kartenController.camera.zoom,
+            );
+          }
+        });
   }
 
   void _pause() {
@@ -140,16 +149,20 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
       gewichtKg: einst.gewichtKg,
       dauerSek: dauer,
     );
-    await db.into(db.cardioActivities).insert(CardioActivitiesCompanion.insert(
-          clientId:
-              'c-${clock.now().millisecondsSinceEpoch}-${clock.now().microsecondsSinceEpoch % 100000}',
-          typ: widget.typ,
-          startedAt: _gestartet ?? clock.now(),
-          dauerS: dauer,
-          distanzM: distanz,
-          kcal: Value(kcal.round()),
-          trackJson: Value(jsonEncode(_punkte)),
-        ));
+    await db
+        .into(db.cardioActivities)
+        .insert(
+          CardioActivitiesCompanion.insert(
+            clientId:
+                'c-${clock.now().millisecondsSinceEpoch}-${clock.now().microsecondsSinceEpoch % 100000}',
+            typ: widget.typ,
+            startedAt: _gestartet ?? clock.now(),
+            dauerS: dauer,
+            distanzM: distanz,
+            kcal: Value(kcal.round()),
+            trackJson: Value(jsonEncode(_punkte)),
+          ),
+        );
     await pushUngesichert(ref);
     if (mounted) Navigator.of(context).pop(true);
   }
@@ -166,26 +179,15 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
       canPop: false,
       onPopInvokedWithResult: (warPop, ergebnis) async {
         if (warPop) return;
-        final ok = await _beendenDialog();
-        if (ok && context.mounted) {
-          await _speichernUndBeenden();
-        } else if (!ok && context.mounted) {
-          Navigator.of(context).pop(false);
-        }
+        await _beenden();
       },
       child: Scaffold(
+        key: const Key('gps_tracking_page'),
         appBar: AppBar(
           title: Text(cardioTypNamen[widget.typ] ?? 'Cardio'),
           leading: IconButton(
             icon: const Icon(Icons.close),
-            onPressed: () async {
-              final ok = await _beendenDialog();
-              if (ok && context.mounted) {
-                await _speichernUndBeenden();
-              } else if (!ok && context.mounted) {
-                Navigator.of(context).pop(false);
-              }
-            },
+            onPressed: _beenden,
           ),
         ),
         body: Column(
@@ -196,12 +198,17 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
                 options: MapOptions(
                   initialCenter: startPunkt,
                   initialZoom: 15,
+                  backgroundColor: Theme.of(context).colorScheme.surface,
                   interactionOptions: const InteractionOptions(
                     flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
                   ),
                 ),
                 children: [
                   TileLayer(
+                    tileProvider: widget.tileProvider,
+                    tileBuilder: Theme.of(context).brightness == Brightness.dark
+                        ? darkModeTileBuilder
+                        : null,
                     urlTemplate:
                         'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                     userAgentPackageName: 'com.sarkei.vrtx_tracker',
@@ -210,9 +217,7 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
                     PolylineLayer(
                       polylines: [
                         Polyline(
-                          points: [
-                            for (final p in _punkte) LatLng(p[0], p[1]),
-                          ],
+                          points: [for (final p in _punkte) LatLng(p[0], p[1])],
                           color: Theme.of(context).colorScheme.primary,
                           strokeWidth: 5,
                         ),
@@ -240,54 +245,74 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
             ),
             Padding(
               padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              child: Center(
+                child: ConstrainedBox(
+                  key: const Key('gps_tracking_controls'),
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: Column(
                     children: [
-                      _Stat('Zeit', dauerText(dauer)),
-                      _Stat('Distanz', distanzText(distanz)),
-                      _Stat('Pace', paceText(sekKm)),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _laeuft
-                            ? FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: Colors.orange,
-                                ),
-                                onPressed: _pause,
-                                icon: const Icon(Icons.pause),
-                                label: const Text('Pause'),
-                              )
-                            : FilledButton.icon(
-                                onPressed:
-                                    _gestartet == null ? _start : _fortsetzen,
-                                icon: const Icon(Icons.play_arrow),
-                                label: Text(_gestartet == null
-                                    ? 'Start'
-                                    : 'Fortsetzen'),
-                              ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          _Stat('Zeit', dauerText(dauer)),
+                          _Stat('Distanz', distanzText(distanz)),
+                          _Stat('Pace', paceText(sekKm)),
+                        ],
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Theme.of(context).colorScheme.primary,
-                            foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _laeuft
+                                ? FilledButton.icon(
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: Colors.orange,
+                                    ),
+                                    onPressed: _pause,
+                                    icon: const Icon(Icons.pause),
+                                    label: const Text('Pause'),
+                                  )
+                                : FilledButton.icon(
+                                    onPressed: _gestartet == null
+                                        ? _start
+                                        : _fortsetzen,
+                                    icon: const Icon(Icons.play_arrow),
+                                    label: Text(
+                                      _gestartet == null
+                                          ? 'Start'
+                                          : 'Fortsetzen',
+                                    ),
+                                  ),
                           ),
-                          onPressed:
-                              _gestartet == null ? null : _speichernUndBeenden,
-                          icon: const Icon(Icons.stop),
-                          label: const Text('Speichern'),
-                        ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Theme.of(context)
+                                    .colorScheme
+                                    .primary,
+                                foregroundColor: Theme.of(context)
+                                    .colorScheme
+                                    .onPrimary,
+                                disabledBackgroundColor: Theme.of(context)
+                                    .colorScheme
+                                    .surfaceContainerHighest,
+                                disabledForegroundColor: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                              onPressed: _gestartet == null
+                                  ? null
+                                  : _speichernUndBeenden,
+                              icon: const Icon(Icons.stop),
+                              label: const Text('Speichern'),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
             ),
           ],
@@ -296,29 +321,48 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
     );
   }
 
-  Future<bool> _beendenDialog() async {
-    if (_gestartet == null) return false;
-    return await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Einheit speichern?'),
-            content: const Text(
-                'Beenden und die aufgezeichnete Strecke speichern, oder verwerfen?'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Verwerfen'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Speichern'),
-              ),
-            ],
+  Future<void> _beenden() async {
+    if (_gestartet == null) {
+      Navigator.of(context).pop(false);
+      return;
+    }
+    final aktion = await showDialog<_BeendenAktion>(
+      context: context,
+      builder: (ctx) => VrtxAlertDialog(
+        title: const Text('Einheit beenden?'),
+        content: const Text(
+          'Speichere die aufgezeichnete Strecke, verwirf sie oder kehre zur laufenden Einheit zurück.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Abbrechen'),
           ),
-        ) ??
-        false;
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, _BeendenAktion.verwerfen),
+            child: const Text('Verwerfen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, _BeendenAktion.speichern),
+            child: const Text('Speichern'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || aktion == null) return;
+    if (aktion == _BeendenAktion.speichern) {
+      await _speichernUndBeenden();
+    } else {
+      // Der Dialog-Route muss zuerst vollständig aus dem Navigator entfernt
+      // werden. Sonst kann ein sofortiges pop die falsche Route treffen.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).pop(false);
+      });
+    }
   }
 }
+
+enum _BeendenAktion { speichern, verwerfen }
 
 class _Stat extends StatelessWidget {
   final String titel;
@@ -329,11 +373,11 @@ class _Stat extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Text(wert,
-            style: Theme.of(context)
-                .textTheme
-                .headlineSmall
-                ?.copyWith(fontWeight: FontWeight.w700)),
+        Text(
+          wert,
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
         Text(titel, style: Theme.of(context).textTheme.bodySmall),
       ],
     );

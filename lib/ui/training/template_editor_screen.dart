@@ -4,7 +4,10 @@ import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../common.dart';
+
 import 'package:clock/clock.dart';
+
 import '../../data/db.dart';
 import '../../state/app_state.dart';
 
@@ -41,13 +44,13 @@ class _TemplateExerciseEditable {
     double? rpeValue,
     int restSec = 90,
     String notesText = '',
-  })  : sets = TextEditingController(text: targetSets.toString()),
-        repsMin = TextEditingController(text: min.toString()),
-        repsMax = TextEditingController(text: max.toString()),
-        weight = TextEditingController(text: weightKg?.toString() ?? ''),
-        rpe = TextEditingController(text: rpeValue?.toString() ?? ''),
-        rest = TextEditingController(text: restSec.toString()),
-        notes = TextEditingController(text: notesText);
+  }) : sets = TextEditingController(text: targetSets.toString()),
+       repsMin = TextEditingController(text: min.toString()),
+       repsMax = TextEditingController(text: max.toString()),
+       weight = TextEditingController(text: weightKg?.toString() ?? ''),
+       rpe = TextEditingController(text: rpeValue?.toString() ?? ''),
+       rest = TextEditingController(text: restSec.toString()),
+       notes = TextEditingController(text: notesText);
 
   factory _TemplateExerciseEditable.ausDb(TemplateExercise u) =>
       _TemplateExerciseEditable(
@@ -98,9 +101,9 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
       return;
     }
     final db = ref.read(dbProvider);
-    final vorlage = await (db.select(db.workoutTemplates)
-          ..where((t) => t.id.equals(id)))
-        .getSingleOrNull();
+    final vorlage = await (db.select(
+      db.workoutTemplates,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
     if (vorlage == null) {
       if (mounted) {
         setState(() {
@@ -110,10 +113,11 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
       }
       return;
     }
-    final rows = await (db.select(db.templateExercises)
-          ..where((t) => t.templateId.equals(id))
-          ..orderBy([(t) => OrderingTerm.asc(t.sortIndex)]))
-        .get();
+    final rows =
+        await (db.select(db.templateExercises)
+              ..where((t) => t.templateId.equals(id))
+              ..orderBy([(t) => OrderingTerm.asc(t.sortIndex)]))
+            .get();
     if (!mounted) return;
     setState(() {
       _vorlage = vorlage;
@@ -157,8 +161,10 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
   Future<void> _save() async {
     final name = _name.text.trim();
     if (name.isEmpty || _uebungen.isEmpty) {
-      setState(() =>
-          _fehler = 'Vergib einen Namen und füge mindestens eine Übung hinzu.');
+      setState(
+        () => _fehler =
+            'Vergib einen Namen und füge mindestens eine Übung hinzu.',
+      );
       return;
     }
     for (final u in _uebungen) {
@@ -166,8 +172,10 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
       final min = int.tryParse(u.repsMin.text) ?? 0;
       final max = int.tryParse(u.repsMax.text) ?? 0;
       if (sets < 1 || sets > 20 || min < 1 || max < min || max > 100) {
-        setState(() => _fehler =
-            'Bitte prüfe Sätze und Wiederholungsbereiche bei ${u.name}.');
+        setState(
+          () => _fehler =
+              'Bitte prüfe Sätze und Wiederholungsbereiche bei ${u.name}.',
+        );
         return;
       }
     }
@@ -183,53 +191,64 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
         if (_vorlage == null) {
           id = await db
               .into(db.workoutTemplates)
-              .insert(WorkoutTemplatesCompanion.insert(
-                clientId: 't-${jetzt.microsecondsSinceEpoch}',
-                name: name,
-                description: Value(_description.text.trim().isEmpty
-                    ? null
-                    : _description.text.trim()),
-                estimatedMinutes: Value(int.tryParse(_minutes.text) ?? 45),
-                updatedAt: Value(jetzt),
-              ));
+              .insert(
+                WorkoutTemplatesCompanion.insert(
+                  clientId: 't-${jetzt.microsecondsSinceEpoch}',
+                  name: name,
+                  description: Value(
+                    _description.text.trim().isEmpty
+                        ? null
+                        : _description.text.trim(),
+                  ),
+                  estimatedMinutes: Value(int.tryParse(_minutes.text) ?? 45),
+                  updatedAt: Value(jetzt),
+                ),
+              );
         } else {
           id = _vorlage!.id;
-          await (db.update(db.workoutTemplates)..where((t) => t.id.equals(id)))
-              .write(
+          await (db.update(
+            db.workoutTemplates,
+          )..where((t) => t.id.equals(id))).write(
             WorkoutTemplatesCompanion(
               name: Value(name),
-              description: Value(_description.text.trim().isEmpty
-                  ? null
-                  : _description.text.trim()),
+              description: Value(
+                _description.text.trim().isEmpty
+                    ? null
+                    : _description.text.trim(),
+              ),
               estimatedMinutes: Value(int.tryParse(_minutes.text) ?? 45),
               updatedAt: Value(jetzt),
               synced: const Value(false),
             ),
           );
-          await (db.delete(db.templateExercises)
-                ..where((t) => t.templateId.equals(id)))
-              .go();
+          await (db.delete(
+            db.templateExercises,
+          )..where((t) => t.templateId.equals(id))).go();
         }
         for (var i = 0; i < _uebungen.length; i++) {
           final u = _uebungen[i];
           await db
               .into(db.templateExercises)
-              .insert(TemplateExercisesCompanion.insert(
-                templateId: id,
-                exerciseId: Value(u.exerciseId),
-                name: u.name,
-                muscleGroup: Value(u.muscleGroup),
-                sortIndex: i,
-                targetSets: Value(int.parse(u.sets.text)),
-                repsMin: Value(int.parse(u.repsMin.text)),
-                repsMax: Value(int.parse(u.repsMax.text)),
-                weightKg:
-                    Value(double.tryParse(u.weight.text.replaceAll(',', '.'))),
-                rpe: Value(double.tryParse(u.rpe.text.replaceAll(',', '.'))),
-                restSec: Value(int.tryParse(u.rest.text) ?? 90),
-                notes: Value(
-                    u.notes.text.trim().isEmpty ? null : u.notes.text.trim()),
-              ));
+              .insert(
+                TemplateExercisesCompanion.insert(
+                  templateId: id,
+                  exerciseId: Value(u.exerciseId),
+                  name: u.name,
+                  muscleGroup: Value(u.muscleGroup),
+                  sortIndex: i,
+                  targetSets: Value(int.parse(u.sets.text)),
+                  repsMin: Value(int.parse(u.repsMin.text)),
+                  repsMax: Value(int.parse(u.repsMax.text)),
+                  weightKg: Value(
+                    double.tryParse(u.weight.text.replaceAll(',', '.')),
+                  ),
+                  rpe: Value(double.tryParse(u.rpe.text.replaceAll(',', '.'))),
+                  restSec: Value(int.tryParse(u.rest.text) ?? 90),
+                  notes: Value(
+                    u.notes.text.trim().isEmpty ? null : u.notes.text.trim(),
+                  ),
+                ),
+              );
         }
       });
       if (!mounted) return;
@@ -238,7 +257,8 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
     } catch (_) {
       if (mounted) {
         setState(
-            () => _fehler = 'Die Vorlage konnte nicht gespeichert werden.');
+          () => _fehler = 'Die Vorlage konnte nicht gespeichert werden.',
+        );
       }
     } finally {
       if (mounted) setState(() => _sichern = false);
@@ -260,9 +280,10 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-          title: Text(_vorlage == null
-              ? 'Neue Trainingsvorlage'
-              : 'Vorlage bearbeiten')),
+        title: Text(
+          _vorlage == null ? 'Neue Trainingsvorlage' : 'Vorlage bearbeiten',
+        ),
+      ),
       body: SafeArea(
         child: _laden
             ? const Center(child: CircularProgressIndicator())
@@ -270,40 +291,53 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   TextField(
-                      controller: _name,
-                      decoration:
-                          const InputDecoration(labelText: 'Name der Vorlage')),
+                    controller: _name,
+                    decoration: const InputDecoration(
+                      labelText: 'Name der Vorlage',
+                    ),
+                  ),
                   const SizedBox(height: 12),
                   TextField(
-                      controller: _description,
-                      decoration: const InputDecoration(
-                          labelText: 'Beschreibung (optional)'),
-                      maxLines: 2),
+                    controller: _description,
+                    decoration: const InputDecoration(
+                      labelText: 'Beschreibung (optional)',
+                    ),
+                    maxLines: 2,
+                  ),
                   const SizedBox(height: 12),
                   TextField(
-                      controller: _minutes,
-                      decoration: const InputDecoration(
-                          labelText: 'Geschätzte Minuten'),
-                      keyboardType: TextInputType.number),
+                    controller: _minutes,
+                    decoration: const InputDecoration(
+                      labelText: 'Geschätzte Minuten',
+                    ),
+                    keyboardType: TextInputType.number,
+                  ),
                   const SizedBox(height: 24),
                   Row(
                     children: [
                       Expanded(
-                          child: Text('Übungen',
-                              style: Theme.of(context).textTheme.titleLarge)),
+                        child: Text(
+                          'Übungen',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
                       FilledButton.tonalIcon(
-                          onPressed: () => _addOrEdit(),
-                          icon: const Icon(Icons.add),
-                          label: const Text('Übung')),
+                        onPressed: () => _addOrEdit(),
+                        icon: const Icon(Icons.add),
+                        label: const Text('Übung'),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 12),
                   if (_uebungen.isEmpty)
                     const Card(
-                        child: Padding(
-                            padding: EdgeInsets.all(20),
-                            child: Text(
-                                'Noch keine Übungen. Füge die erste Übung hinzu.'))),
+                      child: Padding(
+                        padding: EdgeInsets.all(20),
+                        child: Text(
+                          'Noch keine Übungen. Füge die erste Übung hinzu.',
+                        ),
+                      ),
+                    ),
                   for (var i = 0; i < _uebungen.length; i++)
                     Card(
                       margin: const EdgeInsets.only(bottom: 10),
@@ -315,25 +349,30 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
                             Row(
                               children: [
                                 Expanded(
-                                    child: Text(_uebungen[i].name,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium)),
+                                  child: Text(
+                                    _uebungen[i].name,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium,
+                                  ),
+                                ),
                                 IconButton(
-                                    tooltip: 'Nach oben',
-                                    onPressed:
-                                        i == 0 ? null : () => _move(i, -1),
-                                    icon: const Icon(Icons.arrow_upward)),
+                                  tooltip: 'Nach oben',
+                                  onPressed: i == 0 ? null : () => _move(i, -1),
+                                  icon: const Icon(Icons.arrow_upward),
+                                ),
                                 IconButton(
-                                    tooltip: 'Nach unten',
-                                    onPressed: i == _uebungen.length - 1
-                                        ? null
-                                        : () => _move(i, 1),
-                                    icon: const Icon(Icons.arrow_downward)),
+                                  tooltip: 'Nach unten',
+                                  onPressed: i == _uebungen.length - 1
+                                      ? null
+                                      : () => _move(i, 1),
+                                  icon: const Icon(Icons.arrow_downward),
+                                ),
                                 IconButton(
-                                    tooltip: 'Bearbeiten',
-                                    onPressed: () => _addOrEdit(index: i),
-                                    icon: const Icon(Icons.edit_outlined)),
+                                  tooltip: 'Bearbeiten',
+                                  onPressed: () => _addOrEdit(index: i),
+                                  icon: const Icon(Icons.edit_outlined),
+                                ),
                                 IconButton(
                                   tooltip: 'Löschen',
                                   onPressed: () => setState(() {
@@ -354,10 +393,14 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
                     ),
                   if (_fehler != null)
                     Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Text(_fehler!,
-                            style: TextStyle(
-                                color: Theme.of(context).colorScheme.error))),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Text(
+                        _fehler!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
                   const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: _sichern ? null : _save,
@@ -365,7 +408,8 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
                         ? const SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2))
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : const Icon(Icons.save_outlined),
                     label: const Text('Vorlage speichern'),
                   ),
@@ -438,100 +482,152 @@ class _TemplateExerciseDialogState
   @override
   Widget build(BuildContext context) {
     final uebungen = ref.watch(uebungenProvider);
-    return AlertDialog(
+    return VrtxAlertDialog(
       title: Text(
-          widget.vorhanden == null ? 'Übung hinzufügen' : 'Übung bearbeiten'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            uebungen.when(
-              data: (liste) => DropdownButtonFormField<Exercise>(
-                initialValue: null,
-                decoration:
-                    const InputDecoration(labelText: 'Aus Bibliothek wählen'),
-                items: liste
-                    .map((e) => DropdownMenuItem(value: e, child: Text(e.name)))
-                    .toList(),
-                onChanged: _select,
+        widget.vorhanden == null ? 'Übung hinzufügen' : 'Übung bearbeiten',
+      ),
+      content: LayoutBuilder(
+        builder: (context, constraints) {
+          final schmal = constraints.maxWidth < 420;
+          Widget gruppe(List<Widget> felder) {
+            if (!schmal) {
+              return Row(
+                children: [
+                  for (var i = 0; i < felder.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(child: felder[i]),
+                  ],
+                ],
+              );
+            }
+            final halb = (constraints.maxWidth - 8) / 2;
+            return Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (var i = 0; i < felder.length; i++)
+                  SizedBox(
+                    width: felder.length.isOdd && i == felder.length - 1
+                        ? constraints.maxWidth
+                        : halb,
+                    child: felder[i],
+                  ),
+              ],
+            );
+          }
+
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              uebungen.when(
+                data: (liste) => DropdownButtonFormField<Exercise>(
+                  initialValue: null,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Aus Bibliothek wählen',
+                  ),
+                  items: liste
+                      .map(
+                        (e) => DropdownMenuItem(
+                          value: e,
+                          child: Text(
+                            e.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: _select,
+                ),
+                loading: () => const LinearProgressIndicator(),
+                error: (e, s) => const Text('Bibliothek nicht verfügbar'),
               ),
-              loading: () => const LinearProgressIndicator(),
-              error: (e, s) => const Text('Bibliothek nicht verfügbar'),
-            ),
-            TextField(
+              const SizedBox(height: 12),
+              TextField(
                 controller: _name,
-                decoration: const InputDecoration(labelText: 'Übungsname')),
-            Row(children: [
-              Expanded(
-                  child: TextField(
-                      controller: _sets,
-                      decoration: const InputDecoration(labelText: 'Sätze'),
-                      keyboardType: TextInputType.number)),
-              const SizedBox(width: 8),
-              Expanded(
-                  child: TextField(
-                      controller: _min,
-                      decoration: const InputDecoration(labelText: 'Wdh. min'),
-                      keyboardType: TextInputType.number)),
-              const SizedBox(width: 8),
-              Expanded(
-                  child: TextField(
-                      controller: _max,
-                      decoration: const InputDecoration(labelText: 'Wdh. max'),
-                      keyboardType: TextInputType.number)),
-            ]),
-            Row(children: [
-              Expanded(
-                  child: TextField(
-                      controller: _weight,
-                      decoration:
-                          const InputDecoration(labelText: 'kg optional'),
-                      keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true))),
-              const SizedBox(width: 8),
-              Expanded(
-                  child: TextField(
-                      controller: _rpe,
-                      decoration:
-                          const InputDecoration(labelText: 'RPE optional'),
-                      keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true))),
-              const SizedBox(width: 8),
-              Expanded(
-                  child: TextField(
-                      controller: _rest,
-                      decoration: const InputDecoration(labelText: 'Pause s'),
-                      keyboardType: TextInputType.number)),
-            ]),
-            TextField(
+                decoration: const InputDecoration(labelText: 'Übungsname'),
+              ),
+              const SizedBox(height: 12),
+              gruppe([
+                TextField(
+                  controller: _sets,
+                  decoration: const InputDecoration(labelText: 'Sätze'),
+                  keyboardType: TextInputType.number,
+                ),
+                TextField(
+                  controller: _min,
+                  decoration: const InputDecoration(labelText: 'Wdh. min'),
+                  keyboardType: TextInputType.number,
+                ),
+                TextField(
+                  controller: _max,
+                  decoration: const InputDecoration(labelText: 'Wdh. max'),
+                  keyboardType: TextInputType.number,
+                ),
+              ]),
+              const SizedBox(height: 12),
+              gruppe([
+                TextField(
+                  controller: _weight,
+                  decoration: const InputDecoration(
+                    labelText: 'Gewicht',
+                    hintText: 'kg, optional',
+                  ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                ),
+                TextField(
+                  controller: _rpe,
+                  decoration: const InputDecoration(
+                    labelText: 'RPE',
+                    hintText: 'optional',
+                  ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                ),
+                TextField(
+                  controller: _rest,
+                  decoration: const InputDecoration(labelText: 'Pause s'),
+                  keyboardType: TextInputType.number,
+                ),
+              ]),
+              const SizedBox(height: 12),
+              TextField(
                 controller: _notes,
                 decoration: const InputDecoration(labelText: 'Hinweise'),
-                maxLines: 2),
-          ],
-        ),
+                maxLines: 2,
+              ),
+            ],
+          );
+        },
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Abbrechen')),
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Abbrechen'),
+        ),
         FilledButton(
           onPressed: () {
             if (_name.text.trim().isEmpty) return;
             Navigator.pop(
-                context,
-                _TemplateExerciseEditable(
-                  id: widget.vorhanden?.id,
-                  exerciseId: _exerciseId,
-                  name: _name.text.trim(),
-                  muscleGroup: _muscle,
-                  targetSets: int.tryParse(_sets.text) ?? 3,
-                  min: int.tryParse(_min.text) ?? 8,
-                  max: int.tryParse(_max.text) ?? 12,
-                  weightKg: double.tryParse(_weight.text.replaceAll(',', '.')),
-                  rpeValue: double.tryParse(_rpe.text.replaceAll(',', '.')),
-                  restSec: int.tryParse(_rest.text) ?? 90,
-                  notesText: _notes.text.trim(),
-                ));
+              context,
+              _TemplateExerciseEditable(
+                id: widget.vorhanden?.id,
+                exerciseId: _exerciseId,
+                name: _name.text.trim(),
+                muscleGroup: _muscle,
+                targetSets: int.tryParse(_sets.text) ?? 3,
+                min: int.tryParse(_min.text) ?? 8,
+                max: int.tryParse(_max.text) ?? 12,
+                weightKg: double.tryParse(_weight.text.replaceAll(',', '.')),
+                rpeValue: double.tryParse(_rpe.text.replaceAll(',', '.')),
+                restSec: int.tryParse(_rest.text) ?? 90,
+                notesText: _notes.text.trim(),
+              ),
+            );
           },
           child: const Text('Übernehmen'),
         ),

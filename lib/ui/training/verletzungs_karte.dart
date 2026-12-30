@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../common.dart';
+
 import 'package:clock/clock.dart';
+
 import '../../core/util.dart';
 import '../../state/app_state.dart';
 
@@ -30,9 +33,7 @@ class VerletzungsKarte extends ConsumerWidget {
           for (final v in liste)
             ListTile(
               leading: const Icon(Icons.healing),
-              title: Text(v.bereich == 'alle'
-                  ? 'Alle Bereiche'
-                  : v.bereich),
+              title: Text(v.bereich == 'alle' ? 'Alle Bereiche' : v.bereich),
               subtitle: Text(
                 '${v.vonYmd}${v.bisYmd == null ? ' bis offen' : ' bis ${v.bisYmd}'}${v.notiz == null ? '' : ' · ${v.notiz}'}',
               ),
@@ -63,7 +64,7 @@ class VerletzungsKarte extends ConsumerWidget {
     final bestaetigt = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialog) => AlertDialog(
+        builder: (ctx, setDialog) => VrtxAlertDialog(
           title: const Text('Verletzung eintragen'),
           content: SizedBox(
             width: 400,
@@ -86,20 +87,23 @@ class VerletzungsKarte extends ConsumerWidget {
                 const SizedBox(height: 8),
                 TextField(
                   controller: von,
-                  decoration:
-                      const InputDecoration(labelText: 'Von (JJJJ-MM-TT)'),
+                  decoration: const InputDecoration(
+                    labelText: 'Von (JJJJ-MM-TT)',
+                  ),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: bis,
                   decoration: const InputDecoration(
-                      labelText: 'Bis (JJJJ-MM-TT, optional)'),
+                    labelText: 'Bis (JJJJ-MM-TT, optional)',
+                  ),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: notiz,
                   decoration: const InputDecoration(
-                      labelText: 'Notiz (optional)'),
+                    labelText: 'Notiz (optional)',
+                  ),
                 ),
               ],
             ),

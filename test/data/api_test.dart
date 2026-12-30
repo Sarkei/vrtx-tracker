@@ -144,4 +144,45 @@ void main() {
     expect(anfrage.headers['Authorization'], 'Bearer jwt-test');
     client.dispose();
   });
+
+  test('Foto und KFA übermitteln den tatsächlichen MIME-Type', () async {
+    final anfragen = <http.Request>[];
+    final client = ApiClient(
+      client: MockClient((request) async {
+        anfragen.add(request);
+        return http.Response('{}', 200);
+      }),
+    );
+    client.konfiguriere(url: 'https://vrtx.example.de', token: 'jwt-test');
+    await client.foto('YWJj', mimeType: 'image/png', hinweis: 'Mittag');
+    await client.kfaFoto('YWJj', mimeType: 'image/webp');
+    final foto = jsonDecode(anfragen[0].body) as Map<String, dynamic>;
+    final kfa = jsonDecode(anfragen[1].body) as Map<String, dynamic>;
+    expect(foto['mimeType'], 'image/png');
+    expect(foto['hinweis'], 'Mittag');
+    expect(kfa['mimeType'], 'image/webp');
+    client.dispose();
+  });
+
+  test('Foto-Timeout wird als verständlicher ApiException gemeldet', () async {
+    final client = ApiClient(
+      visionZeitlimit: const Duration(milliseconds: 10),
+      client: MockClient(
+        (request) => Future<http.Response>.delayed(
+          const Duration(milliseconds: 100),
+          () => http.Response('{}', 200),
+        ),
+      ),
+    );
+    client.konfiguriere(url: 'https://vrtx.example.de', token: 'jwt-test');
+    await expectLater(
+      client.foto('YWJj', mimeType: 'image/png'),
+      throwsA(
+        isA<ApiException>()
+            .having((e) => e.code, 'code', 'timeout')
+            .having((e) => e.meldung, 'meldung', contains('zu lange')),
+      ),
+    );
+    client.dispose();
+  });
 }
