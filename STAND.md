@@ -69,6 +69,11 @@ Datum: 31.12.2026.
 - Valhalla läuft ohne Host-Port im internen Netz. Bayern und Österreich wurden
   als gleich datierte Extrakte gemergt. Route, reale Distanz, Abweichung,
   Shape, Manöver, Datenstand und ODbL-Attribution bleiben sichtbar.
+- Der Routing-Status und der Healthcheck verwenden bei Valhalla 3.9.3 den
+  positiven tileset_last_modified zusammen mit available_actions=route. Das
+  nicht mehr gelieferte has_tiles ist keine Pflicht mehr; ein explizites false
+  bleibt maßgeblich. Eine echte Testroute über 1,687 km mit 17 Manövern und
+  deutscher Ansage ist nachgewiesen.
 - Rezepte erweitern die vorhandenen Mahlzeitenvorlagen. KI- und OFF-Werte sind
   editierbar und mit Quelle sowie Unsicherheit gekennzeichnet.
 - Schema 6 ist lokal und in Postgres additiv. Neue Syncs sind nutzerbezogen,
@@ -78,7 +83,7 @@ Datum: 31.12.2026.
   Update-Modus. Alle 972 Golden-Hashes blieben stabil. Fünf dokumentierte
   Sichtprüfungsrunden öffneten die neuen und geänderten Ansichten bei 320, 375,
   768, 1024 und 1440 px in hell und dunkel.
-- Backend: frisches npm ci, TypeScript-Check, Build, 95/95 Tests und npm audit
+- Backend: frisches npm ci, TypeScript-Check, Build, 96/96 Tests und npm audit
   mit 0 Schwachstellen. Actionlint, git diff --check und Gitleaks für
   Git-Historie und bereinigte Commit-Quelle waren ohne Befund.
 - Die isolierte Produktionskopie migrierte von Schema 5 mit 25 Tabellen und 779
@@ -86,6 +91,9 @@ Datum: 31.12.2026.
   die drei neuen Tabellen kamen leer hinzu und der Wiederholungslauf war
   idempotent. Das Rollback-Image 2.0.0/1d62ab6 startete gegen die migrierte
   Kopie erfolgreich. Produktivdaten wurden bei der Probe nicht verändert.
+- Der isolierte Valhalla-Lauf lud 412 Kacheln und berechnete eine echte Route
+  über 1,687 km mit 17 Manövern, Shape und deutscher Ansage. Der korrigierte
+  Healthcheck bestand Positiv- und Negativtest gegen den realen Status.
 - Native Workflows, Artefaktprüfungen, Produktivdeploy und Downloads-Hub-
   Abnahme sind separate Release-Gates mit eigenen Nachweisen in der Release-
   Evidence. Verifikation und ehrliche Abnahmegrenzen: siehe

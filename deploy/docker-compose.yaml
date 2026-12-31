@@ -63,7 +63,7 @@ services:
         - CMD-SHELL
         - >-
           curl -fsS http://127.0.0.1:8002/status |
-          grep -Eq '"has_tiles"[[:space:]]*:[[:space:]]*true'
+          grep -Eq '"tileset_last_modified"[[:space:]]*:[[:space:]]*[1-9][0-9]*'
       interval: 30s
       timeout: 10s
       retries: 6

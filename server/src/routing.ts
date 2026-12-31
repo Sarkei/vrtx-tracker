@@ -63,6 +63,7 @@ const statusResponseSchema = z.object({
   version: z.string().max(100).optional(),
   tileset_last_modified: z.number().int().nonnegative().optional(),
   has_tiles: z.boolean().optional(),
+  available_actions: z.array(z.string().max(100)).max(100).optional(),
 }).passthrough();
 
 export interface RoutingKonfig {
@@ -301,10 +302,15 @@ export function erstelleRoutingService(
     const geparst = statusResponseSchema.safeParse(await upstream('/status', { method: 'GET' }));
     if (!geparst.success) throw new RoutingFehler('Der Valhalla-Status ist ungültig.', 502);
     const stand = geparst.data.tileset_last_modified;
+    const implizitBestaetigt =
+      geparst.data.has_tiles == null &&
+      (stand ?? 0) > 0 &&
+      geparst.data.available_actions?.includes('route') === true;
+    const verfuegbar = geparst.data.has_tiles === true || implizitBestaetigt;
     return {
-      verfuegbar: geparst.data.has_tiles === true,
+      verfuegbar,
       version: geparst.data.version ?? null,
-      hasTiles: geparst.data.has_tiles ?? null,
+      hasTiles: geparst.data.has_tiles ?? (implizitBestaetigt ? true : null),
       datenStand: stand == null ? null : new Date(stand * 1000).toISOString(),
       quelle: 'Valhalla/OpenStreetMap',
       attribution: OSM_ATTRIBUTION,

@@ -33,7 +33,8 @@
 - Internes Valhalla-Routing unterstützt Rennrad, Gravel, Mountainbike und
   Wandern für die dokumentierte Abdeckung Bayern und Österreich. Der Dienst hat
   keinen öffentlichen Port. Zieldistanz und tatsächliche Routendistanz werden
-  getrennt ausgewiesen.
+  getrennt ausgewiesen. Status und Healthcheck berücksichtigen das tatsächliche
+  Valhalla-3.9.3-Format mit tileset_last_modified und available_actions.
 
 ### Ernährung und Kalorien
 
@@ -73,11 +74,15 @@ geänderten Ansichten wurden in fünf dokumentierten Sichtprüfungsrunden bei
 veränderten Bestandsbilder und zehn neuen TTS-Scrollbilder des letzten Updates
 wurden zusätzlich pixelbasiert klassifiziert.
 
-Backend: frisches npm ci, TypeScript-Check, Build, 95/95 Tests und npm audit
+Backend: frisches npm ci, TypeScript-Check, Build, 96/96 Tests und npm audit
 mit 0 Schwachstellen. Actionlint und git diff --check waren erfolgreich.
 Gitleaks fand in der Git-Historie und in der bereinigten Commit-Quelle keine
 Befunde. Die lokale, von Git ausgeschlossene Android-Signing-Datei ist nicht
 Bestandteil der Commit-Quelle.
+
+Der isolierte Valhalla-Lauf lud 412 Kacheln und berechnete eine echte Route
+über 1,687 km mit 17 Manövern, Shape und deutscher Ansage. Healthcheck und
+Statuslogik wurden gegen das reale Antwortformat sowie Negativfälle geprüft.
 
 Die isolierte Produktionskopie migrierte von Schema 5 mit 25 Tabellen und 779
 Zeilen auf Schema 6 mit 28 Tabellen. Alle 25 Bestandszählungen blieben

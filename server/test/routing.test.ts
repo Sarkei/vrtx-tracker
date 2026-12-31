@@ -143,6 +143,34 @@ test('Routing-Status erfindet bei fehlender Tile-Bestätigung keine Verfügbarke
   }
 });
 
+test('Routing-Status akzeptiert den Tile-Nachweis von Valhalla 3.9.3', async () => {
+  const aktuell = {
+    version: '3.9.3-c6452269c',
+    tileset_last_modified: 1798714155,
+    available_actions: ['route', 'locate', 'status'],
+  };
+  const service = erstelleRoutingService(konfig, async () => jsonAntwort(aktuell));
+  const status = await service.status();
+  assert.equal(status.verfuegbar, true);
+  assert.equal(status.hasTiles, true);
+  assert.equal(status.datenStand, '2026-12-31T10:49:15.000Z');
+
+  const faelle: { upstream: Record<string, unknown>; hasTiles: boolean | null }[] = [
+    {
+      upstream: { tileset_last_modified: 1798714155, available_actions: [] },
+      hasTiles: null,
+    },
+    { upstream: { available_actions: ['route'] }, hasTiles: null },
+    { upstream: { ...aktuell, has_tiles: false }, hasTiles: false },
+  ];
+  for (const fall of faelle) {
+    const conservative = erstelleRoutingService(konfig, async () => jsonAntwort(fall.upstream));
+    const conservativeStatus = await conservative.status();
+    assert.equal(conservativeStatus.verfuegbar, false);
+    assert.equal(conservativeStatus.hasTiles, fall.hasTiles);
+  }
+});
+
 const appKonfig: Konfig = {
   port: 0,
   jwtSecret: 'routing-test-secret',

@@ -64,10 +64,13 @@ Die geprüfte timezones.sqlite lag bereits vor, daher war kein Netzwerk nötig.
 ## Betrieb und Updates
 
 - compose up -d vrtx-valhalla startet den gepinnten Runtime-Container.
-- Der Healthcheck verlangt HTTP /status mit has_tiles=true.
+- Der Healthcheck verlangt HTTP /status mit einem positiven
+  tileset_last_modified. Valhalla 3.9.3 liefert kein has_tiles mehr.
 - GET /api/routing/status benötigt ein VRTX-Login und zeigt Version, Kartenstand
-  und Attribution. Ein fehlender Kartenstand wird nicht durch einen geratenen
-  Wert ersetzt.
+  und Attribution. Bei fehlendem has_tiles gelten ein positiver
+  tileset_last_modified zusammen mit available_actions=route als Tile-Nachweis.
+  Ein explizites has_tiles=false bleibt maßgeblich. Ein fehlender Kartenstand
+  wird nicht durch einen geratenen Wert ersetzt.
 - Für ein Update gilt der obige Bauablauf. file_hashes.txt hasht bei diesem
   Image die Dateipfade, nicht verlässlich die Dateiinhalte. Es ist daher kein
   Ersatz für datierte Dateien, MD5-Prüfung und force_rebuild beim bewussten
