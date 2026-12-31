@@ -9,9 +9,9 @@
 
     <TextView
         android:id="@+id/widget_titel"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Kein Training geplant"
+        android:text="Trainingsplan nicht verfügbar"
         android:textColor="@color/widget_text"
         android:textSize="14sp"
         android:textStyle="bold"
@@ -20,12 +20,23 @@
 
     <TextView
         android:id="@+id/widget_details"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Ruhetag"
+        android:text="Keine aktuellen Plan-Daten"
         android:textColor="@color/widget_text_schwach"
         android:textSize="12sp"
         android:layout_marginTop="4dp"
         android:maxLines="3"
+        android:ellipsize="end" />
+
+    <TextView
+        android:id="@+id/widget_daten_frische"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="Planstand nicht verfügbar"
+        android:textColor="@color/widget_text_schwach"
+        android:textSize="10sp"
+        android:maxLines="2"
         android:ellipsize="end" />
 </LinearLayout>

@@ -7,12 +7,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:clock/clock.dart';
 
 import '../../core/calc.dart';
+import '../../core/ernaehrung_entwurf.dart';
+import '../../core/calorie_budget.dart';
 import '../../core/makro.dart';
 import '../../core/util.dart';
 import '../../data/db.dart';
 import '../../state/app_state.dart';
+import '../../state/schema21_providers.dart';
 import '../../state/settings.dart';
 import '../common.dart';
+import '../common/daten_frische.dart';
 import '../einstellungen/einstellungen_action.dart';
 import '../widgets/garmin_verbrauch_info.dart';
 import 'ernaehrung_editor.dart';
@@ -67,15 +71,28 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
     );
     final zucker = eintraege.fold<double>(0, (s, e) => s + (e.zucker ?? 0));
     final salz = eintraege.fold<double>(0, (s, e) => s + (e.salz ?? 0));
-    final ziel = einst.kalorienZiel.toDouble();
+    final garminTag = istHeute
+        ? gesundheit.valueOrNull
+        : ref.watch(gesundheitTagProvider(ymd(_datum))).valueOrNull;
+    final kalorienModell = calculateCalorieBudgetFromTarget(
+      profilZielKcal: einst.kalorienZiel.toDouble(),
+      trainingsZiel: einst.ziel,
+      nutzerOffset: einst.kalorienOffset,
+      istGesamtverbrauchKcal: garminTag?.kcalGesamt?.toDouble(),
+      istAktivverbrauchKcal: garminTag?.kcalAktiv?.toDouble(),
+      istRuheverbrauchKcal: garminTag?.kcalRuhe?.toDouble(),
+      gegessenKcal: gegessen,
+      datenStand: garminTag?.aktualisiert,
+      jetzt: clock.now(),
+    );
+    final ziel = kalorienModell.zielBudgetKcal;
     final kalorienBudget = KalorienBudget(ziel: ziel, gegessen: gegessen);
-    final budget = kalorienBudget.rest;
-    final garminTag = istHeute ? gesundheit.valueOrNull : null;
+    final budget = kalorienModell.restKcal;
     final hatGarminGesamt = garminTag?.kcalGesamt != null;
     final ziele = makroZiele(
       style: einst.makroStyle,
       gewichtKg: einst.gewichtKg,
-      kcalZiel: einst.kalorienZiel,
+      kcalZiel: ziel.round(),
       trainingstag: trainingstag,
     );
 
@@ -197,6 +214,18 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                           budget: budget,
                         ),
                       ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Ist-Gesamtverbrauch und Essensbudget sind getrennt. Zielbudget ${kalorienModell.zielBudgetKcal.round()} kcal: Basis ${kalorienModell.basisBudgetKcal.round()} kcal, Offset ${kalorienModell.zielOffsetKcal >= 0 ? '+' : ''}${kalorienModell.zielOffsetKcal} kcal. Quelle: ${kalorienModell.quelle}.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 8),
+                    DatenFrische(
+                      datenStand: kalorienModell.datenStand,
+                      jetzt: clock.now(),
+                      quelle: kalorienModell.quelle,
+                      fehlendText: 'Kein Garmin-Tageswert für diesen Tag',
+                    ),
                     const SizedBox(height: 16),
                     _MakroZeile(
                       label: 'Eiweiß',
@@ -298,6 +327,17 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
             if (ref.read(einstellungenProvider).authModus.istKonto) ...[
               ListTile(
                 leading: Icon(
+                  Icons.text_fields,
+                  color: Theme.of(ctx).colorScheme.primary,
+                ),
+                title: const Text('Mahlzeit als Text beschreiben'),
+                subtitle: const Text(
+                  'Optionale KI-Schätzung, vor dem Speichern vollständig prüfen',
+                ),
+                onTap: () => Navigator.pop(ctx, 'text'),
+              ),
+              ListTile(
+                leading: Icon(
                   Icons.qr_code_scanner,
                   color: Theme.of(ctx).colorScheme.primary,
                 ),
@@ -356,6 +396,17 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
         untertitel: ymd(_datum),
         children: [
           if (mitServer) ...[
+            ListTile(
+              leading: Icon(
+                Icons.text_fields,
+                color: Theme.of(ctx).colorScheme.primary,
+              ),
+              title: const Text('Mahlzeit als Text beschreiben'),
+              subtitle: const Text(
+                'Optionale KI-Schätzung, vor dem Speichern vollständig prüfen',
+              ),
+              onTap: () => Navigator.pop(ctx, 'text'),
+            ),
             ListTile(
               leading: Icon(
                 Icons.qr_code_scanner,
@@ -466,7 +517,7 @@ class _MahlzeitSektion extends StatelessWidget {
                 onTap: () => onEdit(e),
                 title: Text(e.name),
                 subtitle: Text(
-                  '${e.kcal.round()} kcal${e.gramm != null ? ' · ${e.gramm!.toStringAsFixed(0)} g' : ''}\nE ${_wert(e.eiweiss)} g · KH ${_wert(e.kohlenhydrate)} g · F ${_wert(e.fett)} g · Ballaststoffe ${_wert(e.ballaststoffe)} g · Zucker ${_wert(e.zucker)} g · Salz ${_wert(e.salz)} g',
+                  '${e.kcal.round()} kcal${e.gramm != null ? ' · ${e.gramm!.toStringAsFixed(0)} g' : ''}\nE ${_wert(e.eiweiss)} g · KH ${_wert(e.kohlenhydrate)} g · F ${_wert(e.fett)} g · Ballaststoffe ${_wert(e.ballaststoffe)} g · Zucker ${_wert(e.zucker)} g · Salz ${_wert(e.salz)} g\n${ernaehrungQuellenLabel(e.quelle)}${e.kiKonfidenz != null ? ' · Konfidenz ${(e.kiKonfidenz! * 100).round()} %' : ''}${e.rezeptClientId != null ? ' · Rezept' : ''}',
                 ),
                 isThreeLine: true,
                 trailing: Row(

@@ -93,6 +93,16 @@ class TemplateExercises extends Table {
   RealColumn get rpe => real().nullable()();
   IntColumn get restSec => integer().withDefault(const Constant(90))();
   TextColumn get notes => text().nullable()();
+  TextColumn get blockClientId => text().nullable()();
+  TextColumn get blockTyp => text().withDefault(const Constant('single'))();
+  IntColumn get blockPosition => integer().withDefault(const Constant(0))();
+  TextColumn get gruppeKey => text().nullable()();
+  TextColumn get satzTyp => text().withDefault(const Constant('normal'))();
+  IntColumn get workSec => integer().nullable()();
+  IntColumn get intervalSec => integer().nullable()();
+  IntColumn get rounds => integer().nullable()();
+  RealColumn get durationMin => real().nullable()();
+  TextColumn get coachText => text().nullable()();
 }
 
 class WorkoutSessions extends Table {
@@ -107,6 +117,7 @@ class WorkoutSessions extends Table {
   DateTimeColumn get endedAt => dateTime().nullable()();
   TextColumn get notes => text().nullable()();
   TextColumn get feedbackJson => text().nullable()();
+  TextColumn get strukturJson => text().nullable()();
   DateTimeColumn get updatedAt => dateTime().nullable()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
   BoolColumn get synced => boolean().withDefault(const Constant(false))();
@@ -128,6 +139,12 @@ class SessionSets extends Table {
   TextColumn get notes => text().nullable()();
   BoolColumn get done => boolean().withDefault(const Constant(false))();
   DateTimeColumn get updatedAt => dateTime().nullable()();
+  TextColumn get blockClientId => text().nullable()();
+  TextColumn get blockTyp => text().withDefault(const Constant('single'))();
+  IntColumn get runde => integer().nullable()();
+  TextColumn get gruppeKey => text().nullable()();
+  TextColumn get satzTyp => text().withDefault(const Constant('normal'))();
+  DateTimeColumn get completedAt => dateTime().nullable()();
 }
 
 class CardioActivities extends Table {
@@ -142,7 +159,69 @@ class CardioActivities extends Table {
   IntColumn get hfMax => integer().nullable()();
   TextColumn get notizen => text().nullable()();
   TextColumn get trackJson => text().nullable()();
+  TextColumn get routeClientId => text().nullable()();
+  TextColumn get garminActivityId => text().nullable()();
   DateTimeColumn get updatedAt => dateTime().nullable()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  BoolColumn get synced => boolean().withDefault(const Constant(false))();
+}
+
+class CardioPlans extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get userId => integer().nullable()();
+  TextColumn get clientId => text()();
+  TextColumn get name => text()();
+  TextColumn get typ => text()();
+  TextColumn get tagYmd => text().nullable()();
+  RealColumn get zieldistanzM => real().nullable()();
+  IntColumn get zieldauerS => integer().nullable()();
+  TextColumn get intensitaetJson => text().nullable()();
+  TextColumn get status => text().withDefault(const Constant('geplant'))();
+  TextColumn get quelle => text().withDefault(const Constant('manuell'))();
+  TextColumn get readinessHinweis => text().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  BoolColumn get synced => boolean().withDefault(const Constant(false))();
+}
+
+class CardioRoutes extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get userId => integer().nullable()();
+  TextColumn get clientId => text()();
+  TextColumn get name => text()();
+  TextColumn get profil => text()();
+  TextColumn get startUndZielKoordinaten => text().nullable()();
+  TextColumn get waypointsJson => text().nullable()();
+  RealColumn get zielDistanzM => real().nullable()();
+  RealColumn get tatsaechlicheDistanzM => real().nullable()();
+  IntColumn get dauerS => integer().nullable()();
+  TextColumn get shape => text().nullable()();
+  TextColumn get manoeverJson => text().nullable()();
+  TextColumn get attribution =>
+      text().withDefault(const Constant('OpenStreetMap contributors'))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  BoolColumn get synced => boolean().withDefault(const Constant(false))();
+}
+
+class ReadinessChecks extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get userId => integer().nullable()();
+  TextColumn get clientId => text()();
+  TextColumn get tagYmd => text()();
+  IntColumn get schlafDauerS => integer().nullable()();
+  IntColumn get schlafQualitaet => integer().nullable()();
+  TextColumn get symptomeJson => text().nullable()();
+  IntColumn get stress => integer().nullable()();
+  IntColumn get muskelkater => integer().nullable()();
+  IntColumn get score => integer().nullable()();
+  TextColumn get empfehlung => text().nullable()();
+  TextColumn get erklaerung => text().nullable()();
+  TextColumn get nutzerEntscheidung => text().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get deletedAt => dateTime().nullable()();
   BoolColumn get synced => boolean().withDefault(const Constant(false))();
 }
@@ -184,6 +263,10 @@ class DiaryEntries extends Table {
   RealColumn get ballaststoffe => real().nullable()();
   RealColumn get zucker => real().nullable()();
   RealColumn get salz => real().nullable()();
+  TextColumn get rezeptClientId => text().nullable()();
+  TextColumn get quelle => text().withDefault(const Constant('manuell'))();
+  RealColumn get kiKonfidenz => real().nullable()();
+  TextColumn get kiHinweis => text().nullable()();
   DateTimeColumn get updatedAt => dateTime().nullable()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
   BoolColumn get synced => boolean().withDefault(const Constant(false))();
@@ -194,6 +277,11 @@ class MealTemplates extends Table {
   TextColumn get clientId => text()();
   TextColumn get name => text()();
   TextColumn get mahlzeit => text()();
+  RealColumn get portionen => real().withDefault(const Constant(1.0))();
+  TextColumn get anleitung => text().nullable()();
+  TextColumn get quelle => text().withDefault(const Constant('manuell'))();
+  RealColumn get kiKonfidenz => real().nullable()();
+  TextColumn get kiHinweis => text().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get deletedAt => dateTime().nullable()();
@@ -216,6 +304,9 @@ class MealTemplateItems extends Table {
   RealColumn get ballaststoffe => real().nullable()();
   RealColumn get zucker => real().nullable()();
   RealColumn get salz => real().nullable()();
+  TextColumn get quelle => text().withDefault(const Constant('manuell'))();
+  RealColumn get kiKonfidenz => real().nullable()();
+  TextColumn get kiHinweis => text().nullable()();
   IntColumn get sortIndex => integer().withDefault(const Constant(0))();
 }
 
@@ -378,6 +469,9 @@ class Einstellungen extends Table {
     WorkoutSessions,
     SessionSets,
     CardioActivities,
+    CardioPlans,
+    CardioRoutes,
+    ReadinessChecks,
     Foods,
     DiaryEntries,
     MealTemplates,
@@ -416,7 +510,7 @@ class AppDb extends _$AppDb {
   }
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -491,9 +585,121 @@ class AppDb extends _$AppDb {
         await m.createTable(dayTemplates);
         await m.createTable(dayTemplateItems);
       }
+      if (from < 6) {
+        await _addColumnWennFehlt(
+          m,
+          templateExercises,
+          templateExercises.blockClientId,
+        );
+        await _addColumnWennFehlt(
+          m,
+          templateExercises,
+          templateExercises.blockTyp,
+        );
+        await _addColumnWennFehlt(
+          m,
+          templateExercises,
+          templateExercises.blockPosition,
+        );
+        await _addColumnWennFehlt(
+          m,
+          templateExercises,
+          templateExercises.gruppeKey,
+        );
+        await _addColumnWennFehlt(
+          m,
+          templateExercises,
+          templateExercises.satzTyp,
+        );
+        await _addColumnWennFehlt(
+          m,
+          templateExercises,
+          templateExercises.workSec,
+        );
+        await _addColumnWennFehlt(
+          m,
+          templateExercises,
+          templateExercises.intervalSec,
+        );
+        await _addColumnWennFehlt(
+          m,
+          templateExercises,
+          templateExercises.rounds,
+        );
+        await _addColumnWennFehlt(
+          m,
+          templateExercises,
+          templateExercises.durationMin,
+        );
+        await _addColumnWennFehlt(
+          m,
+          templateExercises,
+          templateExercises.coachText,
+        );
+        await _addColumnWennFehlt(
+          m,
+          workoutSessions,
+          workoutSessions.strukturJson,
+        );
+        await _addColumnWennFehlt(m, sessionSets, sessionSets.blockClientId);
+        await _addColumnWennFehlt(m, sessionSets, sessionSets.blockTyp);
+        await _addColumnWennFehlt(m, sessionSets, sessionSets.runde);
+        await _addColumnWennFehlt(m, sessionSets, sessionSets.gruppeKey);
+        await _addColumnWennFehlt(m, sessionSets, sessionSets.satzTyp);
+        await _addColumnWennFehlt(m, sessionSets, sessionSets.completedAt);
+        await _addColumnWennFehlt(
+          m,
+          cardioActivities,
+          cardioActivities.routeClientId,
+        );
+        await _addColumnWennFehlt(
+          m,
+          cardioActivities,
+          cardioActivities.garminActivityId,
+        );
+        await _addColumnWennFehlt(m, mealTemplates, mealTemplates.portionen);
+        await _addColumnWennFehlt(m, mealTemplates, mealTemplates.anleitung);
+        await _addColumnWennFehlt(m, mealTemplates, mealTemplates.quelle);
+        await _addColumnWennFehlt(m, mealTemplates, mealTemplates.kiKonfidenz);
+        await _addColumnWennFehlt(m, mealTemplates, mealTemplates.kiHinweis);
+        await _addColumnWennFehlt(m, diaryEntries, diaryEntries.rezeptClientId);
+        await _addColumnWennFehlt(m, diaryEntries, diaryEntries.quelle);
+        await _addColumnWennFehlt(m, diaryEntries, diaryEntries.kiKonfidenz);
+        await _addColumnWennFehlt(m, diaryEntries, diaryEntries.kiHinweis);
+        await _addColumnWennFehlt(
+          m,
+          mealTemplateItems,
+          mealTemplateItems.quelle,
+        );
+        await _addColumnWennFehlt(
+          m,
+          mealTemplateItems,
+          mealTemplateItems.kiKonfidenz,
+        );
+        await _addColumnWennFehlt(
+          m,
+          mealTemplateItems,
+          mealTemplateItems.kiHinweis,
+        );
+        await m.createTable(cardioPlans);
+        await m.createTable(cardioRoutes);
+        await m.createTable(readinessChecks);
+      }
     },
     beforeOpen: (details) async => customStatement('PRAGMA foreign_keys = ON'),
   );
+
+  Future<void> _addColumnWennFehlt(
+    Migrator m,
+    TableInfo table,
+    GeneratedColumn column,
+  ) async {
+    final spalten = await m.database
+        .customSelect('PRAGMA table_info(' + table.aliasedName + ')')
+        .get();
+    if (spalten.any((zeile) => zeile.data['name'] == column.$name)) return;
+    await m.addColumn(table, column);
+  }
 
   Future<void> gesundheitsDatumNormalisieren() async {
     final roh = await customSelect(

@@ -93,6 +93,7 @@ class Einstellungen {
   String get trainingLevel => profil.trainingLevel;
   int get trainingDays => profil.trainingDays;
   int get kalorienZiel => profil.kalorienZiel;
+  int? get kalorienOffset => profil.kalorienOffset;
   double get gewichtKg => profil.gewichtKg;
   double get groesseCm => profil.groesseCm;
   int get alter => profil.alter;
@@ -242,6 +243,7 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
           _prefs.getString('geschlecht') ??
           ((_prefs.getBool('wie_mann') ?? true) ? 'mann' : 'frau'),
       kalorienZiel: _prefs.getInt('kalorien_ziel') ?? 2400,
+      kalorienOffset: _prefs.getInt('kalorien_offset'),
       makroStyle: _prefs.getString('makro_style') ?? 'standard',
     );
 
@@ -258,7 +260,8 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
         profil.groesseCm != 180 ||
         profil.alter != 22 ||
         profil.geschlecht != 'mann' ||
-        profil.kalorienZiel != 2400;
+        profil.kalorienZiel != 2400 ||
+        profil.kalorienOffset != null;
     final profilHatEigeneAngaben =
         _prefs.getBool('profil_eigene_angaben') ?? eigeneAngabenErkannt;
 
@@ -355,6 +358,9 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
       _prefs.setString('geschlecht', neu.geschlecht),
       _prefs.setBool('wie_mann', neu.wieMann),
       _prefs.setInt('kalorien_ziel', neu.kalorienZiel),
+      neu.profil.kalorienOffset == null
+          ? _prefs.remove('kalorien_offset')
+          : _prefs.setInt('kalorien_offset', neu.profil.kalorienOffset!),
       _prefs.setBool('onboarding_completed', neu.onboardingAbgeschlossen),
       _prefs.setInt('onboarding_version', neu.onboardingVersion),
       _prefs.setString('datenbank_datei', neu.datenbankDatei),

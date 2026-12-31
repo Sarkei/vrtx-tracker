@@ -190,6 +190,8 @@ class ApiClient {
       _anfrage('GET', '/api/garmin/reihe?von=$von&bis=$bis');
   Future<Map<String, dynamic>> garminAktivitaeten({int tage = 30}) =>
       _anfrage('GET', '/api/garmin/aktivitaeten?tage=${tage.clamp(1, 365)}');
+  Future<Map<String, dynamic>> garminAktivitaetDetails(String id) =>
+      _anfrage('GET', '/api/garmin/aktivitaeten/${Uri.encodeComponent(id)}');
   Future<Map<String, dynamic>> garminAbmelden() =>
       _anfrage('POST', '/api/garmin/abmelden');
 
@@ -221,6 +223,44 @@ class ApiClient {
   );
   Future<Map<String, dynamic>> eigenesLebensmittel(Map<String, dynamic> lm) =>
       _anfrage('POST', '/api/ernaehrung/lebensmittel', body: lm);
+
+  Future<Map<String, dynamic>> ernaehrungText(String text) => _anfrage(
+    'POST',
+    '/api/ernaehrung/text',
+    body: {'text': text},
+    zeitlimit: visionZeitlimit,
+  );
+
+  Future<Map<String, dynamic>> rezeptGenerieren({
+    String? text,
+    List<Map<String, dynamic>> suchtreffer = const [],
+    List<String> barcodes = const [],
+    String? bildBase64,
+    String? mimeType,
+    String? hinweis,
+  }) => _anfrage(
+    'POST',
+    '/api/rezepte/generate',
+    zeitlimit: visionZeitlimit,
+    body: {
+      if (text != null) 'text': text,
+      'suchtreffer': suchtreffer,
+      'barcodes': barcodes,
+      if (bildBase64 != null) 'bildBase64': bildBase64,
+      if (mimeType != null) 'mimeType': mimeType,
+      if (hinweis != null) 'hinweis': hinweis,
+    },
+  );
+
+  Future<Map<String, dynamic>> routingStatus() =>
+      _anfrage('GET', '/api/routing/status');
+  Future<Map<String, dynamic>> routingRoute(Map<String, dynamic> anfrage) =>
+      _anfrage(
+        'POST',
+        '/api/routing/route',
+        body: anfrage,
+        zeitlimit: const Duration(seconds: 120),
+      );
 
   Future<Map<String, dynamic>> pushTraining(
     List<Map<String, dynamic>> sessions,
@@ -257,6 +297,31 @@ class ApiClient {
     '/api/sync/tagesvorlagen',
     body: {'vorlagen': vorlagen, 'loeschungen': loeschungen},
   );
+  Future<Map<String, dynamic>> pushCardioPlaene(
+    List<Map<String, dynamic>> plaene,
+    List<Map<String, dynamic>> loeschungen,
+  ) => _anfrage(
+    'POST',
+    '/api/sync/cardio-plaene',
+    body: {'plaene': plaene, 'loeschungen': loeschungen},
+  );
+  Future<Map<String, dynamic>> pushCardioRouten(
+    List<Map<String, dynamic>> routen,
+    List<Map<String, dynamic>> loeschungen,
+  ) => _anfrage(
+    'POST',
+    '/api/sync/cardio-routen',
+    body: {'routen': routen, 'loeschungen': loeschungen},
+  );
+  Future<Map<String, dynamic>> pushReadinessChecks(
+    List<Map<String, dynamic>> checks,
+    List<Map<String, dynamic>> loeschungen,
+  ) => _anfrage(
+    'POST',
+    '/api/sync/readiness',
+    body: {'checks': checks, 'loeschungen': loeschungen},
+  );
+
   Future<Map<String, dynamic>> pushSyncLoeschungen(
     List<Map<String, dynamic>> loeschungen,
   ) => _anfrage(

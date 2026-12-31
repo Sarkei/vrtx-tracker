@@ -15,8 +15,12 @@ import 'package:latlong2/latlong.dart';
 import 'package:clock/clock.dart';
 
 import '../../core/calc.dart';
+import '../../core/gps_quality.dart';
+import '../../core/navigation.dart';
+import '../../core/route_models.dart';
 import '../../core/util.dart';
-import '../../data/db.dart';
+import '../../services/sprachausgabe.dart';
+import '../../data/db.dart' hide CardioRoute;
 import '../../state/app_state.dart';
 import '../../state/settings.dart';
 
@@ -26,8 +30,16 @@ import '../../state/settings.dart';
 class TrackingScreen extends ConsumerStatefulWidget {
   final String typ;
   final TileProvider? tileProvider;
+  final CardioRoute? route;
+  final Sprachausgabe? sprachausgabe;
 
-  const TrackingScreen({super.key, required this.typ, this.tileProvider});
+  const TrackingScreen({
+    super.key,
+    required this.typ,
+    this.tileProvider,
+    this.route,
+    this.sprachausgabe,
+  });
 
   @override
   ConsumerState<TrackingScreen> createState() => _TrackingScreenState();
@@ -42,8 +54,51 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
   int _pausiertSek = 0;
   bool _laeuft = false;
   final MapController _kartenController = MapController();
+  final List<GpsPunkt> _rohpunkte = [];
+  late final Sprachausgabe _sprachausgabe;
+  NavigationStatus? _navigation;
+  String? _letzteAnsageSchluessel;
+  int _verworfenGps = 0;
+  int _verworfenVorSegment = 0;
+  int _segmentBeginIndex = 0;
+  final Set<int> _segmentStarts = <int>{0};
 
-  double get _distanzM => streckeM(_punkte);
+  List<int> get _segmentGrenzen {
+    final grenzen = <int>{
+      ..._segmentStarts,
+      _punkte.length,
+    }.where((index) => index >= 0 && index <= _punkte.length).toList()..sort();
+    return grenzen;
+  }
+
+  double get _distanzM {
+    final grenzen = _segmentGrenzen;
+    var summe = 0.0;
+    for (var index = 0; index < grenzen.length - 1; index += 1) {
+      summe += streckeM(_punkte.sublist(grenzen[index], grenzen[index + 1]));
+    }
+    return summe;
+  }
+
+  List<Polyline> _trackingPolylines(Color farbe) {
+    final grenzen = _segmentGrenzen;
+    return [
+      for (var index = 0; index < grenzen.length - 1; index += 1)
+        if (grenzen[index + 1] - grenzen[index] > 1)
+          Polyline(
+            points: [
+              for (final p in _punkte.sublist(
+                grenzen[index],
+                grenzen[index + 1],
+              ))
+                LatLng(p[0], p[1]),
+            ],
+            color: farbe,
+            strokeWidth: 5,
+          ),
+    ];
+  }
+
   int get _verstrichenS {
     final start = _gestartet;
     if (start == null) return 0;
@@ -56,9 +111,23 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _sprachausgabe = widget.sprachausgabe ?? FlutterTtsSprachausgabe();
+    if (widget.route != null) {
+      unawaited(
+        _sprachausgabe.initialisieren().then((_) {
+          if (mounted) setState(() {});
+        }),
+      );
+    }
+  }
+
+  @override
   void dispose() {
     _abo?.cancel();
     _uhr?.cancel();
+    unawaited(_sprachausgabe.dispose());
     super.dispose();
   }
 
@@ -104,20 +173,67 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
       );
     }
 
-    _abo = Geolocator.getPositionStream(locationSettings: einstellungen)
-        .listen((pos) {
-          if (_pausiertSeit != null) return;
-          setState(() {
-            _punkte.add([pos.latitude, pos.longitude, pos.altitude]);
-          });
-          if (_punkte.length > 1) {
-            final letzte = _punkte.last;
-            _kartenController.move(
-              LatLng(letzte[0], letzte[1]),
-              _kartenController.camera.zoom,
-            );
+    _abo = Geolocator.getPositionStream(locationSettings: einstellungen).listen((
+      pos,
+    ) {
+      if (_pausiertSeit != null) return;
+      _rohpunkte.add(
+        GpsPunkt(
+          latitude: pos.latitude,
+          longitude: pos.longitude,
+          altitudeM: pos.altitude,
+          accuracyM: pos.accuracy,
+          speedMps: pos.speed,
+          timestamp: pos.timestamp,
+        ),
+      );
+      final gefiltert = filterGpsPunkte(_rohpunkte);
+      NavigationStatus? navigation;
+      String? ansage;
+      final route = widget.route;
+      if (route != null && gefiltert.punkte.isNotEmpty) {
+        final letzter = gefiltert.punkte.last;
+        navigation = navigationStand(
+          shape: route.shape,
+          manoever: route.manoever,
+          position: RoutePunkt(letzter.latitude, letzter.longitude),
+        );
+        final maneuver = navigation.naechstesManoever;
+        final position = maneuver?.position;
+        if (maneuver != null && position != null) {
+          final schluessel =
+              '${maneuver.instruction}:${position.latitude}:${position.longitude}';
+          if (schluessel != _letzteAnsageSchluessel) {
+            _letzteAnsageSchluessel = schluessel;
+            final distanz = navigation.distanzZumNaechstenM.round();
+            ansage = distanz <= 5
+                ? 'Jetzt: ${maneuver.instruction}'
+                : '${maneuver.instruction} in $distanz Metern';
           }
-        });
+        }
+      }
+      setState(() {
+        // Nur das aktive Segment wird bei jedem GPS-Punkt neu gefiltert.
+        // Ältere Segmente bleiben unverändert und werden nicht über die
+        // Pause hinweg miteinander verbunden.
+        _punkte.removeRange(_segmentBeginIndex, _punkte.length);
+        _punkte.addAll(
+          gefiltert.punkte.map(
+            (punkt) => [punkt.latitude, punkt.longitude, punkt.altitudeM ?? 0],
+          ),
+        );
+        _verworfenGps = gefiltert.verworfenGesamt;
+        _navigation = navigation;
+      });
+      if (ansage != null) unawaited(_sprachausgabe.ansagen(ansage));
+      if (_punkte.isNotEmpty) {
+        final letzte = _punkte.last;
+        _kartenController.move(
+          LatLng(letzte[0], letzte[1]),
+          _punkte.length == 1 ? 15 : _kartenController.camera.zoom,
+        );
+      }
+    });
   }
 
   void _pause() {
@@ -132,6 +248,13 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
       if (_pausiertSeit != null) {
         _pausiertSek += clock.now().difference(_pausiertSeit!).inSeconds;
         _pausiertSeit = null;
+        if (_rohpunkte.isNotEmpty) {
+          _segmentStarts.add(_punkte.length);
+          _segmentBeginIndex = _punkte.length;
+          _rohpunkte.clear();
+          _verworfenVorSegment += _verworfenGps;
+          _verworfenGps = 0;
+        }
       }
       _laeuft = true;
     });
@@ -161,6 +284,7 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
             distanzM: distanz,
             kcal: Value(kcal.round()),
             trackJson: Value(jsonEncode(_punkte)),
+            routeClientId: Value(widget.route?.clientId),
           ),
         );
     await pushUngesichert(ref);
@@ -172,9 +296,14 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
     final dauer = _verstrichenS;
     final distanz = _distanzM;
     final sekKm = paceSekProKm(dauerSek: dauer, distanzM: distanz);
-    final startPunkt = _punkte.isEmpty
-        ? const LatLng(50.11, 8.68)
-        : LatLng(_punkte.last[0], _punkte.last[1]);
+    final startPunkt = _punkte.isNotEmpty
+        ? LatLng(_punkte.last[0], _punkte.last[1])
+        : widget.route?.shape.firstOrNull == null
+        ? null
+        : LatLng(
+            widget.route!.shape.first.latitude,
+            widget.route!.shape.first.longitude,
+          );
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (warPop, ergebnis) async {
@@ -196,8 +325,8 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
               child: FlutterMap(
                 mapController: _kartenController,
                 options: MapOptions(
-                  initialCenter: startPunkt,
-                  initialZoom: 15,
+                  initialCenter: startPunkt ?? const LatLng(51, 10),
+                  initialZoom: startPunkt == null ? 6 : 15,
                   backgroundColor: Theme.of(context).colorScheme.surface,
                   interactionOptions: const InteractionOptions(
                     flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
@@ -213,17 +342,26 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
                         'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                     userAgentPackageName: 'com.sarkei.vrtx_tracker',
                   ),
-                  if (_punkte.length > 1)
+                  if (widget.route != null && widget.route!.shape.length > 1)
                     PolylineLayer(
                       polylines: [
                         Polyline(
-                          points: [for (final p in _punkte) LatLng(p[0], p[1])],
-                          color: Theme.of(context).colorScheme.primary,
-                          strokeWidth: 5,
+                          points: [
+                            for (final punkt in widget.route!.shape)
+                              LatLng(punkt.latitude, punkt.longitude),
+                          ],
+                          color: Theme.of(context).colorScheme.tertiary,
+                          strokeWidth: 4,
                         ),
                       ],
                     ),
-                  if (_punkte.isNotEmpty)
+                  if (_punkte.length > 1)
+                    PolylineLayer(
+                      polylines: _trackingPolylines(
+                        Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  if (startPunkt != null)
                     MarkerLayer(
                       markers: [
                         Marker(
@@ -243,6 +381,36 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
                 ],
               ),
             ),
+            if (_navigation != null)
+              Container(
+                key: const Key('navigation_status'),
+                width: double.infinity,
+                color: Theme.of(context).colorScheme.primaryContainer,
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _navigation!.zielErreicht
+                          ? 'Ziel erreicht'
+                          : _navigation!.naechstesManoever != null
+                          ? '${_navigation!.naechstesManoever!.instruction}: ${_navigation!.distanzZumNaechstenM.round()} m entlang der Route'
+                          : 'Ziel: ${_navigation!.distanzZumZielM.round()} m entlang der Route',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    if (_navigation!.abweichungVonRouteM > 50)
+                      Text(
+                        'GPS-Position etwa ${_navigation!.abweichungVonRouteM.round()} m von der gespeicherten Route entfernt. Bitte prüfe deine Position.',
+                      ),
+                    if (_verworfenVorSegment + _verworfenGps > 0)
+                      Text(
+                        '${_verworfenVorSegment + _verworfenGps} unplausible GPS-Punkte verworfen.',
+                      ),
+                    if (_sprachausgabe.letzterFehler != null)
+                      Text(_sprachausgabe.letzterFehler!),
+                  ],
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.all(16),
               child: Center(

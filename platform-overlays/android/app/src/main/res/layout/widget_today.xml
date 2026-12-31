@@ -20,9 +20,9 @@
         android:id="@+id/widget_tagesform"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="0"
+        android:text="Keine Daten"
         android:textColor="@color/widget_text"
-        android:textSize="34sp"
+        android:textSize="26sp"
         android:textStyle="bold" />
 
     <ProgressBar
@@ -30,6 +30,7 @@
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
         android:layout_height="6dp"
+        android:progress="0"
         android:progressTint="@color/widget_akzent"
         android:progressBackgroundTint="@color/widget_flaeche" />
 
@@ -52,7 +53,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="end"
-            android:text="0"
+            android:text="Keine Daten"
             android:textColor="@color/widget_text"
             android:textSize="11sp" />
     </LinearLayout>
@@ -75,8 +76,19 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="end"
-            android:text="0"
+            android:text="Keine Daten"
             android:textColor="@color/widget_text"
             android:textSize="11sp" />
     </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_daten_frische"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="Keine aktuellen Garmin-Daten"
+        android:textColor="@color/widget_text_schwach"
+        android:textSize="10sp"
+        android:maxLines="2"
+        android:ellipsize="end" />
 </LinearLayout>

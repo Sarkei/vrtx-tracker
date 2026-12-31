@@ -358,6 +358,7 @@ Future<void> _pushBestandSync(WidgetRef ref) async {
         'dauerS': s.endedAt?.difference(s.startedAt).inSeconds,
         'notizen': s.notes,
         'feedbackJson': s.feedbackJson,
+        'strukturJson': s.strukturJson,
         'updatedIso': s.updatedAt?.toIso8601String(),
         'saetze': saetze
             .map(
@@ -374,6 +375,12 @@ Future<void> _pushBestandSync(WidgetRef ref) async {
                 'restSec': x.restSec,
                 'notes': x.notes,
                 'updatedIso': x.updatedAt?.toIso8601String(),
+                'blockClientId': x.blockClientId,
+                'blockTyp': x.blockTyp,
+                'runde': x.runde,
+                'gruppeKey': x.gruppeKey,
+                'satzTyp': x.satzTyp,
+                'completedIso': x.completedAt?.toIso8601String(),
               },
             )
             .toList(),
@@ -406,6 +413,8 @@ Future<void> _pushBestandSync(WidgetRef ref) async {
             'kcal': a.kcal,
             'hfAvg': a.hfAvg,
             'hfMax': a.hfMax,
+            'routeClientId': a.routeClientId,
+            'garminActivityId': a.garminActivityId,
             'notizen': a.notizen,
             'updatedIso': a.updatedAt?.toIso8601String(),
             'track': a.trackJson == null
@@ -569,6 +578,10 @@ Future<void> _pushBestandSync(WidgetRef ref) async {
             'ballaststoffe': e.ballaststoffe,
             'zucker': e.zucker,
             'salz': e.salz,
+            'rezeptClientId': e.rezeptClientId,
+            'quelle': e.quelle,
+            'kiKonfidenz': e.kiKonfidenz,
+            'kiHinweis': e.kiHinweis,
             'updatedIso': e.updatedAt?.toIso8601String(),
           },
         )
@@ -586,12 +599,149 @@ Future<void> _pushBestandSync(WidgetRef ref) async {
   }
 }
 
+Future<void> _pushSchema21Sync(WidgetRef ref) async {
+  final db = ref.read(dbProvider);
+  final api = ref.read(apiClientProvider);
+
+  final plaene = await (db.select(
+    db.cardioPlans,
+  )..where((t) => t.synced.equals(false))).get();
+  if (plaene.isNotEmpty) {
+    try {
+      await api.pushCardioPlaene(
+        plaene
+            .where((p) => p.deletedAt == null)
+            .map(
+              (p) => {
+                'clientId': p.clientId,
+                'name': p.name,
+                'typ': p.typ,
+                'tagYmd': p.tagYmd,
+                'zieldistanzM': p.zieldistanzM,
+                'zieldauerS': p.zieldauerS,
+                'intensitaetJson': p.intensitaetJson,
+                'status': p.status,
+                'quelle': p.quelle,
+                'readinessHinweis': p.readinessHinweis,
+                'updatedIso': p.updatedAt.toIso8601String(),
+              },
+            )
+            .toList(),
+        plaene
+            .where((p) => p.deletedAt != null)
+            .map(
+              (p) => {
+                'clientId': p.clientId,
+                'deletedIso': p.deletedAt!.toIso8601String(),
+              },
+            )
+            .toList(),
+      );
+      for (final p in plaene) {
+        await (db.update(db.cardioPlans)..where((t) => t.id.equals(p.id)))
+            .write(const CardioPlansCompanion(synced: Value(true)));
+      }
+    } on ApiException catch (e) {
+      ref.read(syncStatusProvider.notifier).state = e.meldung;
+    }
+  }
+
+  final routen = await (db.select(
+    db.cardioRoutes,
+  )..where((t) => t.synced.equals(false))).get();
+  if (routen.isNotEmpty) {
+    try {
+      await api.pushCardioRouten(
+        routen
+            .where((r) => r.deletedAt == null)
+            .map(
+              (r) => {
+                'clientId': r.clientId,
+                'name': r.name,
+                'profil': r.profil,
+                'startUndZielKoordinaten': r.startUndZielKoordinaten,
+                'waypointsJson': r.waypointsJson,
+                'zielDistanzM': r.zielDistanzM,
+                'tatsaechlicheDistanzM': r.tatsaechlicheDistanzM,
+                'dauerS': r.dauerS,
+                'shape': r.shape,
+                'manoeverJson': r.manoeverJson,
+                'attribution': r.attribution,
+                'updatedIso': r.updatedAt.toIso8601String(),
+              },
+            )
+            .toList(),
+        routen
+            .where((r) => r.deletedAt != null)
+            .map(
+              (r) => {
+                'clientId': r.clientId,
+                'deletedIso': r.deletedAt!.toIso8601String(),
+              },
+            )
+            .toList(),
+      );
+      for (final r in routen) {
+        await (db.update(db.cardioRoutes)..where((t) => t.id.equals(r.id)))
+            .write(const CardioRoutesCompanion(synced: Value(true)));
+      }
+    } on ApiException catch (e) {
+      ref.read(syncStatusProvider.notifier).state = e.meldung;
+    }
+  }
+
+  final checks = await (db.select(
+    db.readinessChecks,
+  )..where((t) => t.synced.equals(false))).get();
+  if (checks.isNotEmpty) {
+    try {
+      await api.pushReadinessChecks(
+        checks
+            .where((c) => c.deletedAt == null)
+            .map(
+              (c) => {
+                'clientId': c.clientId,
+                'tagYmd': c.tagYmd,
+                'schlafDauerS': c.schlafDauerS,
+                'schlafQualitaet': c.schlafQualitaet,
+                'symptomeJson': c.symptomeJson,
+                'stress': c.stress,
+                'muskelkater': c.muskelkater,
+                'score': c.score,
+                'empfehlung': c.empfehlung,
+                'erklaerung': c.erklaerung,
+                'nutzerEntscheidung': c.nutzerEntscheidung,
+                'updatedIso': c.updatedAt.toIso8601String(),
+              },
+            )
+            .toList(),
+        checks
+            .where((c) => c.deletedAt != null)
+            .map(
+              (c) => {
+                'clientId': c.clientId,
+                'deletedIso': c.deletedAt!.toIso8601String(),
+              },
+            )
+            .toList(),
+      );
+      for (final c in checks) {
+        await (db.update(db.readinessChecks)..where((t) => t.id.equals(c.id)))
+            .write(const ReadinessChecksCompanion(synced: Value(true)));
+      }
+    } on ApiException catch (e) {
+      ref.read(syncStatusProvider.notifier).state = e.meldung;
+    }
+  }
+}
+
 Future<void> pushUngesichert(WidgetRef ref) async {
   ref.read(syncStatusProvider.notifier).state = '';
   await _pushBestandSync(ref);
   final db = ref.read(dbProvider);
   final api = ref.read(apiClientProvider);
   if (!api.bereit) return;
+  await _pushSchema21Sync(ref);
 
   final vorlagen = await (db.select(
     db.workoutTemplates,
@@ -625,6 +775,16 @@ Future<void> pushUngesichert(WidgetRef ref) async {
                   'rpe': u.rpe,
                   'restSec': u.restSec,
                   'notes': u.notes,
+                  'blockClientId': u.blockClientId,
+                  'blockTyp': u.blockTyp,
+                  'blockPosition': u.blockPosition,
+                  'gruppeKey': u.gruppeKey,
+                  'satzTyp': u.satzTyp,
+                  'workSec': u.workSec,
+                  'intervalSec': u.intervalSec,
+                  'rounds': u.rounds,
+                  'durationMin': u.durationMin,
+                  'coachText': u.coachText,
                 },
               )
               .toList(),
@@ -656,10 +816,16 @@ Future<void> pushUngesichert(WidgetRef ref) async {
           'clientId': v.clientId,
           'name': v.name,
           'mahlzeit': v.mahlzeit,
+          'portionen': v.portionen,
+          'anleitung': v.anleitung,
+          'quelle': v.quelle,
+          'kiKonfidenz': v.kiKonfidenz,
+          'kiHinweis': v.kiHinweis,
           'updatedIso': v.updatedAt.toIso8601String(),
           'items': items
               .map(
                 (i) => {
+                  'foodId': i.foodId,
                   'name': i.name,
                   'gramm': i.gramm,
                   'portionAmount': i.portionAmount,
@@ -671,6 +837,9 @@ Future<void> pushUngesichert(WidgetRef ref) async {
                   'ballaststoffe': i.ballaststoffe,
                   'zucker': i.zucker,
                   'salz': i.salz,
+                  'quelle': i.quelle,
+                  'kiKonfidenz': i.kiKonfidenz,
+                  'kiHinweis': i.kiHinweis,
                   'sortIndex': i.sortIndex,
                 },
               )

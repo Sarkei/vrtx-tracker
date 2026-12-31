@@ -15,6 +15,7 @@ import '../common.dart';
 import '../einstellungen/einstellungen_action.dart';
 import 'garmin_detail.dart';
 import 'garmin_panel.dart';
+import 'readiness_screen.dart';
 import 'gewichtsverlauf_karte.dart';
 import 'schlaf_uebersicht.dart';
 import 'umfaenge_karte.dart';
@@ -578,6 +579,9 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                   ),
                 ),
               ],
+              const SizedBox(height: 24),
+              const ReadinessZusammenfassung(),
+              const SizedBox(height: 24),
               const VrtxAbschnitt(
                 'Eigene Messungen',
                 beschreibung: 'Gewicht, Wasser, Umfänge und Rückübertragung. Dieser Bereich ist von den Garmin-Tageswerten getrennt.',

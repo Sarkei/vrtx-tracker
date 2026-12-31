@@ -1,11 +1,15 @@
 # Stand
 
-Datum: 30.12.2026.
+Datum: 31.12.2026.
 
 ## Version und Freigabe
 
-- App: 2.0.0+200 für den Tag v2.0.0. Server 2.0.0 mit PostgreSQL-Schema 5.
-- Server: 2.0.0. Der finale produktive Short-SHA wird im Release-Nachweis festgehalten.
+- App: 2.1.0+210 für den Tag v2.1.0. Server 2.1.0 mit lokalem Drift- und
+  PostgreSQL-Schema 6. Finaler Commit und produktiver Short-SHA stehen im
+  Release-Nachweis.
+- 2.1.0 ergänzt strukturierte Workouts mit deutschem TTS, Readiness und
+  Cardio-Plänen, internes Valhalla-Routing, GPS-Navigation, Rezepten und
+  Text-KI, getrennte Kalorienbudgets sowie ehrliche Daten- und Plattformgrenzen.
 - 2.0.0 ergänzt Tagesvorlagen mit Sync, eigenen Gewichtsverlauf, Trainingslast,
   Schlafphasen, kontrolliertes GPS-Tracking, sechs Einstellungsgruppen und
   gemeinsame responsive Dialoge. Foto-Analyse und Timeouts sind gehärtet.
@@ -39,6 +43,9 @@ Datum: 30.12.2026.
   Setup-EXE werden über die Tag-Workflows erzeugt.
 - Android-APK und App Bundle verwenden einen dedizierten privaten
   Release-Schlüssel. Schlüsseldaten sind nicht Bestandteil des Repositories.
+- Commit, Push, Tag, GitHub-Release, native Downloads, Downloads-Hub-
+  Verifikation und Backend-Deploy sind für 2.1.0 am 31.12.2026 ausdrücklich
+  freigegeben. Play Store ist nicht freigegeben.
 - Commit, Push, Tag, GitHub-Release, native Downloads, Downloads-Hub-Verifikation
   und Backend-Deploy sind für 2.0.0 am 30.12.2026 ausdrücklich freigegeben.
   Play Store ist nicht freigegeben.
@@ -48,6 +55,41 @@ Datum: 30.12.2026.
 - Commit, Push, Tag, GitHub-Release mit nativen Downloads und Downloads-Hub-
   Verifikation sind für 1.7.0 ausdrücklich freigegeben. Kein Play-Store-Release,
   kein Backend-Deploy und keine Änderung an App-Icon oder Hub-Symbol.
+
+## Release 2.1.0: Strukturiertes Training, Routing und erklärbare Daten
+
+- Trainingsblöcke und tatsächlich ausgeführte Sätze verwenden gemeinsame
+  Client-IDs und unveränderliche Struktur-Snapshots. Der Player führt Supersätze,
+  Zirkel, EMOM und AMRAP als echte Zustände und synchronisiert die Ausführung.
+- Die deutsche Sprachausgabe arbeitet seriell. Stopp invalidiert aktuelle und
+  wartende Ansagen, auch wenn eine native Engine-Future nicht abschließt. Die
+  Wiederholung verwendet nur die letzte erfolgreich abgeschlossene Ansage.
+- Readiness liefert regelbasierte, erklärbare Empfehlungen und keine Diagnose.
+  Eine Übernahme in den Cardio-Plan erfordert eine ausdrückliche Bestätigung.
+- Valhalla läuft ohne Host-Port im internen Netz. Bayern und Österreich wurden
+  als gleich datierte Extrakte gemergt. Route, reale Distanz, Abweichung,
+  Shape, Manöver, Datenstand und ODbL-Attribution bleiben sichtbar.
+- Rezepte erweitern die vorhandenen Mahlzeitenvorlagen. KI- und OFF-Werte sind
+  editierbar und mit Quelle sowie Unsicherheit gekennzeichnet.
+- Schema 6 ist lokal und in Postgres additiv. Neue Syncs sind nutzerbezogen,
+  transaktional und unterstützen Tombstones. Fehlende Messwerte bleiben null.
+- Vor dem Tag bestanden BuildRunner mit 172 Ausgaben, die Analyse ohne Errors
+  und Warnings, 296/296 Flutter-Tests sowie 554/554 visuelle Tests ohne
+  Update-Modus. Alle 972 Golden-Hashes blieben stabil. Fünf dokumentierte
+  Sichtprüfungsrunden öffneten die neuen und geänderten Ansichten bei 320, 375,
+  768, 1024 und 1440 px in hell und dunkel.
+- Backend: frisches npm ci, TypeScript-Check, Build, 95/95 Tests und npm audit
+  mit 0 Schwachstellen. Actionlint, git diff --check und Gitleaks für
+  Git-Historie und bereinigte Commit-Quelle waren ohne Befund.
+- Die isolierte Produktionskopie migrierte von Schema 5 mit 25 Tabellen und 779
+  Zeilen auf Schema 6 mit 28 Tabellen. Alle Bestandszählungen blieben erhalten,
+  die drei neuen Tabellen kamen leer hinzu und der Wiederholungslauf war
+  idempotent. Das Rollback-Image 2.0.0/1d62ab6 startete gegen die migrierte
+  Kopie erfolgreich. Produktivdaten wurden bei der Probe nicht verändert.
+- Native Workflows, Artefaktprüfungen, Produktivdeploy und Downloads-Hub-
+  Abnahme sind separate Release-Gates mit eigenen Nachweisen in der Release-
+  Evidence. Verifikation und ehrliche Abnahmegrenzen: siehe
+  RELEASE-NOTES-2.1.0.md.
 
 ## Release 2.0.0: Tagesvorlagen, Verlauf und kontrollierte Erfassung
 

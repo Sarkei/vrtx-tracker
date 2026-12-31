@@ -65,10 +65,10 @@ class _FakeGeolocator extends GeolocatorPlatform {
       positionen.stream;
 }
 
-Position _position(double lat, double lon) => Position(
+Position _position(double lat, double lon, {DateTime? timestamp}) => Position(
   longitude: lon,
   latitude: lat,
-  timestamp: DateTime.utc(2026, 12, 27, 9),
+  timestamp: timestamp ?? DateTime.utc(2026, 12, 27, 9),
   accuracy: 5,
   altitude: 100,
   altitudeAccuracy: 5,
@@ -235,9 +235,24 @@ void main() {
           await tester.pump(const Duration(milliseconds: 60));
           fake.positionen.add(_position(50.110, 8.680));
           await tester.pump();
-          fake.positionen.add(_position(50.111, 8.681));
+          final mapNachErstemFix = tester.widget<FlutterMap>(
+            find.byType(FlutterMap),
+          );
+          expect(mapNachErstemFix.mapController!.camera.zoom, 15);
+          fake.positionen.add(
+            _position(
+              50.111,
+              8.681,
+              timestamp: DateTime.utc(2026, 12, 27, 9, 1),
+            ),
+          );
           await tester.pump(const Duration(milliseconds: 60));
           expect(find.byType(PolylineLayer), findsOneWidget);
+          final trackingLayer = tester.widget<PolylineLayer>(
+            find.byType(PolylineLayer),
+          );
+          expect(trackingLayer.polylines, hasLength(1));
+          expect(trackingLayer.polylines.single.points, hasLength(2));
           await tester.pumpAndSettle();
           await _bild(tester, page, 'gps_tracking_${breite}_$theme');
 

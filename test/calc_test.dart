@@ -36,14 +36,29 @@ void main() {
     });
     test('Frauen liegen unter Männern bei gleichen Daten', () {
       final mann = bmr(gewichtKg: 80, groesseCm: 180, alter: 22, wieMann: true);
-      final frau = bmr(gewichtKg: 80, groesseCm: 180, alter: 22, wieMann: false);
+      final frau = bmr(
+        gewichtKg: 80,
+        groesseCm: 180,
+        alter: 22,
+        wieMann: false,
+      );
       expect(frau < mann, true);
     });
     test('Aktivitätsfaktor wird begrenzt', () {
       final tdee1 = tdee(
-          gewichtKg: 80, groesseCm: 180, alter: 22, wieMann: true, aktivitaetsfaktor: 99);
+        gewichtKg: 80,
+        groesseCm: 180,
+        alter: 22,
+        wieMann: true,
+        aktivitaetsfaktor: 99,
+      );
       final tdee2 = tdee(
-          gewichtKg: 80, groesseCm: 180, alter: 22, wieMann: true, aktivitaetsfaktor: 1.9);
+        gewichtKg: 80,
+        groesseCm: 180,
+        alter: 22,
+        wieMann: true,
+        aktivitaetsfaktor: 1.9,
+      );
       expect(tdee1, tdee2);
     });
   });
@@ -87,7 +102,9 @@ void main() {
       expect(s.eiweiss, 40);
     });
     test('Fehlende Makros zählen als null', () {
-      final s = makroSumme([{'kcal': 100.0}]);
+      final s = makroSumme([
+        {'kcal': 100.0},
+      ]);
       expect(s.eiweiss, 0);
     });
   });
@@ -100,14 +117,21 @@ void main() {
         stressAvg: 20,
         schritte: 10000,
       );
-      expect(form > 75, true);
+      expect(form, isNotNull);
+      expect(form! > 75, true);
     });
     test('Schlechter Schlaf drückt die Tagesform', () {
-      final form = tagesform(schlafScore: 40, bodyBattery: 30, stressAvg: 60, schritte: 2000);
-      expect(form < 50, true);
+      final form = tagesform(
+        schlafScore: 40,
+        bodyBattery: 30,
+        stressAvg: 60,
+        schritte: 2000,
+      );
+      expect(form, isNotNull);
+      expect(form! < 50, true);
     });
     test('Ohne Daten bleibt die Tagesform null', () {
-      expect(tagesform(), 0);
+      expect(tagesform(), null);
     });
   });
 

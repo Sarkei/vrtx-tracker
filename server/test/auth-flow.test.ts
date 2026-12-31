@@ -83,6 +83,7 @@ const gueltigesProfil = {
   alter: 24,
   geschlecht: 'mann',
   kalorienZiel: 2800,
+  kalorienOffset: 250,
 };
 
 test('Garmin-App-Login legt ein Konto an und meldet dasselbe Konto beim nächsten Mal an', async () => {
@@ -196,6 +197,12 @@ test('Profil und Passwort-Wiederherstellung funktionieren für ein Garmin-Konto'
     const me = await anfrage(basis, 'GET', '/api/auth/me', undefined, token);
     assert.equal(me.status, 200);
     assert.equal(me.daten.user.profile.kalorienZiel, 2800);
+    assert.equal(me.daten.user.profile.kalorienOffset, 250);
+
+    const offsetUngueltig = await anfrage(basis, 'PUT', '/api/profile', {
+      ...gueltigesProfil, kalorienOffset: 501,
+    }, token);
+    assert.equal(offsetUngueltig.status, 400);
 
     const kurz = await anfrage(basis, 'POST', '/api/auth/passwort', {
       passwort: 'kurz',

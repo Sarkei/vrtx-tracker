@@ -7,6 +7,7 @@ import '../../core/profil.dart';
 import '../../state/app_state.dart';
 import '../../state/settings.dart';
 import '../common.dart';
+import '../common/produkt_grenzen.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -702,6 +703,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               : 'Vorschlag nach Mifflin-St Jeor und deinem Aktivitätslevel. Du kannst ihn ändern.',
         ),
       ),
+      const SizedBox(height: 20),
+      const ProduktGrenzenCard(),
     ]);
   }
 

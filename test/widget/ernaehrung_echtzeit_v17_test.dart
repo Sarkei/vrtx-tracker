@@ -387,6 +387,9 @@ void main() {
         findsOneWidget,
       );
 
+      await tester.tap(find.widgetWithText(FilledButton, 'Prüfen'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('KI-Fotoschätzung'), findsWidgets);
       await tester.tap(find.widgetWithText(FilledButton, 'Hinzufügen'));
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pumpAndSettle();
@@ -406,6 +409,7 @@ void main() {
       expect(eintrag.ballaststoffe, 9);
       expect(eintrag.zucker, 8);
       expect(eintrag.salz, 1.2);
+      expect(eintrag.quelle, 'ki-foto');
       expect(eintrag.synced, isTrue);
       expect(
         anfragen.map((r) => r.url.path),
@@ -526,7 +530,10 @@ void main() {
       expect(find.text('Riegel'), findsOneWidget);
       expect(controller.stops, 1);
 
-      await tester.enterText(find.byType(TextFormField), '75');
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Menge in Gramm'),
+        '75',
+      );
       await tester.tap(find.widgetWithText(FilledButton, 'Hinzufügen'));
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pumpAndSettle();
@@ -540,6 +547,7 @@ void main() {
       expect(eintraege.single.eiweiss, 15);
       expect(eintraege.single.kohlenhydrate, 45);
       expect(eintraege.single.fett, 11.25);
+      expect(eintraege.single.quelle, 'off');
       expect(eintraege.single.synced, isTrue);
       expect(controller.starts, 1);
       expect(controller.stops, 1);

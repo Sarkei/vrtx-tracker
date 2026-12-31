@@ -1,23 +1,27 @@
-# Compose-Stack für den VRTX Tracker (Backend + Postgres).
+# Compose-Stack für den VRTX Tracker (Backend, Postgres und internes Routing).
 # Bind-Quellen immer als absolute Host-Pfade (Betriebsregel des NAS).
 services:
   vrtx-api:
     image: vrtx-tracker-api:latest
     container_name: vrtx_tracker
     restart: unless-stopped
+    labels:
+      - com.centurylinklabs.watchtower.enable=false
     ports:
       # Nur Loopback: extern erreicht die App der Cloudflare-Tunnel.
       - "127.0.0.1:22241:3000"
-    # Relativer Pfad: compose liest die Datei clientseitig, absoluten
-    # Host-Pfade sieht der Container nicht.
     env_file: .env
     environment:
       - PGHOST=vrtx_tracker_db
       - PGPORT=5432
       - APP_VERSION=${APP_VERSION:-dev}
       - GIT_SHA=${GIT_SHA:-dev}
+      - VALHALLA_URL=http://vrtx-valhalla:8002
+      - VALHALLA_ALLOWED_HOSTS=vrtx-valhalla
     depends_on:
       vrtx-db:
+        condition: service_healthy
+      vrtx-valhalla:
         condition: service_healthy
     networks:
       - cloudflare-tunnel-net
@@ -28,6 +32,47 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
+
+  vrtx-valhalla:
+    image: ghcr.io/valhalla/valhalla-scripted@sha256:f97373a92119a7addbd59d7dbf074a16bcebb518d1b65849639ecdc1d196c6ee
+    container_name: vrtx_valhalla
+    restart: unless-stopped
+    labels:
+      - com.centurylinklabs.watchtower.enable=false
+    environment:
+      tile_urls: ""
+      use_tiles_ignore_pbf: "True"
+      force_rebuild: "False"
+      build_elevation: "False"
+      build_transit: "False"
+      build_admins: "True"
+      build_time_zones: "True"
+      build_tar: "True"
+      use_default_speeds_config: "False"
+      serve_tiles: "True"
+      server_threads: "4"
+    volumes:
+      - /volume1/docker/configs/vrtx_tracker/valhalla:/custom_files
+    networks:
+      - intern
+    cpus: "8"
+    mem_limit: 24g
+    pids_limit: 512
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          curl -fsS http://127.0.0.1:8002/status |
+          grep -Eq '"has_tiles"[[:space:]]*:[[:space:]]*true'
+      interval: 30s
+      timeout: 10s
+      retries: 6
+      start_period: 30s
+    logging:
+      driver: local
+      options:
+        max-size: "50m"
+        max-file: "3"
 
   vrtx-db:
     image: postgres:16-alpine

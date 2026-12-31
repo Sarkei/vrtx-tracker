@@ -1,3 +1,5 @@
+import 'package:clock/clock.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -5,9 +7,14 @@ import '../../core/calc.dart';
 import '../../core/util.dart';
 import '../../data/db.dart';
 import '../../state/app_state.dart';
+import '../../state/schema21_providers.dart';
 import '../../state/settings.dart';
 import '../common.dart';
 import '../einstellungen/einstellungen_action.dart';
+import '../gesundheit/readiness_screen.dart';
+import 'cardio_plan_editor.dart';
+import 'route_detail_screen.dart';
+import 'route_editor_screen.dart';
 import 'tracking_screen.dart';
 
 /// Cardio-Bereich: Einheit starten (Laufen, Radfahren, Wandern, Sonstiges)
@@ -26,12 +33,71 @@ IconData _iconFuer(String typ) {
   }
 }
 
+Future<void> _planAktionen(
+  BuildContext context,
+  WidgetRef ref,
+  CardioPlan plan,
+  String aktion,
+) async {
+  if (aktion == 'start') {
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => TrackingScreen(typ: plan.typ)));
+    return;
+  }
+  if (aktion == 'edit') {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => CardioPlanEditorScreen(plan: plan)),
+    );
+    return;
+  }
+  if (aktion != 'delete') return;
+  final bestaetigt = await showDialog<bool>(
+    context: context,
+    builder: (context) => VrtxAlertDialog(
+      title: const Text('Cardio-Plan löschen?'),
+      content: Text(
+        '„${plan.name}“ wird als gelöscht markiert und synchronisiert. Aufgezeichnete Aktivitäten bleiben erhalten.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Abbrechen'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Plan löschen'),
+        ),
+      ],
+    ),
+  );
+  if (bestaetigt != true) return;
+  try {
+    final db = ref.read(dbProvider);
+    await (db.update(db.cardioPlans)..where((t) => t.id.equals(plan.id))).write(
+      CardioPlansCompanion(
+        deletedAt: Value(clock.now()),
+        updatedAt: Value(clock.now()),
+        synced: const Value(false),
+      ),
+    );
+    await pushUngesichert(ref);
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Der Plan konnte nicht gelöscht werden.')),
+      );
+    }
+  }
+}
+
 class CardioScreen extends ConsumerWidget {
   const CardioScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final verlauf = ref.watch(cardioVerlaufProvider);
+    final plaene = ref.watch(cardioPlaeneProvider);
+    final routen = ref.watch(cardioRoutenProvider);
     final konto = ref.watch(einstellungenProvider).authModus.istKonto;
     final scheme = Theme.of(context).colorScheme;
 
@@ -83,6 +149,136 @@ class CardioScreen extends ConsumerWidget {
               },
             ),
             const SizedBox(height: 16),
+            const ReadinessZusammenfassung(),
+            const SizedBox(height: 24),
+            VrtxAbschnitt(
+              'Cardio-Pläne',
+              beschreibung: 'Plane manuell oder lass einen erklärbaren Vorschlag aus deiner Tagesform berechnen.',
+              trailing: FilledButton.icon(
+                key: const Key('cardio_plan_neu'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const CardioPlanEditorScreen(),
+                  ),
+                ),
+                icon: const Icon(Icons.add_outlined),
+                label: const Text('Plan erstellen'),
+              ),
+            ),
+            plaene.when(
+              data: (liste) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (liste.isEmpty)
+                    const Card(
+                      child: Padding(
+                        padding: EdgeInsets.all(20),
+                        child: Text(
+                          'Noch kein Cardio-Plan. Du kannst trotzdem oben direkt eine Einheit aufzeichnen.',
+                        ),
+                      ),
+                    ),
+                  for (final plan in liste) ...[
+                    Card(
+                      child: ListTile(
+                        key: Key('cardio_plan_${plan.clientId}'),
+                        leading: Icon(
+                          _iconFuer(plan.typ),
+                          color: scheme.primary,
+                        ),
+                        title: Text(plan.name),
+                        subtitle: Text(
+                          '${plan.tagYmd ?? 'Ohne Datum'} · ${plan.zieldistanzM != null ? distanzText(plan.zieldistanzM!) : 'keine Zieldistanz'} · ${plan.zieldauerS != null ? dauerText(plan.zieldauerS!) : 'keine Zieldauer'} · ${plan.status}',
+                        ),
+                        onTap: () => _planAktionen(context, ref, plan, 'edit'),
+                        trailing: PopupMenuButton<String>(
+                          tooltip: 'Planaktionen',
+                          onSelected: (aktion) =>
+                              _planAktionen(context, ref, plan, aktion),
+                          itemBuilder: (context) => const [
+                            PopupMenuItem(
+                              value: 'start',
+                              child: Text('Einheit starten'),
+                            ),
+                            PopupMenuItem(
+                              value: 'edit',
+                              child: Text('Bearbeiten'),
+                            ),
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: Text('Löschen'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                ],
+              ),
+              loading: () => const LinearProgressIndicator(minHeight: 4),
+              error: (e, _) => const VrtxStatusBand(
+                art: VrtxStatusArt.fehler,
+                text: 'Cardio-Pläne konnten nicht geladen werden. Die direkte Aufzeichnung bleibt verfügbar.',
+              ),
+            ),
+            const SizedBox(height: 24),
+            VrtxAbschnitt(
+              'Gespeicherte Routen',
+              beschreibung: 'Berechnete Shape und Manöver bleiben lokal nutzbar. Kartenkacheln benötigen online eine Verbindung.',
+              trailing: FilledButton.icon(
+                key: const Key('route_neu'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const RouteEditorScreen()),
+                ),
+                icon: const Icon(Icons.route_outlined),
+                label: const Text('Route planen'),
+              ),
+            ),
+            routen.when(
+              data: (liste) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (liste.isEmpty)
+                    const Card(
+                      child: Padding(
+                        padding: EdgeInsets.all(20),
+                        child: Text(
+                          'Noch keine Route gespeichert. Du kannst direkt eine GPS-Einheit starten oder oben eine Route berechnen.',
+                        ),
+                      ),
+                    ),
+                  for (final route in liste) ...[
+                    Card(
+                      child: ListTile(
+                        key: Key('cardio_route_${route.clientId}'),
+                        leading: Icon(
+                          Icons.route_outlined,
+                          color: scheme.primary,
+                        ),
+                        title: Text(route.name),
+                        subtitle: Text(
+                          '${route.profil} · ${route.tatsaechlicheDistanzM != null ? distanzText(route.tatsaechlicheDistanzM!) : 'Distanz unbekannt'} · ${route.dauerS != null ? dauerText(route.dauerS!) : 'Dauer unbekannt'}',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => RouteDetailScreen(zeile: route),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                ],
+              ),
+              loading: () => const LinearProgressIndicator(minHeight: 4),
+              error: (e, _) => const VrtxStatusBand(
+                art: VrtxStatusArt.fehler,
+                text: 'Gespeicherte Routen konnten nicht geladen werden. Die direkte GPS-Aufzeichnung bleibt verfügbar.',
+              ),
+            ),
+            const SizedBox(height: 24),
             const VrtxAbschnitt(
               'Verlauf',
               beschreibung:

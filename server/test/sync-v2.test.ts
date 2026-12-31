@@ -53,6 +53,9 @@ test('Sync v2: Trainingsvorlage mit allen Satzfeldern wird nutzerbezogen gespeic
           name: 'Kniebeuge', muscleGroup: 'Beine', sortIndex: 0,
           targetSets: 4, repsMin: 6, repsMax: 10, weightKg: 80,
           rpe: 8, restSec: 150, notes: 'Kontrolliert',
+          blockClientId: 'block-0001', blockTyp: 'supersatz', blockPosition: 0,
+          gruppeKey: 'gruppe-0001', satzTyp: 'drop', workSec: 30,
+          intervalSec: 60, rounds: 3, durationMin: 12.5, coachText: 'Kontrolliert atmen',
         }],
       }],
     });
@@ -66,6 +69,11 @@ test('Sync v2: Trainingsvorlage mit allen Satzfeldern wird nutzerbezogen gespeic
     assert.ok(kind);
     assert.equal(kind.params[9], 150);
     assert.equal(kind.params[10], 'Kontrolliert');
+    assert.equal(kind.params[11], 'block-0001');
+    assert.equal(kind.params[12], 'supersatz');
+    assert.equal(kind.params[15], 'drop');
+    assert.equal(kind.params[19], 12.5);
+    assert.equal(kind.params[20], 'Kontrolliert atmen');
   });
 });
 
@@ -74,20 +82,33 @@ test('Sync v2: Mahlzeitenvorlage erhält Portionen und Mikro-Nährstoffe', async
     const res = await post(basis, token, '/api/sync/mahlzeitenvorlagen', {
       vorlagen: [{
         clientId: 'meal-000001', name: 'Frühstück', mahlzeit: 'fruehstueck',
+        portionen: 2.5, anleitung: 'Alles vermengen', quelle: 'ki',
+        kiKonfidenz: 0.73, kiHinweis: 'Bitte Nährwerte prüfen',
         items: [{
-          name: 'Haferflocken', gramm: 80, portionAmount: 2, portionUnit: 'Portion',
+          foodId: 7, name: 'Haferflocken', gramm: 80, portionAmount: 2, portionUnit: 'Portion',
           kcal: 300, eiweiss: 10, kohlenhydrate: 50, fett: 6,
           ballaststoffe: 8, zucker: 1, salz: 0.1, sortIndex: 0,
+          quelle: 'off', kiKonfidenz: 0.61, kiHinweis: 'Bitte prüfen',
         }],
       }],
     });
     assert.equal(res.status, 200);
+    const vorlage = db.queries.find((q) => q.text.includes('INSERT INTO mahlzeiten_vorlagen ('));
+    assert.ok(vorlage);
+    assert.equal(vorlage.params[5], 2.5);
+    assert.equal(vorlage.params[6], 'Alles vermengen');
+    assert.equal(vorlage.params[7], 'ki');
+    assert.equal(vorlage.params[8], 0.73);
     const kind = db.queries.find((q) => q.text.includes('INSERT INTO mahlzeiten_vorlagen_items'));
     assert.ok(kind);
     assert.equal(kind.params[3], 2);
     assert.equal(kind.params[9], 8);
     assert.equal(kind.params[10], 1);
     assert.equal(kind.params[11], 0.1);
+    assert.equal(kind.params[13], 'off');
+    assert.equal(kind.params[14], 0.61);
+    assert.equal(kind.params[15], 'Bitte prüfen');
+    assert.equal(kind.params[16], 7);
   });
 });
 
@@ -238,6 +259,29 @@ test('Sync v2: Ein Item-Fehler rollt die gesamte Tagesvorlagen-Transaktion zurü
   });
 });
 
+test('Bestands-Sync: lange AMRAP-Satzliste über 400 Einträge wird akzeptiert', async () => {
+  await mitServer(async (basis, db, token) => {
+    const saetze = Array.from({ length: 401 }, (_, index) => ({
+      clientId: `satz-${index}`,
+      uebung: 'Kniebeuge',
+      satzNr: 1,
+      wiederholungen: 10,
+      erledigt: true,
+      blockTyp: 'amrap',
+      runde: index + 1,
+    }));
+    const res = await post(basis, token, '/api/sync/training', {
+      sessions: [{
+        clientId: 'session-amrap-401', name: 'AMRAP lang',
+        startIso: '2026-12-27T10:00:00Z', saetze,
+      }],
+    });
+    assert.equal(res.status, 200);
+    const inserts = db.queries.filter((q) => q.text.includes('INSERT INTO trainings_saetze'));
+    assert.equal(inserts.length, 401);
+  });
+});
+
 test('Bestands-Sync: leere Satzliste löscht auch serverseitige Alt-Sätze', async () => {
   await mitServer(async (basis, db, token) => {
     const res = await post(basis, token, '/api/sync/training', {
@@ -251,5 +295,115 @@ test('Bestands-Sync: leere Satzliste löscht auch serverseitige Alt-Sätze', asy
     assert.ok(insert);
     assert.match(insert.text, /ON CONFLICT \(user_id, client_id\)/);
     assert.ok(db.queries.some((q) => q.text.includes('DELETE FROM trainings_saetze WHERE sess_id = $1')));
+  });
+});
+
+
+test('Sync-Verträge akzeptieren reale null-Payloads und speichern Ernährungsquellen', async () => {
+  await mitServer(async (basis, db, token) => {
+    const training = await post(basis, token, '/api/sync/training', {
+      sessions: [{
+        clientId: 'session-nulls', name: 'Nullwerte', planTag: null,
+        startIso: '2026-12-30T10:00:00Z', endIso: null, dauerS: null,
+        notizen: null, feedbackJson: null, strukturJson: null, updatedIso: null,
+        saetze: [{
+          clientId: null, uebung: 'Kniebeuge', satzNr: 1,
+          wiederholungen: null, gewichtKg: null, rpe: null, dauerS: null,
+          erledigt: false, templateExerciseId: null, restSec: null,
+          notes: null, updatedIso: null, blockClientId: null, blockTyp: null,
+          runde: null, gruppeKey: null, satzTyp: null, completedIso: null,
+        }],
+      }],
+    });
+    assert.equal(training.status, 200);
+
+    const cardio = await post(basis, token, '/api/sync/cardio', {
+      aktivitaeten: [{
+        clientId: 'cardio-nulls', typ: 'laufen', startIso: '2026-12-30T10:00:00Z',
+        dauerS: 600, distanzM: 1000, kcal: null, hfAvg: null, hfMax: null,
+        notizen: null, updatedIso: null, routeClientId: null,
+        garminActivityId: null, track: [],
+      }],
+    });
+    assert.equal(cardio.status, 200);
+
+    const ernaehrung = await post(basis, token, '/api/sync/ernaehrung', {
+      eintraege: [{
+        clientId: 'diary-nulls', datum: '2026-12-30', mahlzeit: 'mittag',
+        name: 'Rezeptportion', gramm: null, kcal: 420, eiweiss: null,
+        kohlenhydrate: null, fett: null, foodId: null, portionAmount: null,
+        portionUnit: null, ballaststoffe: null, zucker: null, salz: null,
+        rezeptClientId: 'rezept-0001', quelle: 'ki', kiKonfidenz: 0.66,
+        kiHinweis: 'Nährwerte bitte prüfen', updatedIso: null,
+      }],
+    });
+    assert.equal(ernaehrung.status, 200);
+    const insert = db.queries.find((q) => q.text.includes('INSERT INTO tagebuch ('));
+    assert.ok(insert);
+    assert.equal(insert.params[0], 1);
+    assert.equal(insert.params[17], 'rezept-0001');
+    assert.equal(insert.params[18], 'ki');
+    assert.equal(insert.params[19], 0.66);
+    assert.equal(insert.params[20], 'Nährwerte bitte prüfen');
+  });
+});
+
+test('Sync-Verträge akzeptieren null bei Vorlagen, Supplements und Körpermaßen', async () => {
+  await mitServer(async (basis, db, token) => {
+    const vorlage = await post(basis, token, '/api/sync/trainingsvorlagen', {
+      vorlagen: [{
+        clientId: 'template-null', name: 'Nullvorlage', description: null,
+        focus: null, estimatedMinutes: 30, updatedIso: null,
+        uebungen: [{
+          name: 'Planks', muscleGroup: null, sortIndex: 0, targetSets: 3,
+          repsMin: 1, repsMax: 1, weightKg: null, rpe: null, restSec: 60,
+          notes: null, blockClientId: null, blockTyp: null, blockPosition: null,
+          gruppeKey: null, satzTyp: null, workSec: null, intervalSec: null,
+          rounds: null, durationMin: null, coachText: null,
+        }],
+      }],
+    });
+    assert.equal(vorlage.status, 200);
+
+    const mahlzeit = await post(basis, token, '/api/sync/mahlzeitenvorlagen', {
+      vorlagen: [{
+        clientId: 'meal-nulls', name: 'Nullmahlzeit', mahlzeit: 'abend',
+        portionen: null, anleitung: null, quelle: null, kiKonfidenz: null,
+        kiHinweis: null, updatedIso: null,
+        items: [{
+          foodId: null, name: 'Gemüse', gramm: null, portionAmount: null,
+          portionUnit: null, kcal: 100, eiweiss: null, kohlenhydrate: null,
+          fett: null, ballaststoffe: null, zucker: null, salz: null,
+          quelle: null, kiKonfidenz: null, kiHinweis: null, sortIndex: 0,
+        }],
+      }],
+    });
+    assert.equal(mahlzeit.status, 200);
+
+    const supplements = await post(basis, token, '/api/sync/supplements', {
+      supplements: [{
+        clientId: 'supplement-null', name: 'Vitamin D', dosisMg: null,
+        aktiv: true, geloescht: false, updatedIso: null,
+      }],
+      logs: [],
+    });
+    assert.equal(supplements.status, 200);
+
+    const umfaenge = await post(basis, token, '/api/sync/umfaenge', {
+      eintraege: [{
+        tagYmd: '2026-12-30', bauchCm: null, brustCm: null, bizepsCm: null,
+        oberschenkelCm: null, wadeCm: null, halsCm: null, kfaProzent: null,
+        updatedIso: null,
+      }],
+    });
+    assert.equal(umfaenge.status, 200);
+
+    const verletzungen = await post(basis, token, '/api/sync/verletzungen', {
+      eintraege: [{
+        clientId: 'verletzung-null', bereich: 'Knie', vonYmd: '2026-12-30',
+        bisYmd: null, notiz: null, geloescht: false, updatedIso: null,
+      }],
+    });
+    assert.equal(verletzungen.status, 200);
   });
 });

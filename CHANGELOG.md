@@ -5,6 +5,40 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
 
 ## [Unreleased]
 
+## [2.1.0] - 31.12.2026
+
+### Neu
+- Strukturierter Trainingseditor und geführter Player für Satztypen, Supersätze,
+  Zirkel, EMOM und AMRAP einschließlich synchronisierter Ausführungsdaten
+- Deutsche Sprachausgabe mit serieller Warteschlange, Stopp und Wiederholung
+- Readiness-Checks und erklärbare Cardio-Empfehlungen mit ausdrücklicher
+  Nutzerbestätigung, Cardio-Plänen und separatem Kalorienbudget mit Offset
+- Internes Valhalla-Routing für Bayern und Österreich mit GPS-Qualität,
+  Routen-Shapes, Manövern, Navigation und sichtbarer OSM-Attribution
+- Text-, Foto- und Barcode-Ernährung sowie manuell oder per KI erstellte,
+  skalierbare Rezepte auf Basis der vorhandenen Mahlzeitenvorlagen
+- Verzögerte Garmin-Aktivitätsdetails ohne erfundene Live-Werte sowie korrigierte
+  Benachrichtigungen und Android-Widgets mit Quelle und Datenstand
+
+### Geändert
+- Lokales Drift- und PostgreSQL-Schema 6 mit additiven Migrationen und
+  transaktionalen Sync-Endpunkten für Pläne, Routen und Readiness
+- Einstellungen mit sieben Gruppen einschließlich Funktionen und Grenzen;
+  Onboarding und Produkttexte benennen Datenherkunft und Plattformgrenzen
+
+### Verifikation
+- Flutter 3.50.4 und Dart 3.14.4: BuildRunner mit 172 Ausgaben, Analyse mit
+  0 Errors und 0 Warnings, 296/296 Tests; abschließend 554/554 visuelle Tests
+  ohne Update-Modus mit 972 stabilen Golden-Hashes und fünf Sichtprüfungsrunden
+- Backend: frisches npm ci, TypeScript-Check, Build, 95/95 Tests und npm audit
+  mit 0 Schwachstellen; isolierte Migration von Schema 5 auf 6 mit allen 779
+  Bestandszeilen, idempotentem Wiederholungslauf und erfolgreichem Rollback-Test
+- Actionlint, git diff --check und Gitleaks für Git-Historie und bereinigte
+  Commit-Quelle ohne Befund. Native und produktive Release-Gates sind in der
+  Release-Evidence dokumentiert. Offene physische Abnahmen und die
+  Abnahmegrenzen stehen in RELEASE-NOTES-2.1.0.md. Play Store ist nicht
+  freigegeben.
+
 ## [2.0.0] - 30.12.2026
 
 ### Neu

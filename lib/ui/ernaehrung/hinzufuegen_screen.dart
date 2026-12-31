@@ -12,12 +12,15 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:clock/clock.dart';
 
 import '../../core/bildformat.dart';
+import '../../core/ernaehrung_entwurf.dart';
 import '../../core/util.dart';
 import '../../data/api.dart';
 import '../../data/db.dart';
 import '../../state/app_state.dart';
 import '../../state/settings.dart';
+import '../../services/ernaehrung_ki_dienst.dart';
 import '../common.dart';
+import 'entwurf_dialog.dart';
 
 /// Erfassung eines Lebensmittels über drei Wege: Barcode-Scan (Kamera,
 /// Android), Foto des Gerichts (Vision-Analyse über den Server) und Suche
@@ -48,6 +51,7 @@ class HinzufuegenScreen extends ConsumerStatefulWidget {
 class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
     with WidgetsBindingObserver {
   final _suche = TextEditingController();
+  final _textEingabe = TextEditingController();
   List<Map<String, dynamic>> _ergebnisse = [];
   bool _laedt = false;
   bool _barcodeVerarbeitung = false;
@@ -82,6 +86,7 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
     _suchRevision++;
     if (_scannerControllerGehoertUns) _scannerController?.dispose();
     _suche.dispose();
+    _textEingabe.dispose();
     super.dispose();
   }
 
@@ -150,6 +155,7 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
         title: Text(switch (weg) {
           'scan' => 'Barcode scannen',
           'foto' => 'Foto vom Gericht',
+          'text' => 'Mahlzeit beschreiben',
           _ => 'Lebensmittel suchen',
         }),
       ),
@@ -157,6 +163,7 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
         child: switch (weg) {
           'scan' => _scanAnsicht(),
           'foto' => _fotoAnsicht(),
+          'text' => _textAnsicht(),
           _ => _sucheAnsicht(),
         },
       ),
@@ -371,6 +378,7 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
         salz100: _d((antwort['lebensmittel'] as Map?)?['salz100']),
         standardGramm:
             _d((antwort['lebensmittel'] as Map?)?['portionG']) ?? 100,
+        quelle: 'off',
       );
     } catch (e) {
       if (mounted) setState(() => _fehler = e.toString());
@@ -502,84 +510,184 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
   }
 
   Widget _gerichteListe() {
-    String meta(Map<String, dynamic> g) =>
-        '${_d(g['menge_g'])?.toStringAsFixed(0) ?? '?'} g · '
-        '${_d(g['kcal'])?.toStringAsFixed(0) ?? '?'} kcal';
+    final entwuerfe = _gerichte
+        .map((g) => ErnaehrungEntwurf.fromJson({...g, 'quelle': 'ki-foto'}))
+        .toList();
+    return _entwuerfeListe(
+      entwuerfe,
+      hinweis: _hinweis,
+      listenKey: const Key('foto_ergebnis_liste'),
+    );
+  }
 
-    Widget hinzufuegen(Map<String, dynamic> g) => FilledButton(
-      onPressed: () => _eintragEinfuegen(
-        name: g['name'] as String? ?? 'Gericht',
-        gramm: _d(g['menge_g']) ?? 0,
-        kcal: _d(g['kcal']) ?? 0,
-        eiweiss: _d(g['eiweiss_g']),
-        kh: _d(g['kohlenhydrate_g']),
-        fett: _d(g['fett_g']),
-        ballaststoffe: _d(g['ballaststoffe_g']),
-        zucker: _d(g['zucker_g']),
-        salz: _d(g['salz_g']),
+  Widget _entwuerfeListe(
+    List<ErnaehrungEntwurf> entwuerfe, {
+    String? hinweis,
+    Key? listenKey,
+  }) {
+    String meta(ErnaehrungEntwurf entwurf) =>
+        '${entwurf.gramm?.toStringAsFixed(0) ?? entwurf.portionAmount?.toString() ?? '?'} '
+        '${entwurf.gramm != null ? 'g' : entwurf.portionUnit ?? ''} · '
+        '${entwurf.kcal?.toStringAsFixed(0) ?? '?'} kcal · '
+        '${ernaehrungQuellenLabel(entwurf.quelle)}';
+
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: ListView(
+          key: listenKey,
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (hinweis != null)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(hinweis),
+                ),
+              ),
+            for (final entwurf in entwuerfe)
+              Card(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final kompakt = constraints.maxWidth < 600;
+                    Future<void> pruefen() async {
+                      final bearbeitet = await zeigeErnaehrungEntwurfDialog(
+                        context,
+                        entwurf,
+                      );
+                      if (bearbeitet != null && mounted) {
+                        await _entwurfEinfuegen(bearbeitet);
+                      }
+                    }
+
+                    final button = FilledButton(
+                      onPressed: pruefen,
+                      child: const Text('Prüfen'),
+                    );
+                    final tile = ListTile(
+                      title: Text(entwurf.name),
+                      subtitle: Text(
+                        '${meta(entwurf)}${entwurf.kiKonfidenz != null ? ' · Konfidenz ${(entwurf.kiKonfidenz! * 100).round()} %' : ''}',
+                      ),
+                      trailing: kompakt ? null : button,
+                      onTap: pruefen,
+                    );
+                    if (!kompakt) return tile;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        tile,
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                          child: button,
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
       ),
-      child: const Text('Hinzufügen'),
     );
+  }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final kompakt = constraints.maxWidth < 600;
-        return Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(
-              key: const Key('foto_ergebnis_liste'),
-              padding: const EdgeInsets.all(16),
-              children: [
-                if (_hinweis != null)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(_hinweis!),
-                    ),
-                  ),
-                for (final g in _gerichte)
-                  Card(
-                    child: kompakt
-                        ? Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Text(
-                                  g['name'] as String? ?? 'Gericht',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium,
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  meta(g),
-                                  style: Theme.of(context).textTheme.bodyMedium
-                                      ?.copyWith(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurfaceVariant,
-                                      ),
-                                ),
-                                const SizedBox(height: 12),
-                                hinzufuegen(g),
-                              ],
-                            ),
-                          )
-                        : ListTile(
-                            title: Text(g['name'] as String? ?? 'Gericht'),
-                            subtitle: Text(meta(g)),
-                            trailing: hinzufuegen(g),
-                          ),
-                  ),
-              ],
-            ),
+  /* ------------------------------------------------------------ Text-KI */
+
+  List<ErnaehrungEntwurf> _textEntwuerfe = [];
+  String? _textHinweis;
+
+  Widget _textAnsicht() {
+    if (_textEntwuerfe.isNotEmpty) {
+      return Column(
+        children: [
+          TextButton.icon(
+            onPressed: () => setState(() {
+              _textEntwuerfe = [];
+              _textHinweis = null;
+            }),
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Beschreibung ändern'),
           ),
-        );
-      },
+          Expanded(
+            child: _entwuerfeListe(_textEntwuerfe, hinweis: _textHinweis),
+          ),
+        ],
+      );
+    }
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Beschreibe die Mahlzeit mit Mengen, zum Beispiel „80 g Haferflocken, 150 g Joghurt und ein Apfel“. Die KI liefert unsichere Entwürfe. Du musst alle Werte vor dem Speichern prüfen und fehlende Kalorien ergänzen.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('ernaehrung_text_eingabe'),
+                controller: _textEingabe,
+                minLines: 4,
+                maxLines: 8,
+                maxLength: 4000,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Mahlzeit beschreiben',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              if (_fehler != null) ...[
+                const SizedBox(height: 8),
+                VrtxStatusBand(art: VrtxStatusArt.fehler, text: _fehler!),
+              ],
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: _laedt ? null : _textAnalysieren,
+                icon: _laedt
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.auto_awesome),
+                label: const Text('Entwürfe erstellen'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
+  }
+
+  Future<void> _textAnalysieren() async {
+    final text = _textEingabe.text.trim();
+    if (text.length < 2 || _laedt) return;
+    setState(() {
+      _laedt = true;
+      _fehler = null;
+    });
+    try {
+      final entwuerfe = await ref.read(ernaehrungKiDienstProvider).text(text);
+      if (!mounted) return;
+      setState(() {
+        _textEntwuerfe = entwuerfe;
+        _textHinweis = 'KI-Schätzung, keine vermessenen Laborwerte. Bitte Namen, Mengen und alle Nährwerte kontrollieren.';
+      });
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _fehler = e.meldung);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _fehler = 'Die Textanalyse ist derzeit nicht verfügbar.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _laedt = false);
+    }
   }
 
   /* ----------------------------------------------------------- Suche */
@@ -664,6 +772,7 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
                       zucker100: _d(e['zucker100']),
                       salz100: _d(e['salz100']),
                       standardGramm: _d(e['portionG']) ?? 100,
+                      quelle: e['quelle']?.toString() ?? 'manuell',
                     ),
                   ),
                 ),
@@ -800,25 +909,32 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
     double? zucker100,
     double? salz100,
     double standardGramm = 100,
+    String quelle = 'manuell',
   }) async {
-    final g = await showDialog<double>(
-      context: context,
-      builder: (_) => _PortionDialog(name: name, standardGramm: standardGramm),
-    );
-    if (g == null || !mounted) return false;
-    await _eintragEinfuegen(
+    final gramm = standardGramm > 0 ? standardGramm : 100.0;
+    final faktor = gramm / 100;
+    final initial = ErnaehrungEntwurf(
       name: name,
-      gramm: g,
-      kcal: (kcal100 ?? 0) * g / 100,
-      eiweiss: eiweiss100 != null ? eiweiss100 * g / 100 : null,
-      kh: kh100 != null ? kh100 * g / 100 : null,
-      fett: fett100 != null ? fett100 * g / 100 : null,
-      ballaststoffe: ballaststoffe100 != null
-          ? ballaststoffe100 * g / 100
+      gramm: gramm,
+      portionAmount: gramm,
+      portionUnit: 'g',
+      kcal: kcal100 == null ? null : kcal100 * faktor,
+      eiweiss: eiweiss100 == null ? null : eiweiss100 * faktor,
+      kohlenhydrate: kh100 == null ? null : kh100 * faktor,
+      fett: fett100 == null ? null : fett100 * faktor,
+      ballaststoffe: ballaststoffe100 == null
+          ? null
+          : ballaststoffe100 * faktor,
+      zucker: zucker100 == null ? null : zucker100 * faktor,
+      salz: salz100 == null ? null : salz100 * faktor,
+      quelle: quelle,
+      kiHinweis: kcal100 == null
+          ? 'Die Kalorien fehlen in der Quelle und müssen ergänzt werden.'
           : null,
-      zucker: zucker100 != null ? zucker100 * g / 100 : null,
-      salz: salz100 != null ? salz100 * g / 100 : null,
     );
+    final bearbeitet = await zeigeErnaehrungEntwurfDialog(context, initial);
+    if (bearbeitet == null || !mounted) return false;
+    await _entwurfEinfuegen(bearbeitet);
     return true;
   }
 
@@ -883,7 +999,27 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
     double? ballaststoffe,
     double? zucker,
     double? salz,
-  }) async {
+  }) => _entwurfEinfuegen(
+    ErnaehrungEntwurf(
+      name: name,
+      gramm: gramm,
+      portionAmount: gramm,
+      portionUnit: 'g',
+      kcal: kcal,
+      eiweiss: eiweiss,
+      kohlenhydrate: kh,
+      fett: fett,
+      ballaststoffe: ballaststoffe,
+      zucker: zucker,
+      salz: salz,
+    ),
+  );
+
+  Future<void> _entwurfEinfuegen(ErnaehrungEntwurf entwurf) async {
+    final fehler = entwurf.validierungsFehler();
+    if (fehler.isNotEmpty) {
+      throw StateError('Eintrag nicht gespeichert: ${fehler.join(', ')}.');
+    }
     final db = ref.read(dbProvider);
     await db
         .into(db.diaryEntries)
@@ -893,17 +1029,21 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
                 'e-${clock.now().millisecondsSinceEpoch}-${clock.now().microsecondsSinceEpoch % 100000}',
             tagYmd: ymd(widget.datum ?? clock.now()),
             mahlzeit: widget.mahlzeit,
-            name: name,
-            gramm: Value(gramm),
-            portionAmount: Value(gramm),
-            portionUnit: const Value('g'),
-            kcal: kcal,
-            eiweiss: Value(eiweiss),
-            kohlenhydrate: Value(kh),
-            fett: Value(fett),
-            ballaststoffe: Value(ballaststoffe),
-            zucker: Value(zucker),
-            salz: Value(salz),
+            name: entwurf.name,
+            gramm: Value(entwurf.gramm),
+            portionAmount: Value(entwurf.portionAmount),
+            portionUnit: Value(entwurf.portionUnit),
+            kcal: entwurf.kcal!,
+            eiweiss: Value(entwurf.eiweiss),
+            kohlenhydrate: Value(entwurf.kohlenhydrate),
+            fett: Value(entwurf.fett),
+            ballaststoffe: Value(entwurf.ballaststoffe),
+            zucker: Value(entwurf.zucker),
+            salz: Value(entwurf.salz),
+            rezeptClientId: Value(entwurf.rezeptClientId),
+            quelle: Value(entwurf.quelle),
+            kiKonfidenz: Value(entwurf.kiKonfidenz),
+            kiHinweis: Value(entwurf.kiHinweis),
             updatedAt: Value(clock.now()),
           ),
         );

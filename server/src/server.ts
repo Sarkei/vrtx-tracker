@@ -34,9 +34,19 @@ import {
   pruefeBildBase64,
   type BildMimeType,
 } from './vision.js';
-import { garminAktivitaetenLaden } from './garmin-aktivitaeten.js';
+import {
+  garminAktivitaetDetailsLaden,
+  garminAktivitaetenLaden,
+  gueltigeGarminAktivitaetenId,
+} from './garmin-aktivitaeten.js';
 import { starteHintergrundZeitplan } from './timer.js';
 import { registriereSyncV2 } from './sync-v2.js';
+import { registriereSync21 } from './sync-21.js';
+import { registriereRouting } from './routing.js';
+import {
+  registriereErnaehrungKi,
+  type ErnaehrungKiAbhaengigkeiten,
+} from './text-ai.js';
 import { jobEinreihen, verarbeiteUserJobs, writebackUebersicht } from './garmin-write.js';
 
 type AuthRequest = Request & { userId?: number };
@@ -98,6 +108,9 @@ export function erstelleApp(
   konfig: Konfig,
   db: DbClient,
   garmin: GarminDienste = standardGarminDienste,
+  routingFetch: typeof fetch = fetch,
+  kiFetch: typeof fetch = fetch,
+  kiAbhaengigkeiten: ErnaehrungKiAbhaengigkeiten = {},
 ): express.Express {
   const app = express();
   app.set('trust proxy', 1);
@@ -107,6 +120,8 @@ export function erstelleApp(
   const auth = authMiddleware(konfig);
   const authLimit = rateLimit(15 * 60_000, 30);
   const schreibLimit = rateLimit(60_000, 240);
+  const routingLimit = rateLimit(60_000, 30);
+  const kiLimit = rateLimit(60_000, 20);
 
   app.get('/api/ping', (_req, res) => {
     senden(res, 200, { ok: true, version: konfig.version, sha: konfig.sha });
@@ -340,6 +355,20 @@ export function erstelleApp(
     senden(res, 200, ergebnis);
   });
 
+  app.get('/api/garmin/aktivitaeten/:id', auth, async (req: AuthRequest, res) => {
+    const id = gueltigeGarminAktivitaetenId(req.params.id);
+    if (!id) {
+      fehler(res, 'Ungültige Garmin-Aktivitäts-ID.');
+      return;
+    }
+    const ergebnis = await garminAktivitaetDetailsLaden(db, req.userId ?? 0, id);
+    if (!ergebnis) {
+      fehler(res, 'Aktivität nicht gefunden.', 404);
+      return;
+    }
+    senden(res, 200, ergebnis);
+  });
+
   /* --------------------------------------------------------- Ernährung */
 
   app.get('/api/ernaehrung/suche', auth, async (req: AuthRequest, res) => {
@@ -426,17 +455,17 @@ export function erstelleApp(
 
   const lebensmittelSchema = z.object({
     name: z.string().min(2).max(200),
-    marke: z.string().max(120).optional(),
-    barcode: z.string().max(14).optional(),
+    marke: z.string().max(120).nullish(),
+    barcode: z.string().max(14).nullish(),
     kcal100: z.number().min(0).max(2000),
-    eiweiss100: z.number().min(0).max(200).optional(),
-    kohlen100: z.number().min(0).max(200).optional(),
-    fett100: z.number().min(0).max(200).optional(),
-    ballaststoffe100: z.number().min(0).max(200).optional(),
-    zucker100: z.number().min(0).max(200).optional(),
-    salz100: z.number().min(0).max(200).optional(),
-    portionG: z.number().min(0).max(5000).optional(),
-    portionLabel: z.string().max(80).optional(),
+    eiweiss100: z.number().min(0).max(200).nullish(),
+    kohlen100: z.number().min(0).max(200).nullish(),
+    fett100: z.number().min(0).max(200).nullish(),
+    ballaststoffe100: z.number().min(0).max(200).nullish(),
+    zucker100: z.number().min(0).max(200).nullish(),
+    salz100: z.number().min(0).max(200).nullish(),
+    portionG: z.number().min(0).max(5000).nullish(),
+    portionLabel: z.string().max(80).nullish(),
   });
 
   app.post('/api/ernaehrung/lebensmittel', auth, async (req: AuthRequest, res) => {
@@ -475,27 +504,34 @@ export function erstelleApp(
     sessions: z.array(z.object({
       clientId: z.string().min(6).max(80),
       name: z.string().min(1).max(200),
-      planTag: z.string().max(60).optional(),
+      planTag: z.string().max(60).nullish(),
       startIso: z.string(),
-      endIso: z.string().optional(),
-      dauerS: z.number().int().min(0).optional(),
-      notizen: z.string().max(4000).optional(),
-      feedbackJson: z.string().max(20000).optional(),
-      updatedIso: z.string().max(80).optional(),
+      endIso: z.string().nullish(),
+      dauerS: z.number().int().min(0).nullish(),
+      notizen: z.string().max(4000).nullish(),
+      feedbackJson: z.string().max(20000).nullish(),
+      strukturJson: z.string().max(100000).nullish(),
+      updatedIso: z.string().max(80).nullish(),
       saetze: z.array(z.object({
-        clientId: z.string().min(6).max(80).optional(),
+        clientId: z.string().min(6).max(80).nullish(),
         uebung: z.string().min(1).max(200),
         satzNr: z.number().int().min(1),
-        wiederholungen: z.number().int().min(0).optional(),
-        gewichtKg: z.number().min(0).optional(),
-        rpe: z.number().min(0).max(10).optional(),
-        dauerS: z.number().int().min(0).optional(),
-        erledigt: z.boolean().optional(),
-        templateExerciseId: z.number().int().positive().optional(),
-        restSec: z.number().int().min(0).max(3600).optional(),
-        notes: z.string().max(4000).optional(),
-        updatedIso: z.string().max(80).optional(),
-      })).max(400),
+        wiederholungen: z.number().int().min(0).nullish(),
+        gewichtKg: z.number().min(0).nullish(),
+        rpe: z.number().min(0).max(10).nullish(),
+        dauerS: z.number().int().min(0).nullish(),
+        erledigt: z.boolean().nullish(),
+        templateExerciseId: z.number().int().positive().nullish(),
+        restSec: z.number().int().min(0).max(3600).nullish(),
+        notes: z.string().max(4000).nullish(),
+        updatedIso: z.string().max(80).nullish(),
+        blockClientId: z.string().min(1).max(80).nullish(),
+        blockTyp: z.enum(['single', 'einzeln', 'supersatz', 'zirkel', 'emom', 'amrap']).nullish(),
+        runde: z.number().int().min(1).max(10000).nullish(),
+        gruppeKey: z.string().max(80).nullish(),
+        satzTyp: z.enum(['normal', 'aufwaermen', 'drop', 'restPause', 'cluster']).nullish(),
+        completedIso: z.string().max(80).nullish(),
+      })).max(5000),
     })).max(20),
   });
 
@@ -510,19 +546,19 @@ export function erstelleApp(
       const r = await db.query(
         `INSERT INTO trainings_sess (
            user_id, client_id, name, plan_tag, start_ts, end_ts, dauer_s, notizen,
-           feedback_json, updated_at, deleted_at
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,COALESCE($10, now()),NULL)
+           feedback_json, updated_at, deleted_at, struktur_json
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,COALESCE($10, now()),NULL,$11::jsonb)
          ON CONFLICT (user_id, client_id) DO UPDATE SET (
            name, plan_tag, start_ts, end_ts, dauer_s, notizen,
-           feedback_json, updated_at, deleted_at
+           feedback_json, updated_at, deleted_at, struktur_json
          ) = (
            EXCLUDED.name, EXCLUDED.plan_tag, EXCLUDED.start_ts, EXCLUDED.end_ts,
            EXCLUDED.dauer_s, EXCLUDED.notizen, EXCLUDED.feedback_json,
-           EXCLUDED.updated_at, NULL
+           EXCLUDED.updated_at, NULL, EXCLUDED.struktur_json
          ) RETURNING id`,
         [req.userId, s.clientId, s.name, s.planTag ?? null, s.startIso,
           s.endIso ?? null, s.dauerS ?? null, s.notizen ?? null,
-          s.feedbackJson ?? null, s.updatedIso ?? null],
+          s.feedbackJson ?? null, s.updatedIso ?? null, s.strukturJson ?? null],
       );
       const sessId = r.rows[0]?.id;
       if (typeof sessId !== 'number') continue;
@@ -531,12 +567,18 @@ export function erstelleApp(
         await db.query(
           `INSERT INTO trainings_saetze (
              sess_id, client_id, uebung, satz_nr, wiederholungen, gewicht_kg, rpe,
-             dauer_s, erledigt, template_exercise_id, rest_sec, notes, updated_at
-           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,COALESCE($13, now()))`,
+             dauer_s, erledigt, template_exercise_id, rest_sec, notes, updated_at,
+             block_client_id, block_typ, runde, gruppe_key, satz_typ, completed_at
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,COALESCE($13, now()),
+             $14,$15,$16,$17,$18,$19)`,
           [sessId, satz.clientId ?? null, satz.uebung, satz.satzNr,
             satz.wiederholungen ?? null, satz.gewichtKg ?? null, satz.rpe ?? null,
             satz.dauerS ?? null, satz.erledigt ?? null, satz.templateExerciseId ?? null,
-            satz.restSec ?? 90, satz.notes ?? null, satz.updatedIso ?? null],
+            satz.restSec ?? 90, satz.notes ?? null, satz.updatedIso ?? null,
+            satz.blockClientId ?? null,
+            satz.blockTyp === 'einzeln' ? 'single' : satz.blockTyp ?? 'single',
+            satz.runde ?? null, satz.gruppeKey ?? null, satz.satzTyp ?? 'normal',
+            satz.completedIso ?? null],
         );
       }
       try {
@@ -560,12 +602,14 @@ export function erstelleApp(
       startIso: z.string(),
       dauerS: z.number().int().min(0),
       distanzM: z.number().min(0),
-      kcal: z.number().int().min(0).optional(),
-      hfAvg: z.number().int().min(0).optional(),
-      hfMax: z.number().int().min(0).optional(),
-      notizen: z.string().max(4000).optional(),
-      updatedIso: z.string().max(80).optional(),
-      track: z.array(z.tuple([z.number(), z.number(), z.number().optional()])).max(20000),
+      kcal: z.number().int().min(0).nullish(),
+      hfAvg: z.number().int().min(0).nullish(),
+      hfMax: z.number().int().min(0).nullish(),
+      notizen: z.string().max(4000).nullish(),
+      updatedIso: z.string().max(80).nullish(),
+      routeClientId: z.string().min(1).max(80).nullish(),
+      garminActivityId: z.string().min(1).max(100).nullish(),
+      track: z.array(z.tuple([z.number(), z.number(), z.number().nullish()])).max(20000),
     })).max(20),
   });
 
@@ -580,19 +624,21 @@ export function erstelleApp(
       await db.query(
         `INSERT INTO cardio_aktivitaeten (
            user_id, client_id, typ, start_ts, dauer_s, distanz_m, kcal, hf_avg, hf_max,
-           notizen, track, updated_at, deleted_at
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,COALESCE($12, now()),NULL)
+           notizen, track, updated_at, deleted_at, route_client_id, garmin_activity_id
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,COALESCE($12, now()),NULL,$13,$14)
          ON CONFLICT (user_id, client_id) DO UPDATE SET (
            typ, start_ts, dauer_s, distanz_m, kcal, hf_avg, hf_max, notizen, track,
-           updated_at, deleted_at
+           updated_at, deleted_at, route_client_id, garmin_activity_id
          ) = (
            EXCLUDED.typ, EXCLUDED.start_ts, EXCLUDED.dauer_s, EXCLUDED.distanz_m,
            EXCLUDED.kcal, EXCLUDED.hf_avg, EXCLUDED.hf_max, EXCLUDED.notizen,
-           EXCLUDED.track, EXCLUDED.updated_at, NULL
+           EXCLUDED.track, EXCLUDED.updated_at, NULL,
+           EXCLUDED.route_client_id, EXCLUDED.garmin_activity_id
          )`,
         [req.userId, a.clientId, a.typ, a.startIso, a.dauerS, a.distanzM,
           a.kcal ?? null, a.hfAvg ?? null, a.hfMax ?? null, a.notizen ?? null,
-          JSON.stringify(a.track), a.updatedIso ?? null],
+          JSON.stringify(a.track), a.updatedIso ?? null,
+          a.routeClientId ?? null, a.garminActivityId ?? null],
       );
       try {
         await jobEinreihen(db, req.userId, 'cardio_activity', a.clientId, {
@@ -616,18 +662,22 @@ export function erstelleApp(
       datum: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
       mahlzeit: z.enum(['fruehstueck', 'mittag', 'abend', 'snack']),
       name: z.string().min(1).max(200),
-      gramm: z.number().min(0).optional(),
+      gramm: z.number().min(0).nullish(),
       kcal: z.number().min(0),
-      eiweiss: z.number().min(0).optional(),
-      kohlenhydrate: z.number().min(0).optional(),
-      fett: z.number().min(0).optional(),
-      foodId: z.number().int().positive().optional(),
-      portionAmount: z.number().min(0).optional(),
-      portionUnit: z.string().max(30).optional(),
-      ballaststoffe: z.number().min(0).optional(),
-      zucker: z.number().min(0).optional(),
-      salz: z.number().min(0).optional(),
-      updatedIso: z.string().max(80).optional(),
+      eiweiss: z.number().min(0).nullish(),
+      kohlenhydrate: z.number().min(0).nullish(),
+      fett: z.number().min(0).nullish(),
+      foodId: z.number().int().positive().nullish(),
+      portionAmount: z.number().min(0).nullish(),
+      portionUnit: z.string().max(30).nullish(),
+      ballaststoffe: z.number().min(0).nullish(),
+      zucker: z.number().min(0).nullish(),
+      salz: z.number().min(0).nullish(),
+      rezeptClientId: z.string().min(1).max(80).nullish(),
+      quelle: z.string().min(1).max(80).nullish(),
+      kiKonfidenz: z.number().min(0).max(1).nullish(),
+      kiHinweis: z.string().max(4000).nullish(),
+      updatedIso: z.string().max(80).nullish(),
     })).max(100),
   });
 
@@ -643,25 +693,28 @@ export function erstelleApp(
         `INSERT INTO tagebuch (
            user_id, client_id, datum, mahlzeit, name, gramm, kcal, eiweiss,
            kohlenhydrate, fett, food_id, portion_amount, portion_unit,
-           ballaststoffe, zucker, salz, updated_at, deleted_at
+           ballaststoffe, zucker, salz, updated_at, deleted_at,
+           rezept_client_id, quelle, ki_konfidenz, ki_hinweis
          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,
-                   COALESCE($17, now()),NULL)
+                   COALESCE($17, now()),NULL,$18,$19,$20,$21)
          ON CONFLICT (user_id, client_id) DO UPDATE SET (
            datum, mahlzeit, name, gramm, kcal, eiweiss, kohlenhydrate, fett,
            food_id, portion_amount, portion_unit, ballaststoffe, zucker, salz,
-           updated_at, deleted_at
+           updated_at, deleted_at, rezept_client_id, quelle, ki_konfidenz, ki_hinweis
          ) = (
            EXCLUDED.datum, EXCLUDED.mahlzeit, EXCLUDED.name, EXCLUDED.gramm,
            EXCLUDED.kcal, EXCLUDED.eiweiss, EXCLUDED.kohlenhydrate, EXCLUDED.fett,
            EXCLUDED.food_id, EXCLUDED.portion_amount, EXCLUDED.portion_unit,
            EXCLUDED.ballaststoffe, EXCLUDED.zucker, EXCLUDED.salz,
-           EXCLUDED.updated_at, NULL
+           EXCLUDED.updated_at, NULL, EXCLUDED.rezept_client_id, EXCLUDED.quelle,
+           EXCLUDED.ki_konfidenz, EXCLUDED.ki_hinweis
          )`,
         [req.userId, e.clientId, e.datum, e.mahlzeit, e.name, e.gramm ?? null,
           e.kcal, e.eiweiss ?? null, e.kohlenhydrate ?? null, e.fett ?? null,
           e.foodId ?? null, e.portionAmount ?? null, e.portionUnit ?? null,
           e.ballaststoffe ?? null, e.zucker ?? null, e.salz ?? null,
-          e.updatedIso ?? null],
+          e.updatedIso ?? null, e.rezeptClientId ?? null, e.quelle ?? 'manuell',
+          e.kiKonfidenz ?? null, e.kiHinweis ?? null],
       );
       try {
         await jobEinreihen(db, req.userId, 'nutrition', e.clientId, {
@@ -730,16 +783,16 @@ export function erstelleApp(
     supplements: z.array(z.object({
       clientId: z.string().min(6).max(80),
       name: z.string().min(1).max(200),
-      dosisMg: z.number().min(0).max(100000).optional(),
+      dosisMg: z.number().min(0).max(100000).nullish(),
       aktiv: z.boolean(),
-      geloescht: z.boolean().optional(),
-      updatedIso: z.string().max(80).optional(),
+      geloescht: z.boolean().nullish(),
+      updatedIso: z.string().max(80).nullish(),
     })).max(100),
     logs: z.array(z.object({
       supplementClientId: z.string().min(6).max(80),
       tagYmd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
       genommen: z.boolean(),
-      updatedIso: z.string().max(80).optional(),
+      updatedIso: z.string().max(80).nullish(),
     })).max(1000),
   });
 
@@ -781,14 +834,14 @@ export function erstelleApp(
   const umfaengeSchema = z.object({
     eintraege: z.array(z.object({
       tagYmd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-      bauchCm: z.number().min(0).max(300).optional(),
-      brustCm: z.number().min(0).max(300).optional(),
-      bizepsCm: z.number().min(0).max(300).optional(),
-      oberschenkelCm: z.number().min(0).max(300).optional(),
-      wadeCm: z.number().min(0).max(300).optional(),
-      halsCm: z.number().min(0).max(300).optional(),
-      kfaProzent: z.number().min(0).max(70).optional(),
-      updatedIso: z.string().max(80).optional(),
+      bauchCm: z.number().min(0).max(300).nullish(),
+      brustCm: z.number().min(0).max(300).nullish(),
+      bizepsCm: z.number().min(0).max(300).nullish(),
+      oberschenkelCm: z.number().min(0).max(300).nullish(),
+      wadeCm: z.number().min(0).max(300).nullish(),
+      halsCm: z.number().min(0).max(300).nullish(),
+      kfaProzent: z.number().min(0).max(70).nullish(),
+      updatedIso: z.string().max(80).nullish(),
     })).max(400),
   });
 
@@ -818,7 +871,7 @@ export function erstelleApp(
           u.oberschenkelCm ?? null, u.wadeCm ?? null, u.halsCm ?? null,
           u.kfaProzent ?? null, u.updatedIso ?? null],
       );
-      if (u.kfaProzent !== undefined) {
+      if (u.kfaProzent != null) {
         try {
           const g = await db.query(
             'SELECT gewicht_kg FROM koerper WHERE user_id = $1 AND gewicht_kg IS NOT NULL ORDER BY datum DESC LIMIT 1',
@@ -845,10 +898,10 @@ export function erstelleApp(
       clientId: z.string().min(6).max(80),
       bereich: z.string().min(1).max(100),
       vonYmd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-      bisYmd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-      notiz: z.string().max(4000).optional(),
-      geloescht: z.boolean().optional(),
-      updatedIso: z.string().max(80).optional(),
+      bisYmd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
+      notiz: z.string().max(4000).nullish(),
+      geloescht: z.boolean().nullish(),
+      updatedIso: z.string().max(80).nullish(),
     })).max(100),
   });
 
@@ -928,7 +981,30 @@ export function erstelleApp(
     }
   });
 
+  registriereSync21({ app, db, auth, schreibLimit });
+
   registriereSyncV2({ app, db, auth, schreibLimit });
+
+  registriereRouting({
+    app,
+    auth,
+    limit: routingLimit,
+    konfig: konfig.routing ?? {
+      url: 'http://vrtx-valhalla:8002',
+      allowedHosts: ['vrtx-valhalla'],
+      timeoutMs: 20000,
+    },
+    fetchImpl: routingFetch,
+  });
+
+  registriereErnaehrungKi({
+    app,
+    auth,
+    limit: kiLimit,
+    konfig,
+    fetchImpl: kiFetch,
+    abhaengigkeiten: kiAbhaengigkeiten,
+  });
 
   /* ------------------------------------------------- Fehlerbehandlung */
 

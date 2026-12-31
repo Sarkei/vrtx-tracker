@@ -1,6 +1,6 @@
 # Design Contract: VRTX Tracker Dark Lab
 
-Stand: 30.12.2026. Verbindliche visuelle Richtung für den aktuellen Umbau.
+Stand: 31.12.2026. Verbindliche visuelle Richtung für den aktuellen Umbau.
 Die frühere Richtung „Ruhige Präzision“ aus dem 1.1-Vertrag ist durch diese
 Dark-Lab-Fassung ersetzt.
 
@@ -161,11 +161,19 @@ explizit bestätigt und erreichbar.
 ### Einstellungen
 
 Einstellungen öffnen als Vollbildroute über ein gemeinsames Zahnrad und gliedern
-sich in sechs fachliche Gruppen. Schmale Viewports verwenden eine
+sich in sieben fachliche Gruppen. Schmale Viewports verwenden eine
 Bereichsnavigation, breite Viewports eine Master-Detail-Darstellung. Profil,
-VRTX-Konto und Synchronisation, Garmin, Erinnerungen und Darstellung sind
-getrennt benannt. Akzent-Auswahlflächen messen mindestens 48 × 48 px. Erfolg,
+VRTX-Konto und Synchronisation, Garmin, Funktionen und Grenzen, Erinnerungen
+und Darstellung sind getrennt benannt. Akzent-Auswahlflächen messen mindestens 48 × 48 px. Erfolg,
 Teilausfall und technischer Abbruch erzeugen unterschiedliche Meldungen.
+
+### Daten- und Plattformgrenzen
+
+Garmin-Verzögerung, KI- und OFF-Unsicherheit, Standortfreigaben, die Trennung
+von Online-Basemap und Offline-Route sowie eingeschränkte Hintergrundfunktionen
+werden nüchtern und ohne Erfunden-Werte kommuniziert. Routing- und TTS-Tests
+lösen erst nach ausdrücklicher Handlung aus. Ein technischer Erfolg wird nicht
+als Beweis für hörbaren Ton oder eine physische Geräteabnahme dargestellt.
 
 ## App-Symbole und Benachrichtigung
 

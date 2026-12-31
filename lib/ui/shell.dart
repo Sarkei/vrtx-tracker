@@ -89,6 +89,13 @@ class _AppShellState extends ConsumerState<AppShell> {
         for (final tag in eintrag.tage)
           if (tag.weekday == clock.now().weekday) (eintrag.plan, tag),
     ];
+    DateTime? trainingStand;
+    for (final eintrag in plaene) {
+      final stand = eintrag.plan.updatedAt ?? eintrag.plan.createdAt;
+      if (trainingStand == null || stand.isAfter(trainingStand)) {
+        trainingStand = stand;
+      }
+    }
     await WidgetDienst.trainingAktualisieren(
       titel: trainingHeute.isEmpty
           ? 'Kein Training geplant'
@@ -97,6 +104,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           ? 'Ruhetag'
           : '${trainingHeute.first.$2.label ?? 'Geplante Trainingseinheit'}\n'
                 '${trainingHeute.length > 1 ? '+ ${trainingHeute.length - 1} weitere Einheiten' : ''}',
+      datenStand: trainingStand,
     );
     await WidgetDienst.tagesformAktualisieren(
       schritte: tag?.schritte,
@@ -105,6 +113,8 @@ class _AppShellState extends ConsumerState<AppShell> {
       schlafScore: tag?.schlafScore,
       bodyBattery: tag?.bbMax,
       stressAvg: tag?.stressAvg,
+      datenStand: tag?.aktualisiert,
+      quelle: tag == null ? null : 'Garmin Connect',
     );
     await WidgetDienst.kalorienAktualisieren(
       gegessen: eintraege.fold<double>(
@@ -113,6 +123,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       ),
       ziel: e.kalorienZiel.toDouble(),
       garminGesamt: tag?.kcalGesamt?.toDouble(),
+      garminDatenStand: tag?.aktualisiert,
     );
   }
 

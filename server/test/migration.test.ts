@@ -26,11 +26,11 @@ test('Postgres DATE bleibt als Kalendertag ohne ISO-Zeitstempel lesbar', () => {
   assert.equal(parser('2026-12-28'), '2026-12-28');
 });
 
-test('Migration aktualisiert Bestandsdaten von Version 1 auf 5 additiv', async () => {
+test('Migration aktualisiert Bestandsdaten von Version 1 auf 6 additiv', async () => {
   const db = new MigrationsDb(1);
   await migration(db);
-  assert.equal(db.version, 5);
-  assert.equal(SCHEMA_VERSION, 5);
+  assert.equal(db.version, 6);
+  assert.equal(SCHEMA_VERSION, 6);
   assert.ok(db.queries.some((sql) => sql.includes('ALTER COLUMN passwort_hash DROP NOT NULL')));
   assert.ok(db.queries.some((sql) => sql.includes('ADD COLUMN IF NOT EXISTS auth_provider')));
   assert.ok(db.queries.some((sql) => sql.includes('CREATE TABLE IF NOT EXISTS training_vorlagen')));
@@ -39,40 +39,63 @@ test('Migration aktualisiert Bestandsdaten von Version 1 auf 5 additiv', async (
   assert.ok(!db.queries.some((sql) => sql.includes('CREATE TABLE IF NOT EXISTS users')));
 });
 
-test('Migration Version 2 auf 5 erhält Bestandsdaten und ergänzt Sync-Tombstones', async () => {
+test('Migration Version 2 auf 6 erhält Bestandsdaten und ergänzt Sync-Tombstones', async () => {
   const db = new MigrationsDb(2);
   await migration(db);
-  assert.equal(db.version, 5);
+  assert.equal(db.version, 6);
   assert.ok(db.queries.some((sql) => sql.includes('CREATE TABLE IF NOT EXISTS sync_tombstones')));
   assert.ok(db.queries.some((sql) => sql.includes('ADD COLUMN IF NOT EXISTS ballaststoffe')));
   assert.ok(!db.queries.some((sql) => sql.includes('ALTER COLUMN passwort_hash DROP NOT NULL')));
 });
 
-test('Migration durchläuft bei einer neuen Datenbank Basis und Version 5', async () => {
+test('Migration durchläuft bei einer neuen Datenbank Basis und Version 6', async () => {
   const db = new MigrationsDb(0);
   await migration(db);
-  assert.equal(db.version, 5);
+  assert.equal(db.version, 6);
   assert.ok(db.queries.some((sql) => sql.includes('CREATE TABLE IF NOT EXISTS users')));
   assert.ok(db.queries.some((sql) => sql.includes('CREATE TABLE IF NOT EXISTS trainings_sess')));
   assert.ok(db.queries.some((sql) => sql.includes('CREATE TABLE IF NOT EXISTS garmin_sync_status')));
 });
 
-test('Migration Version 4 auf 5 ergänzt ausschließlich Tagesvorlagen', async () => {
+test('Migration Version 4 auf 6 ergänzt Tagesvorlagen und Schema-6-Felder additiv', async () => {
   const db = new MigrationsDb(4);
   await migration(db);
-  assert.equal(db.version, 5);
+  assert.equal(db.version, 6);
   assert.ok(db.queries.some((sql) => sql.includes('CREATE TABLE IF NOT EXISTS tages_vorlagen')));
   assert.ok(db.queries.some((sql) => sql.includes('CREATE TABLE IF NOT EXISTS tages_vorlagen_items')));
   assert.ok(db.queries.some((sql) => sql.includes('CREATE INDEX IF NOT EXISTS tages_vorlagen_items_vorlage')));
-  assert.ok(!db.queries.some((sql) => sql.startsWith('ALTER TABLE')));
+  assert.ok(db.queries.some((sql) => sql.includes('ADD COLUMN IF NOT EXISTS block_typ')));
+  assert.ok(db.queries.some((sql) => sql.includes('CREATE TABLE IF NOT EXISTS cardio_plaene')));
   assert.ok(!db.queries.some((sql) => sql.includes('DROP TABLE')));
   assert.ok(!db.queries.some((sql) => sql.includes('CREATE TABLE IF NOT EXISTS users')));
 });
 
-test('Migration ist bei aktuellem Schema ein No-op außer der Versionsabfrage', async () => {
+test('Migration Version 5 auf 6 erhält Bestandszeilen und legt alle neuen Entitäten an', async () => {
   const db = new MigrationsDb(5);
   await migration(db);
-  assert.equal(db.version, 5);
+  assert.equal(db.version, 6);
+  for (const fragment of [
+    'ADD COLUMN IF NOT EXISTS struktur_json',
+    'ADD COLUMN IF NOT EXISTS completed_at',
+    'ADD COLUMN IF NOT EXISTS route_client_id',
+    'ADD COLUMN IF NOT EXISTS portionen',
+    'ADD COLUMN IF NOT EXISTS rezept_client_id',
+    'ADD COLUMN IF NOT EXISTS ki_konfidenz',
+    'ADD COLUMN IF NOT EXISTS ki_hinweis',
+    'CREATE TABLE IF NOT EXISTS cardio_plaene',
+    'CREATE TABLE IF NOT EXISTS cardio_routen',
+    'CREATE TABLE IF NOT EXISTS readiness_checks',
+  ]) {
+    assert.ok(db.queries.some((sql) => sql.includes(fragment)), fragment);
+  }
+  assert.ok(!db.queries.some((sql) => sql.includes('DROP TABLE')));
+  assert.ok(!db.queries.some((sql) => sql.includes('DELETE FROM')));
+});
+
+test('Migration ist bei Schema 6 ein No-op außer der Versionsabfrage', async () => {
+  const db = new MigrationsDb(6);
+  await migration(db);
+  assert.equal(db.version, 6);
   assert.ok(!db.queries.some((sql) => sql.startsWith('ALTER TABLE')));
   assert.ok(!db.queries.some((sql) => sql.startsWith('CREATE TABLE IF NOT EXISTS users')));
 });

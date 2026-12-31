@@ -14,41 +14,55 @@ const asyncRoute = (
 
 const satzSchema = z.object({
   name: z.string().min(1).max(200),
-  muscleGroup: z.string().max(100).optional(),
+  muscleGroup: z.string().max(100).nullish(),
   sortIndex: z.number().int().min(0).max(1000),
   targetSets: z.number().int().min(1).max(30),
   repsMin: z.number().int().min(1).max(200),
   repsMax: z.number().int().min(1).max(200),
-  weightKg: z.number().min(0).max(2000).optional(),
-  rpe: z.number().min(0).max(10).optional(),
+  weightKg: z.number().min(0).max(2000).nullish(),
+  rpe: z.number().min(0).max(10).nullish(),
   restSec: z.number().int().min(0).max(3600),
-  notes: z.string().max(4000).optional(),
+  notes: z.string().max(4000).nullish(),
+  blockClientId: z.string().min(1).max(80).nullish(),
+  blockTyp: z.enum(['single', 'einzeln', 'supersatz', 'zirkel', 'emom', 'amrap']).nullish(),
+  blockPosition: z.number().int().min(0).max(1000).nullish(),
+  gruppeKey: z.string().max(80).nullish(),
+  satzTyp: z.enum(['normal', 'aufwaermen', 'drop', 'restPause', 'cluster']).nullish(),
+  workSec: z.number().int().min(1).max(3600).nullish(),
+  intervalSec: z.number().int().min(1).max(3600).nullish(),
+  rounds: z.number().int().min(1).max(10000).nullish(),
+  durationMin: z.number().positive().max(180).nullish(),
+  coachText: z.string().max(4000).nullish(),
 });
 
 const trainingSchema = z.object({
   vorlagen: z.array(z.object({
     clientId: z.string().min(6).max(80),
     name: z.string().min(1).max(200),
-    description: z.string().max(4000).optional(),
-    focus: z.string().max(200).optional(),
+    description: z.string().max(4000).nullish(),
+    focus: z.string().max(200).nullish(),
     estimatedMinutes: z.number().int().min(1).max(1000),
-    updatedIso: z.string().min(6).max(80).optional(),
+    updatedIso: z.string().min(6).max(80).nullish(),
     uebungen: z.array(satzSchema).max(60),
   })).max(50),
 });
 
 const itemSchema = z.object({
+  foodId: z.number().int().positive().max(1000000000).nullish(),
   name: z.string().min(1).max(200),
-  gramm: z.number().min(0).max(100000).optional(),
-  portionAmount: z.number().min(0).max(100000).optional(),
-  portionUnit: z.string().max(30).optional(),
+  gramm: z.number().min(0).max(100000).nullish(),
+  portionAmount: z.number().min(0).max(100000).nullish(),
+  portionUnit: z.string().max(30).nullish(),
   kcal: z.number().min(0).max(100000),
-  eiweiss: z.number().min(0).max(100000).optional(),
-  kohlenhydrate: z.number().min(0).max(100000).optional(),
-  fett: z.number().min(0).max(100000).optional(),
-  ballaststoffe: z.number().min(0).max(100000).optional(),
-  zucker: z.number().min(0).max(100000).optional(),
-  salz: z.number().min(0).max(100000).optional(),
+  eiweiss: z.number().min(0).max(100000).nullish(),
+  kohlenhydrate: z.number().min(0).max(100000).nullish(),
+  fett: z.number().min(0).max(100000).nullish(),
+  ballaststoffe: z.number().min(0).max(100000).nullish(),
+  zucker: z.number().min(0).max(100000).nullish(),
+  salz: z.number().min(0).max(100000).nullish(),
+  quelle: z.string().min(1).max(80).nullish(),
+  kiKonfidenz: z.number().min(0).max(1).nullish(),
+  kiHinweis: z.string().max(4000).nullish(),
   sortIndex: z.number().int().min(0).max(1000),
 });
 
@@ -57,7 +71,12 @@ const mahlzeitenSchema = z.object({
     clientId: z.string().min(6).max(80),
     name: z.string().min(1).max(200),
     mahlzeit: z.enum(['fruehstueck', 'mittag', 'abend', 'snack']),
-    updatedIso: z.string().min(6).max(80).optional(),
+    portionen: z.number().positive().max(1000).nullish(),
+    anleitung: z.string().max(20000).nullish(),
+    quelle: z.string().max(80).nullish(),
+    kiKonfidenz: z.number().min(0).max(1).nullish(),
+    kiHinweis: z.string().max(4000).nullish(),
+    updatedIso: z.string().min(6).max(80).nullish(),
     items: z.array(itemSchema).max(100),
   })).max(50),
 });
@@ -83,7 +102,7 @@ const tagesvorlagenSchema = z.object({
   vorlagen: z.array(z.object({
     clientId: z.string().min(6).max(80),
     name: z.string().min(1).max(200),
-    updatedIso: z.string().min(6).max(80).optional(),
+    updatedIso: z.string().min(6).max(80).nullish(),
     items: z.array(tagesItemSchema).max(200),
   })).max(50),
   loeschungen: z.array(z.object({
@@ -137,10 +156,15 @@ export function registriereSyncV2(args: {
           await db.query(
             `INSERT INTO training_vorlagen_uebungen (
                vorlage_id, name, muscle_group, sort_index, target_sets, reps_min, reps_max,
-               weight_kg, rpe, rest_sec, notes
-             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+               weight_kg, rpe, rest_sec, notes, block_client_id, block_typ, block_position,
+               gruppe_key, satz_typ, work_sec, interval_sec, rounds, duration_min, coach_text
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)`,
             [id, u.name, u.muscleGroup ?? null, u.sortIndex, u.targetSets, u.repsMin,
-              u.repsMax, u.weightKg ?? null, u.rpe ?? null, u.restSec, u.notes ?? null],
+              u.repsMax, u.weightKg ?? null, u.rpe ?? null, u.restSec, u.notes ?? null,
+              u.blockClientId ?? null, u.blockTyp === 'einzeln' ? 'single' : u.blockTyp ?? 'single',
+              u.blockPosition ?? 0, u.gruppeKey ?? null, u.satzTyp ?? 'normal',
+              u.workSec ?? null, u.intervalSec ?? null, u.rounds ?? null,
+              u.durationMin ?? null, u.coachText ?? null],
           );
         }
         gespeichert += 1;
@@ -161,13 +185,19 @@ export function registriereSyncV2(args: {
       for (const v of geparst.data.vorlagen) {
         const r = await db.query(
           `INSERT INTO mahlzeiten_vorlagen (
-             user_id, client_id, name, mahlzeit, updated_at, deleted_at
-           ) VALUES ($1,$2,$3,$4,COALESCE($5, now()), NULL)
+             user_id, client_id, name, mahlzeit, updated_at, deleted_at,
+             portionen, anleitung, quelle, ki_konfidenz, ki_hinweis, food_id
+           ) VALUES ($1,$2,$3,$4,COALESCE($5, now()), NULL,$6,$7,$8,$9,$10)
            ON CONFLICT (user_id, client_id) DO UPDATE SET (
-             name, mahlzeit, updated_at, deleted_at
-           ) = (EXCLUDED.name, EXCLUDED.mahlzeit, EXCLUDED.updated_at, NULL)
+             name, mahlzeit, updated_at, deleted_at, portionen, anleitung,
+             quelle, ki_konfidenz, ki_hinweis
+           ) = (EXCLUDED.name, EXCLUDED.mahlzeit, EXCLUDED.updated_at, NULL,
+             EXCLUDED.portionen, EXCLUDED.anleitung, EXCLUDED.quelle,
+             EXCLUDED.ki_konfidenz, EXCLUDED.ki_hinweis)
            RETURNING id`,
-          [req.userId, v.clientId, v.name, v.mahlzeit, v.updatedIso ?? null],
+          [req.userId, v.clientId, v.name, v.mahlzeit, v.updatedIso ?? null,
+            v.portionen ?? 1, v.anleitung ?? null, v.quelle ?? 'manuell',
+            v.kiKonfidenz ?? null, v.kiHinweis ?? null],
         );
         const id = r.rows[0]?.id;
         if (typeof id !== 'number') continue;
@@ -176,11 +206,14 @@ export function registriereSyncV2(args: {
           await db.query(
             `INSERT INTO mahlzeiten_vorlagen_items (
                vorlage_id, name, gramm, portion_amount, portion_unit, kcal, eiweiss,
-               kohlenhydrate, fett, ballaststoffe, zucker, salz, sort_index
-             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+               kohlenhydrate, fett, ballaststoffe, zucker, salz, sort_index,
+               quelle, ki_konfidenz, ki_hinweis
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
             [id, i.name, i.gramm ?? null, i.portionAmount ?? null, i.portionUnit ?? null,
               i.kcal, i.eiweiss ?? null, i.kohlenhydrate ?? null, i.fett ?? null,
-              i.ballaststoffe ?? null, i.zucker ?? null, i.salz ?? null, i.sortIndex],
+              i.ballaststoffe ?? null, i.zucker ?? null, i.salz ?? null, i.sortIndex,
+              i.quelle ?? 'manuell', i.kiKonfidenz ?? null, i.kiHinweis ?? null,
+              i.foodId ?? null],
           );
         }
         gespeichert += 1;

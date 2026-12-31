@@ -11,18 +11,14 @@ void main() {
     });
 
     test('Körpergrenzen akzeptieren legitime Randwerte', () {
-      expect(
-        koerperFehler(gewichtKg: 30, groesseCm: 100, alter: 10),
-        isNull,
-      );
-      expect(
-        koerperFehler(gewichtKg: 300, groesseCm: 250, alter: 100),
-        isNull,
-      );
+      expect(koerperFehler(gewichtKg: 30, groesseCm: 100, alter: 10), isNull);
+      expect(koerperFehler(gewichtKg: 300, groesseCm: 250, alter: 100), isNull);
       expect(koerperFehler(gewichtKg: 0, groesseCm: 180, alter: 22), isNotNull);
       expect(koerperFehler(gewichtKg: 80, groesseCm: 99, alter: 22), isNotNull);
       expect(
-          koerperFehler(gewichtKg: 80, groesseCm: 180, alter: null), isNotNull);
+        koerperFehler(gewichtKg: 80, groesseCm: 180, alter: null),
+        isNotNull,
+      );
     });
   });
 
@@ -44,42 +40,47 @@ void main() {
         trainingDays: 3,
       );
       final abnehmen = kalorienZielVorschlag(basis.copyWith(ziel: 'abnehmen'));
-      final allgemein =
-          kalorienZielVorschlag(basis.copyWith(ziel: 'allgemein'));
+      final allgemein = kalorienZielVorschlag(
+        basis.copyWith(ziel: 'allgemein'),
+      );
       final muskeln = kalorienZielVorschlag(basis.copyWith(ziel: 'muskeln'));
       expect(abnehmen, lessThan(allgemein));
       expect(muskeln, greaterThan(allgemein));
       expect(allgemein % 10, 0);
     });
 
-    test('Divers verwendet den Mittelwert und das Ergebnis bleibt begrenzt',
-        () {
-      const divers = ProfilDaten(
-        gewichtKg: 80,
-        groesseCm: 180,
-        alter: 30,
-        geschlecht: 'divers',
-      );
-      const mann = ProfilDaten(
-        gewichtKg: 80,
-        groesseCm: 180,
-        alter: 30,
-        geschlecht: 'mann',
-      );
-      const frau = ProfilDaten(
-        gewichtKg: 80,
-        groesseCm: 180,
-        alter: 30,
-        geschlecht: 'frau',
-      );
-      final mittel =
-          (kalorienZielVorschlag(mann) + kalorienZielVorschlag(frau)) / 2;
-      expect(kalorienZielVorschlag(divers), closeTo(mittel, 10));
-      expect(
-        kalorienZielVorschlag(divers.copyWith(gewichtKg: 300, trainingDays: 7)),
-        inInclusiveRange(1200, 6000),
-      );
-    });
+    test(
+      'Divers verwendet den Mittelwert und das Ergebnis bleibt begrenzt',
+      () {
+        const divers = ProfilDaten(
+          gewichtKg: 80,
+          groesseCm: 180,
+          alter: 30,
+          geschlecht: 'divers',
+        );
+        const mann = ProfilDaten(
+          gewichtKg: 80,
+          groesseCm: 180,
+          alter: 30,
+          geschlecht: 'mann',
+        );
+        const frau = ProfilDaten(
+          gewichtKg: 80,
+          groesseCm: 180,
+          alter: 30,
+          geschlecht: 'frau',
+        );
+        final mittel =
+            (kalorienZielVorschlag(mann) + kalorienZielVorschlag(frau)) / 2;
+        expect(kalorienZielVorschlag(divers), closeTo(mittel, 10));
+        expect(
+          kalorienZielVorschlag(
+            divers.copyWith(gewichtKg: 300, trainingDays: 7),
+          ),
+          inInclusiveRange(1200, 6000),
+        );
+      },
+    );
   });
 
   test('Ziel-Schlüssel migrieren Altwerte und validieren unbekannte Werte', () {
@@ -109,22 +110,55 @@ void main() {
     expect(profil.kalorienZiel, 1200);
   });
 
+  test(
+    'Kalorien-Offset bleibt optional, wird begrenzt und steuert den Vorschlag',
+    () {
+      const basis = ProfilDaten(
+        ziel: 'abnehmen',
+        gewichtKg: 80,
+        groesseCm: 180,
+        alter: 30,
+        trainingLevel: 'mittel',
+        trainingDays: 3,
+      );
+      expect(basis.kalorienOffset, null);
+      expect(basis.toJson().containsKey('kalorienOffset'), false);
+      final mitOffset = basis.copyWith(kalorienOffset: 0);
+      expect(mitOffset.kalorienOffset, 0);
+      expect(mitOffset.toJson()['kalorienOffset'], 0);
+      expect(
+        kalorienZielVorschlag(mitOffset),
+        greaterThan(kalorienZielVorschlag(basis)),
+      );
+      expect(ProfilDaten.fromJson({'kalorienOffset': 999}).kalorienOffset, 500);
+      expect(
+        ProfilDaten.fromJson({'kalorienOffset': -999}).kalorienOffset,
+        -500,
+      );
+      expect(mitOffset.copyWith(kalorienOffset: null).kalorienOffset, null);
+      expect(ProfilDaten.fromJson({}, mitOffset).kalorienOffset, 0);
+    },
+  );
+
   group('Garmin-Profilvorschlag', () {
-    test('Übernimmt nur validierte partielle Werte und bleibt serialisierbar', () {
-      final vorschlag = GarminProfilVorschlag.fromJson({
-        'displayName': '  Tim  ',
-        'gewichtKg': 82.5,
-        'gewichtDatum': '2026-12-26',
-      });
-      expect(vorschlag.displayName, 'Tim');
-      expect(vorschlag.gewichtKg, 82.5);
-      expect(vorschlag.gewichtDatum, '2026-12-26');
-      expect(vorschlag.hatAngaben, isTrue);
-      final kopie = GarminProfilVorschlag.fromJson(vorschlag.toJson());
-      expect(kopie.displayName, 'Tim');
-      expect(kopie.gewichtKg, 82.5);
-      expect(kopie.gewichtDatum, '2026-12-26');
-    });
+    test(
+      'Übernimmt nur validierte partielle Werte und bleibt serialisierbar',
+      () {
+        final vorschlag = GarminProfilVorschlag.fromJson({
+          'displayName': '  Tim  ',
+          'gewichtKg': 82.5,
+          'gewichtDatum': '2026-12-26',
+        });
+        expect(vorschlag.displayName, 'Tim');
+        expect(vorschlag.gewichtKg, 82.5);
+        expect(vorschlag.gewichtDatum, '2026-12-26');
+        expect(vorschlag.hatAngaben, isTrue);
+        final kopie = GarminProfilVorschlag.fromJson(vorschlag.toJson());
+        expect(kopie.displayName, 'Tim');
+        expect(kopie.gewichtKg, 82.5);
+        expect(kopie.gewichtDatum, '2026-12-26');
+      },
+    );
 
     test('Verwirft unplausible Werte und ein Datum ohne Messwert', () {
       final ungueltig = GarminProfilVorschlag.fromJson({
@@ -171,9 +205,7 @@ void main() {
       });
       expect(keto.makroStyle, 'keto');
       expect(keto.toJson()['makroStyle'], 'keto');
-      final unbekannt = ProfilDaten.fromJson(const {
-        'makroStyle': 'paleo',
-      });
+      final unbekannt = ProfilDaten.fromJson(const {'makroStyle': 'paleo'});
       expect(unbekannt.makroStyle, 'standard');
       expect(
         const ProfilDaten().copyWith(makroStyle: 'low_carb').makroStyle,
@@ -184,8 +216,14 @@ void main() {
     test('Lebensalter aus Geburtsdatum mit Plausibilitäts-Gate', () {
       expect(alterAusGeburtsdatum('1998-04-12', DateTime(2026, 12, 27)), 28);
       expect(alterAusGeburtsdatum('1998-12-30', DateTime(2026, 12, 27)), 27);
-      expect(alterAusGeburtsdatum('2019-01-01', DateTime(2026, 12, 27)), isNull);
-      expect(alterAusGeburtsdatum('1910-01-01', DateTime(2026, 12, 27)), isNull);
+      expect(
+        alterAusGeburtsdatum('2019-01-01', DateTime(2026, 12, 27)),
+        isNull,
+      );
+      expect(
+        alterAusGeburtsdatum('1910-01-01', DateTime(2026, 12, 27)),
+        isNull,
+      );
       expect(alterAusGeburtsdatum('April 1998'), isNull);
       expect(alterAusGeburtsdatum(''), isNull);
     });

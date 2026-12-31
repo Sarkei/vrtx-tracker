@@ -12,9 +12,11 @@ import '../../state/settings.dart';
 import '../cardio/cardio_screen.dart';
 import '../common.dart';
 import '../einstellungen/einstellungen_action.dart';
+import 'guided_session_screen.dart';
 import 'plan_generator_dialog.dart';
 import 'session_screen.dart';
-import 'template_editor_screen.dart';
+import 'structured_template_editor_screen.dart';
+import 'training_session_navigation.dart';
 import 'training_screen.dart' show PlanEditorScreen;
 import 'verletzungs_karte.dart';
 
@@ -255,10 +257,8 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
-                      onPressed: () => _open(
-                        context,
-                        SessionScreen(sessionId: aktiveSession.id),
-                      ),
+                      onPressed: () =>
+                          _open(context, sessionScreenFuer(aktiveSession)),
                       icon: const Icon(Icons.play_arrow),
                       label: const Text('Training fortsetzen'),
                     ),
@@ -305,8 +305,10 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
                     runSpacing: 8,
                     children: [
                       OutlinedButton.icon(
-                        onPressed: () =>
-                            _open(context, const TemplateEditorScreen()),
+                        onPressed: () => _open(
+                          context,
+                          const StructuredTemplateEditorScreen(),
+                        ),
                         icon: const Icon(Icons.add),
                         label: const Text('Neue Vorlage'),
                       ),
@@ -425,7 +427,8 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
                   titel: 'Noch keine Trainingsvorlage',
                   text: 'Erstelle eine eigene Routine oder erzeuge einen Plan mit direkt verwendbaren Vorlagen.',
                   aktionsText: 'Erste Vorlage erstellen',
-                  onPressed: () => _open(context, const TemplateEditorScreen()),
+                  onPressed: () =>
+                      _open(context, const StructuredTemplateEditorScreen()),
                 ),
               for (final v in liste)
                 Card(
@@ -447,7 +450,9 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
                               tooltip: 'Bearbeiten',
                               onPressed: () => _open(
                                 context,
-                                TemplateEditorScreen(templateId: v.vorlage.id),
+                                StructuredTemplateEditorScreen(
+                                  templateId: v.vorlage.id,
+                                ),
                               ),
                               icon: const Icon(Icons.edit_outlined),
                             ),
@@ -474,7 +479,7 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
                               ? null
                               : () => _open(
                                   context,
-                                  SessionScreen(templateId: v.vorlage.id),
+                                  GuidedSessionScreen(templateId: v.vorlage.id),
                                 ),
                           icon: const Icon(Icons.play_arrow),
                           label: const Text('Vorlage starten'),
@@ -592,8 +597,7 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
                         '${s.startedAt.toIso8601String().substring(0, 10)}  ·  ${s.endedAt!.difference(s.startedAt).inMinutes} min',
                       ),
                       trailing: const Icon(Icons.chevron_right),
-                      onTap: () =>
-                          _open(context, SessionScreen(sessionId: s.id)),
+                      onTap: () => _open(context, sessionScreenFuer(s)),
                     ),
                   ),
               ],

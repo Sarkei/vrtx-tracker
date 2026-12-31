@@ -139,7 +139,7 @@ MakroSumme makroSumme(Iterable<Map<String, double?>> eintraege) {
 
 /// Tagesform: gewichtete Mischung aus Schlaf-Score, Erholung (Body Battery),
 /// Stress (invertiert) und Aktivität des Vortags. 0 bis 100.
-double tagesform({
+double? tagesform({
   int? schlafScore,
   int? bodyBattery,
   int? stressAvg,
@@ -163,7 +163,7 @@ double tagesform({
       ? null
       : ((schritte / 10000) * 100).round();
   anteil(schrittScore, 0.15);
-  if (gewichte == 0) return 0;
+  if (gewichte == 0) return null;
   return (summe / gewichte).roundToDouble();
 }
 

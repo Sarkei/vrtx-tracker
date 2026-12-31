@@ -1,4 +1,5 @@
 import 'calc.dart';
+import 'calorie_budget.dart';
 import 'makro.dart';
 
 const zielNamen = <String, String>{
@@ -31,7 +32,6 @@ const geschlechtNamen = <String, String>{
   'divers': 'Divers',
 };
 
-
 /// Partialer, noch nicht bestätigter Vorschlag aus dem Garmin-Konto.
 /// Fehlende oder unplausible Werte bleiben bewusst leer.
 class GarminProfilVorschlag {
@@ -56,38 +56,37 @@ class GarminProfilVorschlag {
       geburtsdatum != null;
 
   Map<String, dynamic> toJson() => {
-        if (displayName != null) 'displayName': displayName,
-        if (gewichtKg != null) 'gewichtKg': gewichtKg,
-        if (gewichtDatum != null) 'gewichtDatum': gewichtDatum,
-        if (groesseCm != null) 'groesseCm': groesseCm,
-        if (geburtsdatum != null) 'geburtsdatum': geburtsdatum,
-      };
+    if (displayName != null) 'displayName': displayName,
+    if (gewichtKg != null) 'gewichtKg': gewichtKg,
+    if (gewichtDatum != null) 'gewichtDatum': gewichtDatum,
+    if (groesseCm != null) 'groesseCm': groesseCm,
+    if (geburtsdatum != null) 'geburtsdatum': geburtsdatum,
+  };
 
   factory GarminProfilVorschlag.fromJson(Object? json) {
-    final roh = json is Map<String, dynamic>
-        ? json
-        : const <String, dynamic>{};
+    final roh = json is Map<String, dynamic> ? json : const <String, dynamic>{};
     final name = roh['displayName'];
     final normalisierterName = name is String ? name.trim() : '';
     final gewicht = _double(roh['gewichtKg']);
     final datum = roh['gewichtDatum'];
     final groesse = _double(roh['groesseCm']);
     final geburtsdatum = roh['geburtsdatum'];
-    final geburtsdatumText = geburtsdatum is String &&
+    final geburtsdatumText =
+        geburtsdatum is String &&
             RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(geburtsdatum) &&
             alterAusGeburtsdatum(geburtsdatum) != null
         ? geburtsdatum
         : null;
     return GarminProfilVorschlag(
-      displayName: normalisierterName.isNotEmpty &&
-              normalisierterName.length <= 80
+      displayName:
+          normalisierterName.isNotEmpty && normalisierterName.length <= 80
           ? normalisierterName
           : null,
       gewichtKg: gewicht != null && gewicht >= 30 && gewicht <= 300
           ? gewicht
           : null,
-      gewichtDatum: datum is String &&
-              RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(datum)
+      gewichtDatum:
+          datum is String && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(datum)
           ? datum
           : null,
       groesseCm: groesse != null && groesse >= 100 && groesse <= 250
@@ -123,6 +122,9 @@ class ProfilDaten {
   final int alter;
   final String geschlecht;
   final int kalorienZiel;
+
+  /// Null bedeutet: Standard-Offset des Ziels verwenden.
+  final int? kalorienOffset;
   final String makroStyle;
 
   const ProfilDaten({
@@ -135,6 +137,7 @@ class ProfilDaten {
     this.alter = 22,
     this.geschlecht = 'mann',
     this.kalorienZiel = 2400,
+    this.kalorienOffset,
     this.makroStyle = 'standard',
   });
 
@@ -150,6 +153,7 @@ class ProfilDaten {
     int? alter,
     String? geschlecht,
     int? kalorienZiel,
+    Object? kalorienOffset = _offsetUnveraendert,
     String? makroStyle,
   }) {
     return ProfilDaten(
@@ -162,24 +166,27 @@ class ProfilDaten {
       alter: alter ?? this.alter,
       geschlecht: geschlecht ?? this.geschlecht,
       kalorienZiel: kalorienZiel ?? this.kalorienZiel,
-      makroStyle:
-          (makroStyleVonSchluessel(makroStyle) ?? MakroStyle.standard)
-              .schluessel,
+      kalorienOffset: identical(kalorienOffset, _offsetUnveraendert)
+          ? this.kalorienOffset
+          : kalorienOffset as int?,
+      makroStyle: (makroStyleVonSchluessel(makroStyle) ?? MakroStyle.standard)
+          .schluessel,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'displayName': displayName,
-        'ziel': ziel,
-        'trainingLevel': trainingLevel,
-        'trainingDays': trainingDays,
-        'gewichtKg': gewichtKg,
-        'groesseCm': groesseCm,
-        'alter': alter,
-        'geschlecht': geschlecht,
-        'kalorienZiel': kalorienZiel,
-        'makroStyle': makroStyle,
-      };
+    'displayName': displayName,
+    'ziel': ziel,
+    'trainingLevel': trainingLevel,
+    'trainingDays': trainingDays,
+    'gewichtKg': gewichtKg,
+    'groesseCm': groesseCm,
+    'alter': alter,
+    'geschlecht': geschlecht,
+    'kalorienZiel': kalorienZiel,
+    if (kalorienOffset != null) 'kalorienOffset': kalorienOffset,
+    'makroStyle': makroStyle,
+  };
 
   factory ProfilDaten.fromJson(
     Map<String, dynamic>? json, [
@@ -202,13 +209,19 @@ class ProfilDaten {
           : b.geschlecht,
       kalorienZiel:
           _int(roh['kalorienZiel'])?.clamp(1200, 6000) ?? b.kalorienZiel,
-      makroStyle: (makroStyleVonSchluessel(roh['makroStyle']) ??
-              makroStyleVonSchluessel(b.makroStyle) ??
-              MakroStyle.standard)
-          .schluessel,
+      kalorienOffset: roh.containsKey('kalorienOffset')
+          ? _int(roh['kalorienOffset'])?.clamp(-500, 500)
+          : b.kalorienOffset,
+      makroStyle:
+          (makroStyleVonSchluessel(roh['makroStyle']) ??
+                  makroStyleVonSchluessel(b.makroStyle) ??
+                  MakroStyle.standard)
+              .schluessel,
     );
   }
 }
+
+const _offsetUnveraendert = Object();
 
 String? _text(Object? wert) => wert is String ? wert : null;
 int? _int(Object? wert) {
@@ -265,25 +278,23 @@ double aktivitaetsfaktor(String trainingLevel, int trainingDays) {
 int kalorienZielVorschlag(ProfilDaten profil, {double? gemessenerUmsatz}) {
   final faktor = aktivitaetsfaktor(profil.trainingLevel, profil.trainingDays);
   double berechne(bool wieMann) => tdee(
-        gewichtKg: profil.gewichtKg,
-        groesseCm: profil.groesseCm,
-        alter: profil.alter,
-        wieMann: wieMann,
-        aktivitaetsfaktor: faktor,
-      );
+    gewichtKg: profil.gewichtKg,
+    groesseCm: profil.groesseCm,
+    alter: profil.alter,
+    wieMann: wieMann,
+    aktivitaetsfaktor: faktor,
+  );
   final messung = gemessenerUmsatz;
   final gemessen = messung != null && messung >= 1200 && messung <= 6000;
   final gesamtumsatz = gemessen
       ? messung
       : profil.geschlecht == 'divers'
-          ? (berechne(true) + berechne(false)) / 2
-          : berechne(profil.geschlecht == 'mann');
-  final anpassung = switch (zielSchluessel(profil.ziel)) {
-    'abnehmen' => -400.0,
-    'muskeln' => 250.0,
-    'ausdauer' => 100.0,
-    _ => 0.0,
-  };
+      ? (berechne(true) + berechne(false)) / 2
+      : berechne(profil.geschlecht == 'mann');
+  final anpassung = defaultCalorieOffset(
+    profil.ziel,
+    nutzerOffset: profil.kalorienOffset,
+  ).toDouble();
   final wert = (gesamtumsatz + anpassung).clamp(1200.0, 6000.0);
   return (wert / 10).round() * 10;
 }

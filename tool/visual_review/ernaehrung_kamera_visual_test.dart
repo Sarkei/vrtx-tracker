@@ -239,7 +239,7 @@ void main() {
             .first;
         final button = find.descendant(
           of: karte,
-          matching: find.widgetWithText(FilledButton, 'Hinzufügen'),
+          matching: find.widgetWithText(FilledButton, 'Prüfen'),
         );
         final kartenRect = tester.getRect(karte);
         final buttonRect = tester.getRect(button);

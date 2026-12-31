@@ -332,28 +332,43 @@ class VrtxAbschnitt extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 20, 0, 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(titel, style: Theme.of(context).textTheme.titleLarge),
-                if (beschreibung != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    beschreibung!,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final texte = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(titel, style: Theme.of(context).textTheme.titleLarge),
+              if (beschreibung != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  beschreibung!,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
-                ],
+                ),
               ],
-            ),
-          ),
-          if (trailing != null) trailing!,
-        ],
+            ],
+          );
+          if (trailing == null) return texte;
+          if (constraints.maxWidth < 600) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                texte,
+                const SizedBox(height: 12),
+                Align(alignment: Alignment.centerRight, child: trailing!),
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(child: texte),
+              const SizedBox(width: 16),
+              trailing!,
+            ],
+          );
+        },
       ),
     );
   }

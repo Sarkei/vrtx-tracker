@@ -64,7 +64,7 @@ export function erstellePool(): Pool {
   });
 }
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 async function versionSetzen(db: DbClient, version: number): Promise<void> {
   await db.query(
@@ -410,5 +410,102 @@ export async function migration(db: DbClient): Promise<void> {
         ON tages_vorlagen_items (vorlage_id, sort_index);
     `);
     await versionSetzen(db, 5);
+  }
+
+  if (aktuell < 6) {
+    await db.query(`
+      ALTER TABLE training_vorlagen_uebungen ADD COLUMN IF NOT EXISTS block_client_id text;
+      ALTER TABLE training_vorlagen_uebungen ADD COLUMN IF NOT EXISTS block_typ text not null default 'single';
+      ALTER TABLE training_vorlagen_uebungen ADD COLUMN IF NOT EXISTS block_position integer not null default 0;
+      ALTER TABLE training_vorlagen_uebungen ADD COLUMN IF NOT EXISTS gruppe_key text;
+      ALTER TABLE training_vorlagen_uebungen ADD COLUMN IF NOT EXISTS satz_typ text not null default 'normal';
+      ALTER TABLE training_vorlagen_uebungen ADD COLUMN IF NOT EXISTS work_sec integer;
+      ALTER TABLE training_vorlagen_uebungen ADD COLUMN IF NOT EXISTS interval_sec integer;
+      ALTER TABLE training_vorlagen_uebungen ADD COLUMN IF NOT EXISTS rounds integer;
+      ALTER TABLE training_vorlagen_uebungen ADD COLUMN IF NOT EXISTS duration_min numeric;
+      ALTER TABLE training_vorlagen_uebungen ADD COLUMN IF NOT EXISTS coach_text text;
+      ALTER TABLE trainings_sess ADD COLUMN IF NOT EXISTS struktur_json jsonb;
+      ALTER TABLE trainings_saetze ADD COLUMN IF NOT EXISTS block_client_id text;
+      ALTER TABLE trainings_saetze ADD COLUMN IF NOT EXISTS block_typ text not null default 'single';
+      ALTER TABLE trainings_saetze ADD COLUMN IF NOT EXISTS runde integer;
+      ALTER TABLE trainings_saetze ADD COLUMN IF NOT EXISTS gruppe_key text;
+      ALTER TABLE trainings_saetze ADD COLUMN IF NOT EXISTS satz_typ text not null default 'normal';
+      ALTER TABLE trainings_saetze ADD COLUMN IF NOT EXISTS completed_at timestamptz;
+      ALTER TABLE cardio_aktivitaeten ADD COLUMN IF NOT EXISTS route_client_id text;
+      ALTER TABLE cardio_aktivitaeten ADD COLUMN IF NOT EXISTS garmin_activity_id text;
+      ALTER TABLE mahlzeiten_vorlagen ADD COLUMN IF NOT EXISTS portionen numeric not null default 1;
+      ALTER TABLE mahlzeiten_vorlagen ADD COLUMN IF NOT EXISTS anleitung text;
+      ALTER TABLE mahlzeiten_vorlagen ADD COLUMN IF NOT EXISTS quelle text not null default 'manuell';
+      ALTER TABLE mahlzeiten_vorlagen ADD COLUMN IF NOT EXISTS ki_konfidenz numeric;
+      ALTER TABLE mahlzeiten_vorlagen ADD COLUMN IF NOT EXISTS ki_hinweis text;
+      ALTER TABLE tagebuch ADD COLUMN IF NOT EXISTS rezept_client_id text;
+      ALTER TABLE tagebuch ADD COLUMN IF NOT EXISTS quelle text not null default 'manuell';
+      ALTER TABLE tagebuch ADD COLUMN IF NOT EXISTS ki_konfidenz numeric;
+      ALTER TABLE tagebuch ADD COLUMN IF NOT EXISTS ki_hinweis text;
+      ALTER TABLE mahlzeiten_vorlagen_items ADD COLUMN IF NOT EXISTS quelle text not null default 'manuell';
+      ALTER TABLE mahlzeiten_vorlagen_items ADD COLUMN IF NOT EXISTS ki_konfidenz numeric;
+      ALTER TABLE mahlzeiten_vorlagen_items ADD COLUMN IF NOT EXISTS ki_hinweis text;
+
+      CREATE TABLE IF NOT EXISTS cardio_plaene (
+        id serial primary key,
+        user_id integer not null references users(id) on delete cascade,
+        client_id text not null,
+        name text not null,
+        typ text not null,
+        tag_ymd text,
+        zieldistanz_m numeric,
+        zieldauer_s integer,
+        intensitaet_json jsonb,
+        status text not null default 'geplant',
+        quelle text not null default 'manuell',
+        readiness_hinweis text,
+        created_at timestamptz not null default now(),
+        updated_at timestamptz not null default now(),
+        deleted_at timestamptz,
+        unique(user_id, client_id)
+      );
+      CREATE TABLE IF NOT EXISTS cardio_routen (
+        id serial primary key,
+        user_id integer not null references users(id) on delete cascade,
+        client_id text not null,
+        name text not null,
+        profil text not null,
+        start_und_ziel_koordinaten jsonb,
+        waypoints_json jsonb,
+        ziel_distanz_m numeric,
+        tatsaechliche_distanz_m numeric,
+        dauer_s integer,
+        shape text,
+        manoever_json jsonb,
+        attribution text not null default 'OpenStreetMap contributors',
+        created_at timestamptz not null default now(),
+        updated_at timestamptz not null default now(),
+        deleted_at timestamptz,
+        unique(user_id, client_id)
+      );
+      CREATE TABLE IF NOT EXISTS readiness_checks (
+        id serial primary key,
+        user_id integer not null references users(id) on delete cascade,
+        client_id text not null,
+        tag_ymd text not null,
+        schlaf_dauer_s integer,
+        schlaf_qualitaet integer,
+        symptome_json jsonb,
+        stress integer,
+        muskelkater integer,
+        score integer,
+        empfehlung text,
+        erklaerung text,
+        nutzer_entscheidung text,
+        created_at timestamptz not null default now(),
+        updated_at timestamptz not null default now(),
+        deleted_at timestamptz,
+        unique(user_id, client_id)
+      );
+      CREATE INDEX IF NOT EXISTS cardio_plaene_user_tag ON cardio_plaene(user_id, tag_ymd);
+      CREATE INDEX IF NOT EXISTS cardio_routen_user_profil ON cardio_routen(user_id, profil);
+      CREATE INDEX IF NOT EXISTS readiness_checks_user_tag ON readiness_checks(user_id, tag_ymd);
+    `);
+    await versionSetzen(db, 6);
   }
 }

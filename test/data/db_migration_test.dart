@@ -7,10 +7,11 @@ import 'package:vrtx_tracker/data/db.dart';
 
 class _AltSchemaUser extends QueryExecutorUser {
   final List<String> tabellen;
-  _AltSchemaUser(this.tabellen);
+  final int version;
+  _AltSchemaUser(this.tabellen, [this.version = 1]);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => version;
 
   @override
   Future<void> beforeOpen(
@@ -229,7 +230,7 @@ void main() {
     expect(await db.select(db.verletzungen).get(), hasLength(0));
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data.values.first, 5);
+    expect(version.data.values.first, 6);
   });
 
   test('Schema-4-Migration ergaenzt Tagesvorlagen additiv und erhaelt Bestandsdaten', () async {
@@ -282,8 +283,223 @@ void main() {
     expect(await db.select(db.dayTemplates).get(), isEmpty);
     expect(await db.select(db.dayTemplateItems).get(), isEmpty);
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data.values.first, 5);
+    expect(version.data.values.first, 6);
   });
+
+  test(
+    'Schema-5-Bestand erhält bei Migration auf 6 alle neuen Defaults',
+    () async {
+      final verzeichnis = await Directory.systemTemp.createTemp(
+        'vrtx-schema-5-migration-',
+      );
+      addTearDown(() => verzeichnis.delete(recursive: true));
+      final datei = File('${verzeichnis.path}/vrtx-schema-5.sqlite');
+      const altTabellen = [
+        '''CREATE TABLE workout_plans (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        notizen TEXT,
+        created_at INTEGER NOT NULL DEFAULT 0
+      )''',
+        '''CREATE TABLE workout_templates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        client_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        description TEXT,
+        focus TEXT,
+        estimated_minutes INTEGER NOT NULL DEFAULT 45,
+        created_at INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL DEFAULT 0,
+        deleted_at INTEGER,
+        synced INTEGER NOT NULL DEFAULT 0
+      )''',
+        '''CREATE TABLE template_exercises (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        template_id INTEGER NOT NULL,
+        exercise_id INTEGER,
+        name TEXT NOT NULL,
+        muscle_group TEXT,
+        sort_index INTEGER NOT NULL,
+        target_sets INTEGER NOT NULL DEFAULT 3,
+        reps_min INTEGER NOT NULL DEFAULT 8,
+        reps_max INTEGER NOT NULL DEFAULT 12,
+        weight_kg REAL,
+        rpe REAL,
+        rest_sec INTEGER NOT NULL DEFAULT 90,
+        notes TEXT
+      )''',
+        '''CREATE TABLE workout_sessions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        client_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        plan_id INTEGER,
+        plan_day_id INTEGER,
+        template_id INTEGER,
+        plan_tag TEXT,
+        started_at INTEGER NOT NULL,
+        ended_at INTEGER,
+        notes TEXT,
+        feedback_json TEXT,
+        updated_at INTEGER,
+        deleted_at INTEGER,
+        synced INTEGER NOT NULL DEFAULT 0
+      )''',
+        '''CREATE TABLE session_sets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        client_id TEXT,
+        session_id INTEGER NOT NULL,
+        template_exercise_id INTEGER,
+        exercise TEXT NOT NULL,
+        set_nr INTEGER NOT NULL,
+        reps INTEGER,
+        weight_kg REAL,
+        rpe REAL,
+        duration_s INTEGER,
+        rest_sec INTEGER NOT NULL DEFAULT 90,
+        notes TEXT,
+        done INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER
+      )''',
+        '''CREATE TABLE cardio_activities (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        client_id TEXT NOT NULL,
+        typ TEXT NOT NULL,
+        started_at INTEGER NOT NULL,
+        dauer_s INTEGER NOT NULL,
+        distanz_m REAL NOT NULL,
+        kcal INTEGER,
+        hf_avg INTEGER,
+        hf_max INTEGER,
+        notizen TEXT,
+        track_json TEXT,
+        updated_at INTEGER,
+        deleted_at INTEGER,
+        synced INTEGER NOT NULL DEFAULT 0
+      )''',
+        '''CREATE TABLE meal_templates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        client_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        mahlzeit TEXT NOT NULL,
+        created_at INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL DEFAULT 0,
+        deleted_at INTEGER,
+        synced INTEGER NOT NULL DEFAULT 0
+      )''',
+        '''CREATE TABLE diary_entries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        client_id TEXT NOT NULL,
+        food_id INTEGER,
+        tag_ymd TEXT NOT NULL,
+        mahlzeit TEXT NOT NULL,
+        name TEXT NOT NULL,
+        gramm REAL,
+        portion_amount REAL,
+        portion_unit TEXT,
+        kcal REAL NOT NULL,
+        eiweiss REAL,
+        kohlenhydrate REAL,
+        fett REAL,
+        ballaststoffe REAL,
+        zucker REAL,
+        salz REAL,
+        updated_at INTEGER,
+        deleted_at INTEGER,
+        synced INTEGER NOT NULL DEFAULT 0
+      )''',
+        '''CREATE TABLE meal_template_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        template_id INTEGER NOT NULL,
+        food_id INTEGER,
+        name TEXT NOT NULL,
+        gramm REAL,
+        portion_amount REAL,
+        portion_unit TEXT,
+        kcal REAL NOT NULL,
+        eiweiss REAL,
+        kohlenhydrate REAL,
+        fett REAL,
+        ballaststoffe REAL,
+        zucker REAL,
+        salz REAL,
+        sort_index INTEGER NOT NULL DEFAULT 0
+      )''',
+      ];
+      final altExecutor = NativeDatabase(datei);
+      await altExecutor.ensureOpen(_AltSchemaUser(altTabellen, 5));
+      await altExecutor.runCustom(
+        "INSERT INTO workout_templates (client_id, name) VALUES ('template-alt', 'Altvorlage')",
+      );
+      await altExecutor.runCustom(
+        "INSERT INTO template_exercises (template_id, name, sort_index) VALUES (1, 'Alte Übung', 0)",
+      );
+      await altExecutor.runCustom(
+        "INSERT INTO workout_sessions (client_id, name, started_at) VALUES ('session-alt', 'Alte Session', 1767225600)",
+      );
+      await altExecutor.runCustom(
+        "INSERT INTO session_sets (session_id, exercise, set_nr) VALUES (1, 'Alte Übung', 1)",
+      );
+      await altExecutor.runCustom(
+        "INSERT INTO cardio_activities (client_id, typ, started_at, dauer_s, distanz_m) VALUES ('cardio-alt', 'laufen', 1767225600, 600, 1000)",
+      );
+      await altExecutor.runCustom(
+        "INSERT INTO meal_templates (client_id, name, mahlzeit) VALUES ('meal-alt', 'Altmahlzeit', 'mittag')",
+      );
+      await altExecutor.runCustom(
+        "INSERT INTO diary_entries (client_id, tag_ymd, mahlzeit, name, kcal) VALUES ('diary-alt', '2026-12-30', 'abend', 'Alter Tagebucheintrag', 222)",
+      );
+      await altExecutor.runCustom(
+        "INSERT INTO meal_template_items (template_id, name, kcal) VALUES (1, 'Alte Zutat', 111)",
+      );
+      await altExecutor.close();
+
+      final db = AppDb(
+        DatabaseConnection(
+          NativeDatabase(datei),
+          closeStreamsSynchronously: true,
+        ),
+      );
+      addTearDown(db.close);
+      final uebung = await db.select(db.templateExercises).getSingle();
+      expect(uebung.name, 'Alte Übung');
+      expect(uebung.blockTyp, 'single');
+      expect(uebung.satzTyp, 'normal');
+      expect(uebung.blockPosition, 0);
+      final session = await db.select(db.workoutSessions).getSingle();
+      expect(session.name, 'Alte Session');
+      expect(session.strukturJson, equals(null));
+      final satz = await db.select(db.sessionSets).getSingle();
+      expect(satz.exercise, 'Alte Übung');
+      expect(satz.blockTyp, 'single');
+      expect(satz.satzTyp, 'normal');
+      final cardio = await db.select(db.cardioActivities).getSingle();
+      expect(cardio.distanzM, 1000);
+      expect(cardio.routeClientId, equals(null));
+      expect(cardio.garminActivityId, equals(null));
+      final mahlzeit = await db.select(db.mealTemplates).getSingle();
+      expect(mahlzeit.name, 'Altmahlzeit');
+      expect(mahlzeit.portionen, 1);
+      expect(mahlzeit.quelle, 'manuell');
+      final diary = await db.select(db.diaryEntries).getSingle();
+      expect(diary.name, 'Alter Tagebucheintrag');
+      expect(diary.kcal, 222);
+      expect(diary.rezeptClientId, equals(null));
+      expect(diary.quelle, 'manuell');
+      expect(diary.kiKonfidenz, equals(null));
+      expect(diary.kiHinweis, equals(null));
+      final item = await db.select(db.mealTemplateItems).getSingle();
+      expect(item.name, 'Alte Zutat');
+      expect(item.kcal, 111);
+      expect(item.quelle, 'manuell');
+      expect(item.kiKonfidenz, equals(null));
+      expect(item.kiHinweis, equals(null));
+      expect(await db.select(db.cardioPlans).get(), isEmpty);
+      expect(await db.select(db.cardioRoutes).get(), isEmpty);
+      expect(await db.select(db.readinessChecks).get(), isEmpty);
+      final version = await db.customSelect('PRAGMA user_version').getSingle();
+      expect(version.data.values.first, 6);
+    },
+  );
 
   test(
     'Schema-3-Migration vereinigt ISO-Datumsschlüssel ohne Datenverlust',
@@ -347,7 +563,7 @@ void main() {
         neu.microsecondsSinceEpoch,
       );
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.data.values.first, 5);
+      expect(version.data.values.first, 6);
     },
   );
 }

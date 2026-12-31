@@ -1,21 +1,47 @@
-# Produktvertrag: VRTX Tracker, Arbeitsstand 2.0
+# Produktvertrag: VRTX Tracker, Arbeitsstand 2.1
 
-Stand: 30.12.2026. Der erste Abschnitt beschreibt den aktuellen, geprüften
-Release-Stand 2.0.0. Die späteren Abschnitte halten das Bestandsprodukt und
-historische Release-Abnahmen fest. PLAN-2.0 beschreibt das Zielbild.
+Stand: 31.12.2026. Der erste Abschnitt beschreibt den aktuellen Release-Stand
+2.1.0. Die späteren Abschnitte halten das Bestandsprodukt und historische
+Release-Abnahmen fest. PLAN-2.1 beschreibt das Zielbild.
 
-## Aktueller Release-Stand 2.0.0
+## Aktueller Release-Stand 2.1.0
 
-Status: App 2.0.0+200 und Backend 2.0.0. Der komplette Release einschließlich
+Status: App 2.1.0+210 und Backend 2.1.0. Der komplette Release einschließlich
 Commit, Push, Tag, nativer Downloads, Downloads-Hub-Verifikation und
 Backend-Deploy ist freigegeben. Ein Play-Store-Release ist nicht Bestandteil.
 
 Die fünf Hauptreiter bleiben Start, Training, Essen, Vital und Statistiken.
-Einstellungen öffnen als Vollbildroute und gliedern sich in sechs fachliche
+Einstellungen öffnen als Vollbildroute und gliedern sich in sieben fachliche
 Gruppen. Schmale Viewports verwenden eine Bereichsnavigation, breite Viewports
 eine Master-Detail-Darstellung.
 
-### Ernährung und Tagesvorlagen
+### Training, Readiness und Sprachausgabe
+
+Workouts unterstützen normale und definierte besondere Satztypen, Supersätze,
+Zirkel, EMOM und AMRAP. Der geführte Player speichert die tatsächlich ausgeführten
+Sätze und Runden. Deutsche TTS-Ansagen laufen seriell, können gestoppt und die
+letzte erfolgreiche Ansage wiederholt werden. Die physische Audioabnahme bleibt
+ein eigener Nachweis.
+
+Readiness und Cardio-Empfehlungen sind konservative Regeln, keine Diagnose.
+Empfehlungen werden nur nach ausdrücklicher Bestätigung übernommen. Das
+Kalorienbudget trennt Ist-Verbrauch, Ziel, Offset, Rest und Datenstand. Der
+Offset ist auf minus 500 bis plus 500 kcal begrenzt.
+
+### Routing, Rezepte und Datengrenzen
+
+Der interne Valhalla-Dienst berechnet Rennrad-, Gravel-, Mountainbike- und
+Wanderrouten für die dokumentierte Abdeckung Bayern und Österreich. Tatsächliche
+Distanz und Abweichung vom Zielwert werden getrennt angezeigt. Valhalla hat
+keinen öffentlichen Port. Gespeicherte Shapes und Manöver sind von Online-Karten-
+kacheln getrennt.
+
+Rezepte verwenden die vorhandenen Mahlzeitenvorlagen und unterstützen Skalierung
+sowie komplettes Tracking. Text-, Foto-, Rezept-KI und OpenFoodFacts liefern
+editierbare Entwürfe mit Quelle und Unsicherheit. Garmin-Werte erscheinen nur
+mit tatsächlicher Quelle und Datenstand. Fehlende Werte sind nicht null.
+
+### Ernährung und Tagesvorlagen aus 2.0.0
 
 Tagesvorlagen speichern den vollständigen Tag mit Mahlzeiten, Portionen und
 Nährwerten. Das Anwenden erzeugt ausschließlich neue Tagebucheinträge mit frischen
@@ -55,7 +81,32 @@ Der native Barcode-Ablauf ist auf dem Android-Emulator mit einem unabhängig
 dekodierten EAN-13-Fixture abgenommen. Dies ist kein Ersatz für physische
 Gerätetests oder für jeden Foto-/Galerie-Fehlerpfad.
 
-## Verifikation von Release 2.0.0
+## Verifikationsnachweis von Release 2.1.0
+
+Vor Commit und Tag bestanden mit Flutter 3.50.4 und Dart 3.14.4 BuildRunner mit
+172 Ausgaben, die Analyse ohne Errors und Warnings sowie 296/296 Flutter-Tests.
+Der abschließende visuelle Lauf bestand 554/554 Tests ohne Update-Modus mit 972
+stabilen Golden-Hashes. Fünf dokumentierte Sichtprüfungsrunden öffneten die
+neuen und geänderten Ansichten bei 320, 375, 768, 1024 und 1440 px in hell und
+dunkel. Die 136 veränderten Bestandsbilder und zehn neuen TTS-Scrollbilder des
+letzten Updates wurden pixelbasiert klassifiziert.
+
+Backend: frisches npm ci, TypeScript-Check, Build, 95/95 Tests und npm audit
+mit 0 Schwachstellen. Actionlint, git diff --check und Gitleaks für
+Git-Historie und bereinigte Commit-Quelle waren ohne Befund.
+
+Die isolierte Produktionskopie migrierte von Schema 5 mit 25 Tabellen und 779
+Zeilen auf Schema 6 mit 28 Tabellen. Alle 25 Bestandszählungen blieben
+erhalten, cardio_plaene, cardio_routen und readiness_checks kamen leer hinzu.
+Der Wiederholungslauf war idempotent. Das Rollback-Image 2.0.0/1d62ab6 startete
+gegen die migrierte Kopie erfolgreich. Produktivdaten wurden dabei nicht
+verändert.
+
+Native Workflows, Artefaktprüfungen, Produktivdeploy und Downloads-Hub-Abnahme
+sind separate Release-Gates. Ihre finalen Nachweise liegen in der Release-
+Evidence und werden nicht durch die oben genannten Tests vorweggenommen.
+
+## Historischer Verifikationsnachweis von Release 2.0.0
 
 Flutter: 42/42 Testdateien in getrennten Prozessen, 212 Tests bestanden und
 0 übersprungen. Die Analyse meldet 0 Errors, 0 Warnings und 206 nicht fatale

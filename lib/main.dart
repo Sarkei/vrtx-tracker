@@ -64,10 +64,10 @@ class _VrtxAppState extends ConsumerState<VrtxApp> with WidgetsBindingObserver {
     try {
       final benachrichtigungen = ref.read(benachrichtigungsProvider);
       await benachrichtigungen.initialisieren();
-      benachrichtigungen.konfiguriere(
+      await benachrichtigungen.konfiguriere(
         trainingsErinnerung: e.erinnereTraining && !e.urlaubsModus,
         trainingsZeit: e.trainingsZeit,
-        wasserErinnerung: e.erinnereWasser,
+        wasserErinnerung: e.erinnereWasser && !e.urlaubsModus,
       );
     } catch (_) {
       // Fehlende Benachrichtigungsberechtigung darf die App nicht blockieren.

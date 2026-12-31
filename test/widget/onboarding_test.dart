@@ -110,6 +110,14 @@ void main() {
       await tester.tap(find.text('Weiter'));
       await tester.pumpAndSettle();
       expect(find.text('Dein VRTX ist bereit'), findsOneWidget);
+      expect(
+        find.textContaining('Garmin-Daten werden verzögert'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('KI- und OpenFoodFacts-Werte'),
+        findsOneWidget,
+      );
       expect(find.text('Keto'), findsWidgets);
       expect(find.text('Tim Test'), findsWidgets);
 

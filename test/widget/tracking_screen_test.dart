@@ -54,10 +54,10 @@ class _FakeGeolocator extends GeolocatorPlatform {
   }
 }
 
-Position _position(double lat, double lon) => Position(
+Position _position(double lat, double lon, {DateTime? timestamp}) => Position(
   longitude: lon,
   latitude: lat,
-  timestamp: DateTime.utc(2026, 12, 27, 9),
+  timestamp: timestamp ?? DateTime.utc(2026, 12, 27, 9),
   accuracy: 5,
   altitude: 100,
   altitudeAccuracy: 5,
@@ -238,7 +238,13 @@ void main() {
         await _starten(tester);
         fake.positionen.add(_position(50.110, 8.680));
         await tester.pump();
-        fake.positionen.add(_position(50.111, 8.681));
+        fake.positionen.add(
+          _position(
+            50.111,
+            8.681,
+            timestamp: DateTime.utc(2026, 12, 27, 9, 0, 20),
+          ),
+        );
         await tester.pump(const Duration(milliseconds: 60));
         expect(find.byType(PolylineLayer), findsOneWidget);
         final distanz = _statWert(tester, 'Distanz');
@@ -247,13 +253,36 @@ void main() {
         await tester.tap(find.widgetWithText(FilledButton, 'Pause'));
         await tester.pump(const Duration(milliseconds: 60));
         expect(find.widgetWithText(FilledButton, 'Fortsetzen'), findsOneWidget);
-        fake.positionen.add(_position(50.120, 8.690));
+        fake.positionen.add(
+          _position(
+            50.120,
+            8.690,
+            timestamp: DateTime.utc(2026, 12, 27, 9, 0, 40),
+          ),
+        );
         await tester.pump(const Duration(milliseconds: 60));
         expect(_statWert(tester, 'Distanz'), distanz);
 
         await tester.tap(find.widgetWithText(FilledButton, 'Fortsetzen'));
         await tester.pump(const Duration(milliseconds: 60));
-        fake.positionen.add(_position(50.121, 8.691));
+        fake.positionen.add(
+          _position(
+            50.121,
+            8.691,
+            timestamp: DateTime.utc(2026, 12, 27, 9, 1, 0),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 60));
+        // Der erste Punkt nach der Pause beginnt ein neues Segment und darf
+        // die während der Pause zurückgelegte Strecke nicht hinzufügen.
+        expect(_statWert(tester, 'Distanz'), distanz);
+        fake.positionen.add(
+          _position(
+            50.122,
+            8.692,
+            timestamp: DateTime.utc(2026, 12, 27, 9, 1, 20),
+          ),
+        );
         await tester.pump(const Duration(milliseconds: 60));
         expect(_statWert(tester, 'Distanz'), isNot(distanz));
         expect(tester.takeException(), isNull);
@@ -382,7 +411,13 @@ void main() {
         await _starten(tester);
         fake.positionen.add(_position(50.110, 8.680));
         await tester.pump();
-        fake.positionen.add(_position(50.111, 8.681));
+        fake.positionen.add(
+          _position(
+            50.111,
+            8.681,
+            timestamp: DateTime.utc(2026, 12, 27, 9, 0, 20),
+          ),
+        );
         await tester.pump(const Duration(milliseconds: 60));
         await _dialog(tester);
         final speichern = find.descendant(

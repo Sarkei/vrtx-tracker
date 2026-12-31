@@ -41,25 +41,30 @@ Verknüpfen von Garmin in den Einstellungen.
   Makros, geplantem Training, Körperdaten, Wasser und letzten Aktivitäten.
   Garmin-Kacheln öffnen Vollbilddetails mit Diagramm und vorhandener Historie.
 - Trainingsbibliothek, wiederverwendbare Vorlagen, regelbasierter
-  Vollbild-Plangenerator mit Ruhetagen, Satz-Player, Pausen, Verlauf, direkter
-  Planeditor-Übergang und eine aktive Trainingsleiste zum Fortsetzen.
+  Vollbild-Plangenerator mit Ruhetagen und aktive Trainingsleiste. Der
+  strukturierte Editor und Player unterstützen Satztypen, Supersätze, Zirkel,
+  EMOM und AMRAP. Deutsche Sprachausgaben besitzen Warteschlange, Stopp und
+  Wiederholung.
 - Adaptive Trainingsempfehlungen auf Basis von Schlaf, Muskelkater, Schmerzen
   und Satzleistung, einschließlich Progressive Overload und Deload. Die
   Empfehlungen sind regelbasiert und keine medizinische Beurteilung.
-- GPS-Cardio für Laufen, Radfahren, Wandern und weitere Aktivitäten, inklusive
-  Live-Karte, Distanz, Dauer und Pace.
+- GPS-Cardio mit Qualitätsfilter, Live-Karte, Distanz, Dauer und Pace sowie
+  Readiness-basierten Cardio-Plänen. Internes Valhalla-Routing für Bayern und
+  Österreich liefert Shapes, Manöver, Navigation und reale Distanzabweichung.
 - Ernährungstagebuch mit Echtzeit-Suche, natürlichen Mengenangaben, Mahlzeiten,
-  Makros und Mikro-Nährstoffen, eigenen Lebensmitteln, direkt startender Kamera,
-  robustem Barcode-Scanner, optionaler Foto-Analyse, Mahlzeiten- und Tagesvorlagen.
+  Makros und Mikro-Nährstoffen, eigenen Lebensmitteln, Kamera, Barcode, optionaler
+  Text- und Foto-Analyse, Mahlzeiten- und Tagesvorlagen sowie skalierbaren
+  Rezepten. Automatische Entwürfe bleiben editierbar und mit Quellen gekennzeichnet.
 - Vital bündelt lokale Messungen und optionale Garmin-Tagesdaten. Statistiken
   enthält ausschließlich Training. Teilausfälle werden nicht als vollständiger
   Erfolg gemeldet; es werden keine Intrady-Verläufe erfunden.
 - Eigener Gewichtsverlauf, verdichtete Schlafphasen und Trainingslast als
   Volumen aus erledigten Sätzen. Fehlende Messwerte werden nicht interpoliert,
   die Formel und Ausschlussregeln der Trainingslast sind sichtbar.
-- Einstellungen als Vollbildroute mit sechs fachlichen Gruppen, schmaler
+- Einstellungen als Vollbildroute mit sieben fachlichen Gruppen, schmaler
   Bereichsnavigation und breiter Master-Detail-Darstellung für Profil,
-  VRTX-Konto und Synchronisation, Garmin, Erinnerungen und Darstellung.
+  VRTX-Konto und Synchronisation, Garmin, Funktionen und Grenzen, Erinnerungen
+  und Darstellung.
 - Android-Home-Screen-Widgets mit Garmin-Gesamtverbrauch sowie Trainings- und
   Wassererinnerungen.
 

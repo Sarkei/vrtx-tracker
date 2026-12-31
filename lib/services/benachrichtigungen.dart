@@ -1,176 +1,268 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:local_notifier/local_notifier.dart';
 import 'package:timezone/data/latest_all.dart' as tz_daten;
 import 'package:timezone/timezone.dart' as tz;
-import 'package:clock/clock.dart';
 
-/// Benachrichtigungen: Android über flutter_local_notifications mit
-/// geplanten Tages-Erinnerungen (überleben App-Ende und Neustart des Geräts
-/// über den Boot-Empfänger), Windows über local_notifier. Auf Windows können
-/// Erinnerungen nur erscheinen, während die App läuft (dokumentierte Grenze
-/// des Systems); der Windows-Timer prüft einmal je Minute.
+import '../core/erinnerungsplan.dart';
+
+class GeplanteErinnerung {
+  final int id;
+  final String titel;
+  final String text;
+  final DateTime termin;
+  final bool taeglich;
+  final String kanalId;
+  final String kanalName;
+  final String kanalBeschreibung;
+  final bool wichtig;
+
+  const GeplanteErinnerung({
+    required this.id,
+    required this.titel,
+    required this.text,
+    required this.termin,
+    required this.taeglich,
+    required this.kanalId,
+    required this.kanalName,
+    required this.kanalBeschreibung,
+    required this.wichtig,
+  });
+}
+
+abstract interface class ErinnerungsAdapter {
+  Future<void> initialisieren();
+  Future<void> abbrechen(int id);
+  Future<void> planen(GeplanteErinnerung erinnerung);
+  Future<void> zeigen(String titel, String text);
+}
+
+class AndroidErinnerungsAdapter implements ErinnerungsAdapter {
+  final FlutterLocalNotificationsPlugin _fln;
+
+  AndroidErinnerungsAdapter({FlutterLocalNotificationsPlugin? plugin})
+    : _fln = plugin ?? FlutterLocalNotificationsPlugin();
+
+  @override
+  Future<void> initialisieren() async {
+    tz_daten.initializeTimeZones();
+    try {
+      tz.setLocalLocation(tz.getLocation(clock.now().timeZoneName));
+    } catch (_) {
+      // UTC bleibt als Fallback erhalten.
+    }
+    const einstellungen = InitializationSettings(
+      android: AndroidInitializationSettings('@drawable/ic_stat_vrtx'),
+    );
+    await _fln.initialize(einstellungen);
+    await _fln
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.requestNotificationsPermission();
+  }
+
+  @override
+  Future<void> abbrechen(int id) => _fln.cancel(id);
+
+  @override
+  Future<void> planen(GeplanteErinnerung erinnerung) async {
+    final wichtig = erinnerung.wichtig;
+    await _fln.zonedSchedule(
+      erinnerung.id,
+      erinnerung.titel,
+      erinnerung.text,
+      tz.TZDateTime.from(erinnerung.termin, tz.local),
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          erinnerung.kanalId,
+          erinnerung.kanalName,
+          channelDescription: erinnerung.kanalBeschreibung,
+          importance: wichtig ? Importance.high : Importance.defaultImportance,
+          priority: wichtig ? Priority.high : Priority.defaultPriority,
+        ),
+      ),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      uiLocalNotificationDateInterpretation:
+          UILocalNotificationDateInterpretation.absoluteTime,
+      matchDateTimeComponents: erinnerung.taeglich
+          ? DateTimeComponents.time
+          : null,
+    );
+  }
+
+  @override
+  Future<void> zeigen(String titel, String text) => _fln.show(
+    titel.hashCode & 0x7fffffff,
+    titel,
+    text,
+    const NotificationDetails(
+      android: AndroidNotificationDetails(
+        'vrtx_sonst',
+        'Hinweise',
+        channelDescription: 'Sofort-Hinweise der App.',
+        importance: Importance.high,
+        priority: Priority.high,
+      ),
+    ),
+  );
+}
+
+class WindowsErinnerungsAdapter implements ErinnerungsAdapter {
+  @override
+  Future<void> initialisieren() => localNotifier.setup(
+    appName: 'VRTX Tracker',
+    shortcutPolicy: ShortcutPolicy.requireCreate,
+  );
+
+  @override
+  Future<void> abbrechen(int id) async {
+    // local_notifier bietet keine verlässliche ID-Verwaltung für geplante
+    // Systembenachrichtigungen. Windows plant deshalb nur im laufenden Prozess.
+  }
+
+  @override
+  Future<void> planen(GeplanteErinnerung erinnerung) {
+    throw UnsupportedError('Windows plant Erinnerungen nur im App-Prozess.');
+  }
+
+  @override
+  Future<void> zeigen(String titel, String text) async {
+    await LocalNotification(title: titel, body: text).show();
+  }
+}
+
+/// Android plant eigene IDs auch nach App-Ende und Neustart. Windows zeigt
+/// Erinnerungen nur während der Laufzeit und prüft einmal je 30 Sekunden.
 class BenachrichtigungsDienst {
-  final FlutterLocalNotificationsPlugin? _fln;
+  final ErinnerungsAdapter? _android;
+  final ErinnerungsAdapter? _windows;
+  final bool _windowsPlattform;
+  final ErinnerungsZeitsteuerung _zeitsteuerung = ErinnerungsZeitsteuerung();
   Timer? _windowsTimer;
   String _trainingsZeit = '18:00';
   bool _trainingsErinnerung = false;
   bool _wasserErinnerung = false;
-  DateTime? _letzteTrainingsErinnerung;
-  DateTime? _letzteWasserErinnerung;
+  String? _letzterFehler;
 
-  BenachrichtigungsDienst()
-      : _fln = Platform.isAndroid ? FlutterLocalNotificationsPlugin() : null;
+  BenachrichtigungsDienst({
+    ErinnerungsAdapter? androidAdapter,
+    ErinnerungsAdapter? windowsAdapter,
+    bool? windowsFuerTest,
+  }) : _android =
+           androidAdapter ??
+           (Platform.isAndroid ? AndroidErinnerungsAdapter() : null),
+       _windows =
+           windowsAdapter ??
+           (Platform.isWindows ? WindowsErinnerungsAdapter() : null),
+       _windowsPlattform = windowsFuerTest ?? Platform.isWindows;
+
+  String? get letzterFehler => _letzterFehler;
 
   Future<void> initialisieren() async {
-    if (Platform.isAndroid && _fln != null) {
-      tz_daten.initializeTimeZones();
-      try {
-        tz.setLocalLocation(tz.getLocation(clock.now().timeZoneName));
-      } catch (_) {
-        /* Fallback UTC. */
+    try {
+      await _android?.initialisieren();
+      if (_windowsPlattform) {
+        await _windows?.initialisieren();
+        _windowsTimer?.cancel();
+        _windowsTimer = Timer.periodic(
+          const Duration(seconds: 30),
+          (_) => pruefeWindowsErinnerungen(),
+        );
       }
-      const einstellungen = InitializationSettings(
-        android: AndroidInitializationSettings('@drawable/ic_stat_vrtx'),
-      );
-      await _fln.initialize(einstellungen);
-      await _fln
-          .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>()
-          ?.requestNotificationsPermission();
-    }
-    if (Platform.isWindows) {
-      await localNotifier.setup(
-        appName: 'VRTX Tracker',
-        shortcutPolicy: ShortcutPolicy.requireCreate,
-      );
-      tz_daten.initializeTimeZones();
-      _windowsTimer =
-          Timer.periodic(const Duration(seconds: 30), (_) => _windowsTick());
+      _letzterFehler = null;
+    } catch (_) {
+      _letzterFehler = 'Benachrichtigungen konnten nicht gestartet werden. Prüfe die Systemfreigabe.';
     }
   }
 
-  void konfiguriere({
+  Future<void> konfiguriere({
     required bool trainingsErinnerung,
     required String trainingsZeit,
     required bool wasserErinnerung,
-  }) {
+  }) async {
     _trainingsErinnerung = trainingsErinnerung;
     _trainingsZeit = trainingsZeit;
     _wasserErinnerung = wasserErinnerung;
-    if (Platform.isAndroid && _fln != null) {
-      unawaited(_planeAndroid());
+    _zeitsteuerung.wasserKonfigurieren(wasserErinnerung, clock.now());
+    if (_android == null) return;
+    try {
+      await _planeAndroid();
+      _letzterFehler = null;
+    } catch (_) {
+      _letzterFehler = 'Die Erinnerungen konnten nicht gespeichert werden. Prüfe die Systemfreigabe.';
     }
   }
 
   Future<void> _planeAndroid() async {
-    final fln = _fln;
-    if (fln == null) return;
-    await fln.cancelAll();
+    final android = _android;
+    if (android == null) return;
+    await android.abbrechen(trainingsErinnerungId);
+    for (var index = 0; index < wasserErinnerungAnzahl; index += 1) {
+      await android.abbrechen(wasserErinnerungIdStart + index);
+    }
+    final jetzt = clock.now();
     if (_trainingsErinnerung) {
-      final teile = _trainingsZeit.split(':');
-      final stunde = int.tryParse(teile.isEmpty ? '' : teile[0]) ?? 18;
-      final minute = int.tryParse(teile.length > 1 ? teile[1] : '0') ?? 0;
-      final jetzt = tz.TZDateTime.now(tz.local);
-      var termin = tz.TZDateTime(
-          tz.local, jetzt.year, jetzt.month, jetzt.day, stunde, minute);
-      if (!termin.isAfter(jetzt)) {
-        termin = termin.add(const Duration(days: 1));
-      }
-      await fln.zonedSchedule(
-        1,
-        'Zeit fürs Training',
-        'Die heutige Einheit wartet. Los geht es.',
-        termin,
-        const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'vrtx_training',
-            'Trainingserinnerung',
-            channelDescription: 'Erinnert an das geplante Training des Tages.',
-            importance: Importance.high,
-            priority: Priority.high,
-          ),
+      await android.planen(
+        GeplanteErinnerung(
+          id: trainingsErinnerungId,
+          titel: 'Zeit fürs Training',
+          text: 'Die heutige Einheit wartet. Los geht es.',
+          termin: naechsteTrainingsErinnerung(jetzt, _trainingsZeit),
+          taeglich: true,
+          kanalId: 'vrtx_training',
+          kanalName: 'Trainingserinnerung',
+          kanalBeschreibung: 'Erinnert an das geplante Training des Tages.',
+          wichtig: true,
         ),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
-        matchDateTimeComponents: DateTimeComponents.time,
       );
     }
-    if (_wasserErinnerung) {
-      final jetzt = tz.TZDateTime.now(tz.local);
-      await fln.zonedSchedule(
-        2,
-        'Wasser trinken',
-        'Ein Glas Wasser tut jetzt gut.',
-        jetzt.add(const Duration(hours: 2)),
-        const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'vrtx_wasser',
-            'Wassererinnerung',
-            channelDescription: 'Regelmäßige Erinnerung ans Trinken.',
-            importance: Importance.defaultImportance,
-            priority: Priority.defaultPriority,
-          ),
+    if (!_wasserErinnerung) return;
+    final ersterTermin = jetzt.add(const Duration(hours: 2));
+    for (var index = 0; index < wasserErinnerungAnzahl; index += 1) {
+      await android.planen(
+        GeplanteErinnerung(
+          id: wasserErinnerungIdStart + index,
+          titel: 'Wasser trinken',
+          text: 'Ein Glas Wasser tut jetzt gut.',
+          termin: ersterTermin.add(Duration(hours: 2 * index)),
+          taeglich: true,
+          kanalId: 'vrtx_wasser',
+          kanalName: 'Wassererinnerung',
+          kanalBeschreibung: 'Erinnert alle zwei Stunden ans Trinken.',
+          wichtig: false,
         ),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
-        matchDateTimeComponents: DateTimeComponents.time,
       );
     }
   }
 
-  void _windowsTick() {
+  void pruefeWindowsErinnerungen() {
+    if (!_windowsPlattform) return;
     final jetzt = clock.now();
-    if (_trainingsErinnerung) {
-      final teile = _trainingsZeit.split(':');
-      final stunde = int.tryParse(teile.isEmpty ? '' : teile[0]) ?? 18;
-      final minute = int.tryParse(teile.length > 1 ? teile[1] : '0') ?? 0;
-      final heute =
-          DateTime(jetzt.year, jetzt.month, jetzt.day, stunde, minute);
-      final gleich = _letzteTrainingsErinnerung == null ||
-          _letzteTrainingsErinnerung!
-              .isBefore(DateTime(jetzt.year, jetzt.month, jetzt.day));
-      if (jetzt.isAfter(heute) && gleich) {
-        _letzteTrainingsErinnerung = jetzt;
+    if (_trainingsErinnerung &&
+        _zeitsteuerung.trainingFaellig(jetzt, _trainingsZeit)) {
+      unawaited(
         sofort(
-            'Zeit fürs Training', 'Die heutige Einheit wartet. Los geht es.');
-      }
+          'Zeit fürs Training',
+          'Die heutige Einheit wartet. Los geht es.',
+        ),
+      );
     }
-    if (_wasserErinnerung) {
-      final zweiStunden = _letzteWasserErinnerung == null ||
-          jetzt.difference(_letzteWasserErinnerung!).inHours >= 2;
-      if (zweiStunden) {
-        _letzteWasserErinnerung = jetzt;
-        sofort('Wasser trinken', 'Ein Glas Wasser tut jetzt gut.');
-      }
+    if (_wasserErinnerung && _zeitsteuerung.wasserFaellig(jetzt)) {
+      unawaited(sofort('Wasser trinken', 'Ein Glas Wasser tut jetzt gut.'));
     }
   }
 
   Future<void> sofort(String titel, String koerper) async {
-    if (Platform.isAndroid && _fln != null) {
-      await _fln.show(
-        titel.hashCode & 0x7fffffff,
-        titel,
-        koerper,
-        const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'vrtx_sonst',
-            'Hinweise',
-            channelDescription: 'Sofort-Hinweise der App.',
-            importance: Importance.high,
-            priority: Priority.high,
-          ),
-        ),
-      );
-      return;
-    }
-    if (Platform.isWindows) {
-      final n = LocalNotification(title: titel, body: koerper);
-      await n.show();
+    try {
+      final adapter = _windowsPlattform ? _windows : _android;
+      await adapter?.zeigen(titel, koerper);
+      _letzterFehler = null;
+    } catch (_) {
+      _letzterFehler = 'Die Benachrichtigung konnte nicht angezeigt werden.';
     }
   }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/calorie_budget.dart';
 import '../../core/profil.dart';
 import '../../core/version.dart';
 import '../../data/api.dart';
@@ -11,6 +12,7 @@ import '../../services/benachrichtigungen.dart';
 import '../../state/settings.dart';
 
 import 'akzent_karte.dart';
+import 'funktionen_karte.dart';
 import '../common.dart';
 
 /// Getrennte Bereiche für Profil, Konto, Sync, Garmin und Gerät. Kein Bereich
@@ -383,6 +385,13 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
         inhalt: () => _garminInhalt(context, e),
       ),
       _EinstellungsGruppe(
+        id: 'funktionen',
+        titel: 'Funktionen und Grenzen',
+        beschreibung: 'Routing, Sprachausgabe und Plattformhinweise',
+        icon: Icons.tune_outlined,
+        inhalt: () => const [FunktionenKarte()],
+      ),
+      _EinstellungsGruppe(
         id: 'erinnerungen',
         titel: 'Erinnerungen und Pausen',
         beschreibung: 'Training, Wasser und Urlaubsmodus',
@@ -528,6 +537,50 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
     );
   }
 
+  Future<void> _kalorienOffsetBearbeiten(Einstellungen e) async {
+    final ergebnis = await showDialog<String>(
+      context: context,
+      builder: (_) => _KalorienOffsetDialog(offset: e.kalorienOffset),
+    );
+    if (ergebnis == null || ergebnis == 'cancel' || !mounted) return;
+    int? offset;
+    if (ergebnis != 'default' && ergebnis.isNotEmpty) {
+      offset = int.tryParse(ergebnis);
+      if (offset == null || offset < -500 || offset > 500) {
+        _zeigeStatus(
+          VrtxStatusArt.fehler,
+          'Der Offset muss eine ganze Zahl zwischen -500 und +500 kcal sein.',
+        );
+        return;
+      }
+    }
+    final alterOffset = defaultCalorieOffset(
+      e.ziel,
+      nutzerOffset: e.kalorienOffset,
+    );
+    final neuerOffset = defaultCalorieOffset(e.ziel, nutzerOffset: offset);
+    final neuesZiel = (e.kalorienZiel - alterOffset + neuerOffset).clamp(
+      1200,
+      6000,
+    );
+    final profil = e.profil.copyWith(
+      kalorienOffset: offset,
+      kalorienZiel: neuesZiel,
+    );
+    await _ausfuehren(
+      () => ref
+          .read(einstellungenProvider.notifier)
+          .speichern(
+            e.kopie(
+              profil: profil,
+              profilHatEigeneAngaben: true,
+              profilSyncAusstehend: e.authModus.istKonto,
+            ),
+          ),
+      erfolg: 'Kalorien-Offset und Zielbudget wurden aktualisiert.',
+    );
+  }
+
   List<Widget> _profilInhalt(
     BuildContext context,
     Einstellungen e,
@@ -556,6 +609,10 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
               _ProfilZeile('Trainingstage', '${e.trainingDays} pro Woche'),
               _ProfilZeile('Kalorienziel', '${e.kalorienZiel} kcal pro Tag'),
               _ProfilZeile(
+                'Ziel-Offset',
+                '${defaultCalorieOffset(e.ziel, nutzerOffset: e.kalorienOffset)} kcal${e.kalorienOffset == null ? ' (Standard des Ziels)' : ' (eigene Angabe)'}',
+              ),
+              _ProfilZeile(
                 'Kalorien-Grundlage',
                 messung != null
                     ? 'Garmin-Verbrauch Ø ${messung.round()} kcal'
@@ -575,6 +632,13 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                           .speichern(e.kopie(onboardingAbgeschlossen: false)),
                 icon: const Icon(Icons.tune),
                 label: const Text('Profil und Onboarding bearbeiten'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                key: const Key('settings_offset_oeffnen'),
+                onPressed: _arbeit ? null : () => _kalorienOffsetBearbeiten(e),
+                icon: const Icon(Icons.calculate_outlined),
+                label: const Text('Kalorien-Offset anpassen'),
               ),
             ],
           ),
@@ -855,10 +919,10 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                 await ref
                     .read(einstellungenProvider.notifier)
                     .speichern(e.kopie(erinnereTraining: an));
-                ben.konfiguriere(
+                await ben.konfiguriere(
                   trainingsErinnerung: an,
                   trainingsZeit: e.trainingsZeit,
-                  wasserErinnerung: e.erinnereWasser,
+                  wasserErinnerung: e.erinnereWasser && !e.urlaubsModus,
                 );
               },
             ),
@@ -875,11 +939,11 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                     await ref
                         .read(einstellungenProvider.notifier)
                         .speichern(e.kopie(trainingsZeit: wert.trim()));
-                    ben.konfiguriere(
+                    await ben.konfiguriere(
                       trainingsErinnerung:
                           e.erinnereTraining && !e.urlaubsModus,
                       trainingsZeit: wert.trim(),
-                      wasserErinnerung: e.erinnereWasser,
+                      wasserErinnerung: e.erinnereWasser && !e.urlaubsModus,
                     );
                   },
                 ),
@@ -897,10 +961,10 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                 await ref
                     .read(einstellungenProvider.notifier)
                     .speichern(e.kopie(urlaubsModus: an));
-                ben.konfiguriere(
+                await ben.konfiguriere(
                   trainingsErinnerung: e.erinnereTraining && !an,
                   trainingsZeit: e.trainingsZeit,
-                  wasserErinnerung: e.erinnereWasser,
+                  wasserErinnerung: e.erinnereWasser && !an,
                 );
               },
             ),
@@ -912,10 +976,10 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                 await ref
                     .read(einstellungenProvider.notifier)
                     .speichern(e.kopie(erinnereWasser: an));
-                ben.konfiguriere(
+                await ben.konfiguriere(
                   trainingsErinnerung: e.erinnereTraining && !e.urlaubsModus,
                   trainingsZeit: e.trainingsZeit,
-                  wasserErinnerung: an,
+                  wasserErinnerung: an && !e.urlaubsModus,
                 );
               },
             ),
@@ -972,6 +1036,72 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
         style: Theme.of(context).textTheme.bodySmall,
       ),
     ];
+  }
+}
+
+class _KalorienOffsetDialog extends StatefulWidget {
+  final int? offset;
+
+  const _KalorienOffsetDialog({required this.offset});
+
+  @override
+  State<_KalorienOffsetDialog> createState() => _KalorienOffsetDialogState();
+}
+
+class _KalorienOffsetDialogState extends State<_KalorienOffsetDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.offset?.toString() ?? '');
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return VrtxAlertDialog(
+      title: const Text('Kalorien-Offset anpassen'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            key: const Key('settings_kalorien_offset'),
+            controller: _controller,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Offset in kcal von -500 bis +500',
+              hintText: 'Leer für den Standard des Trainingsziels',
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Der Offset verändert das Zielbudget, nicht den gemessenen Garmin-Gesamtverbrauch. Das vorhandene Ziel wird um die Differenz angepasst.',
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop('cancel'),
+          child: const Text('Abbrechen'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop('default'),
+          child: const Text('Standard verwenden'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+          child: const Text('Speichern'),
+        ),
+      ],
+    );
   }
 }
 

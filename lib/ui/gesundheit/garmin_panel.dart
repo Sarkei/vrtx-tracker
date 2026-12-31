@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,6 +7,7 @@ import '../../data/garmin.dart';
 import '../../state/garmin.dart';
 import '../../state/settings.dart';
 import '../common.dart';
+import '../common/daten_frische.dart';
 
 String _datumZeit(String? roh, {bool nurDatum = false}) {
   if (roh == null || roh.isEmpty) return '-';
@@ -163,14 +165,41 @@ class GarminAktivitaetenPanel extends ConsumerWidget {
 
   static Future<void> _detailsAnzeigen(
     BuildContext context,
+    WidgetRef ref,
     GarminAktivitaet aktivitaet,
-  ) {
-    final werte = [..._basisWerte(aktivitaet), ...aktivitaet.detailWerte];
+  ) async {
+    var aktuell = aktivitaet;
+    var syncText = 'Kein Synchronisationsstatus verfügbar.';
+    try {
+      final antwort = await ref
+          .read(apiClientProvider)
+          .garminAktivitaetDetails(aktivitaet.id);
+      final roh = antwort['aktivitaet'];
+      if (roh is Map) {
+        aktuell = GarminAktivitaet.fromJson(Map<String, dynamic>.from(roh));
+      }
+      final sync = antwort['sync'];
+      if (sync is Map) {
+        final letzte = sync['lastSuccess'] ?? sync['lastRun'];
+        final zeit = DateTime.tryParse(letzte?.toString() ?? '');
+        syncText = zeit == null
+            ? 'Kein erfolgreicher Sync-Zeitpunkt gespeichert.'
+            : 'Letzter Sync: ${_datum(zeit)}';
+        if (sync['fehler'] != null) {
+          syncText += '. Hinweis: ${sync['fehler']}';
+        }
+      }
+    } catch (_) {
+      syncText = 'Detailstatus nicht erreichbar. Es wird der letzte gespeicherte Listenstand gezeigt.';
+    }
+    if (!context.mounted) return;
+    final werte = [..._basisWerte(aktuell), ...aktuell.detailWerte];
+    final stand = DateTime.tryParse(aktuell.aktualisiert ?? '');
     return vrtxDetailsAnzeigen(
       context,
-      titel: aktivitaet.name,
+      titel: aktuell.name,
       untertitel:
-          '${_datum(aktivitaet.start)}${aktivitaet.typLabel.isEmpty ? '' : ', ${aktivitaet.typLabel}'}',
+          '${_datum(aktuell.start)}${aktuell.typLabel.isEmpty ? '' : ', ${aktuell.typLabel}'}',
       eintraege: [
         if (werte.isEmpty)
           const VrtxDetailEintrag(
@@ -179,6 +208,15 @@ class GarminAktivitaetenPanel extends ConsumerWidget {
           )
         else
           for (final wert in werte) VrtxDetailEintrag(wert.label, wert.wert),
+        VrtxDetailEintrag(
+          'Datenstand',
+          stand == null ? 'Unbekannt' : _datum(stand),
+        ),
+        VrtxDetailEintrag('Synchronisation', syncText),
+        const VrtxDetailEintrag(
+          'Live-Werte',
+          'Nein. Ausschließlich gespeicherte Garmin-Daten, keine Live-Messung.',
+        ),
       ],
     );
   }
@@ -231,7 +269,7 @@ class GarminAktivitaetenPanel extends ConsumerWidget {
                 key: Key('garmin_aktivitaet_${aktivitaet.id}'),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  onTap: () => _detailsAnzeigen(context, aktivitaet),
+                  onTap: () => _detailsAnzeigen(context, ref, aktivitaet),
                   child: Padding(
                     padding: const EdgeInsets.all(20),
                     child: Column(
@@ -278,6 +316,16 @@ class GarminAktivitaetenPanel extends ConsumerWidget {
                                 ],
                               ),
                           ],
+                        ),
+                        const SizedBox(height: 12),
+                        DatenFrische(
+                          datenStand: DateTime.tryParse(
+                            aktivitaet.aktualisiert ?? '',
+                          ),
+                          jetzt: clock.now(),
+                          quelle: 'Garmin Connect, gespeicherter Stand',
+                          fehlendText:
+                              'Kein Sync-Zeitpunkt für diese Aktivität',
                         ),
                         if (aktivitaet.detailWerte.isNotEmpty) ...[
                           const SizedBox(height: 12),

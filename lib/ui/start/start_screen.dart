@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:clock/clock.dart';
 
 import '../../core/calc.dart';
+import '../../core/calorie_budget.dart';
 import '../../core/profil.dart';
 import '../../core/util.dart';
 import '../../data/api.dart';
@@ -13,8 +14,10 @@ import '../../state/app_state.dart';
 import '../../state/dienste.dart';
 import '../../state/settings.dart';
 import '../common.dart';
+import '../common/daten_frische.dart';
 import '../einstellungen/einstellungen_action.dart';
 import '../gesundheit/garmin_detail.dart';
+import '../gesundheit/readiness_screen.dart';
 import '../widgets/garmin_verbrauch_info.dart';
 import 'momentum_karte.dart';
 import '../shell.dart';
@@ -46,6 +49,17 @@ class StartScreen extends ConsumerWidget {
       (summe, e) => summe + (e.kohlenhydrate ?? 0),
     );
     final fett = eintraege.fold<double>(0, (summe, e) => summe + (e.fett ?? 0));
+    final kalorienModell = calculateCalorieBudgetFromTarget(
+      profilZielKcal: e.kalorienZiel.toDouble(),
+      trainingsZiel: e.ziel,
+      nutzerOffset: e.kalorienOffset,
+      istGesamtverbrauchKcal: tag?.kcalGesamt?.toDouble(),
+      istAktivverbrauchKcal: tag?.kcalAktiv?.toDouble(),
+      istRuheverbrauchKcal: tag?.kcalRuhe?.toDouble(),
+      gegessenKcal: gegessen,
+      datenStand: tag?.aktualisiert,
+      jetzt: heute,
+    );
     final name = e.displayName.isEmpty
         ? 'schön, dass du da bist'
         : e.displayName;
@@ -82,9 +96,12 @@ class StartScreen extends ConsumerWidget {
                 onPressed: () => ref.read(appTabProvider.notifier).state = 1,
               ),
               const SizedBox(height: 16),
+              const ReadinessZusammenfassung(),
+              const SizedBox(height: 16),
               _KalorienKarte(
                 gegessen: gegessen,
-                ziel: e.kalorienZiel.toDouble(),
+                modell: kalorienModell,
+                jetzt: heute,
                 garminTag: tag,
                 eiweiss: eiweiss,
                 kohlenhydrate: kohlenhydrate,
@@ -366,7 +383,8 @@ class _TrainingKarte extends StatelessWidget {
 
 class _KalorienKarte extends StatelessWidget {
   final double gegessen;
-  final double ziel;
+  final CalorieBudgetResult modell;
+  final DateTime jetzt;
   final HealthDay? garminTag;
   final double eiweiss;
   final double kohlenhydrate;
@@ -376,7 +394,8 @@ class _KalorienKarte extends StatelessWidget {
 
   const _KalorienKarte({
     required this.gegessen,
-    required this.ziel,
+    required this.modell,
+    required this.jetzt,
     required this.garminTag,
     required this.eiweiss,
     required this.kohlenhydrate,
@@ -387,8 +406,8 @@ class _KalorienKarte extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final budget = KalorienBudget(ziel: ziel, gegessen: gegessen);
-    final rest = budget.rest;
+    final rest = modell.restKcal;
+    final ziel = modell.zielBudgetKcal;
     final gesamt = garminTag?.kcalGesamt;
     final scheme = Theme.of(context).colorScheme;
     return Card(
@@ -451,7 +470,7 @@ class _KalorienKarte extends StatelessWidget {
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
               child: LinearProgressIndicator(
-                value: budget.anteil,
+                value: modell.fortschritt,
                 minHeight: 10,
                 backgroundColor: scheme.surfaceContainerHighest,
                 color: rest >= 0 ? scheme.primary : scheme.error,
@@ -461,6 +480,18 @@ class _KalorienKarte extends StatelessWidget {
             Text(
               '${gegessen.round()} von ${ziel.round()} kcal erfasst  |  ${rest.abs().round()} kcal ${rest >= 0 ? 'übrig' : 'über dem Ziel'}',
               style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Zielbudget ${modell.zielBudgetKcal.round()} kcal: Basis ${modell.basisBudgetKcal.round()} kcal, Offset ${modell.zielOffsetKcal >= 0 ? '+' : ''}${modell.zielOffsetKcal} kcal. ${modell.quelle}.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            DatenFrische(
+              datenStand: modell.datenStand,
+              jetzt: jetzt,
+              quelle: modell.quelle,
+              fehlendText: 'Kein Garmin-Tageswert vorhanden',
             ),
             if (mahlzeiten > 0) ...[
               const SizedBox(height: 16),
@@ -652,7 +683,7 @@ class _TagesformKarte extends StatelessWidget {
             ),
             const SizedBox(width: 16),
             Text(
-              '${form.round()} / 100',
+              form == null ? 'Keine Daten' : form.round().toString() + ' / 100',
               style: Theme.of(context).textTheme.headlineMedium
                   ?.copyWith(color: Theme.of(context).colorScheme.primary),
             ),
