@@ -451,6 +451,42 @@ Datum: 31.12.2026.
   Umgebung), nur statisch gegen Drift-Tabellen und Bestandsmuster
   geprüft.
 
+## Performance der Statistik-Provider (C5/F10, App, 01.01.2027)
+
+- `trainingslastProvider` und `muskelkarteProvider`
+  (`lib/state/app_state.dart`) laden nicht mehr die komplette
+  `session_sets`-Tabelle: Beide leiten aus dem (geteilten)
+  Sessions-Verlauf nur die Sessions im Auswertungsfenster ab
+  (Statistik-Zeiträume 7/30/90/365 Tage) und laden deren Sätze per
+  `sessionId isIn (...)` in einer Abfrage. `session_sets` trägt kein
+  Datum, der Filter läuft daher über die Session-IDs. Die
+  Trainingslast rechnet danach wie bisher in
+  `trainingslastBerechnen` (gleiches Fenster, gleiche Ausschluss-
+  Zählung); die Muskelkarte ersetzt zusätzlich ihre bisherige
+  Satz-Abfrage je Session (N+1) durch den einen gefilterten Gesamtzug
+  (nur `done`-Sätze) und zählt in der bisherigen Reihenfolge
+  (Sessions aufsteigend, Sätze je Session in Abfragereihenfolge).
+- Lokales Drift-Schema 7: nur Indizes, keine Datenänderung, bewusst
+  ausschließlich per SQL ohne Drift-Annotationen (kein Generator-Lauf
+  nötig, `db.g.dart` ist nicht eingecheckt und wird in der CI
+  erzeugt). Helfer `_leistungsIndizesAnlegen` in `lib/data/db.dart`
+  (`CREATE INDEX IF NOT EXISTS`), aufgerufen in `onCreate` (nach
+  `createAll`) und in `onUpgrade` für `from < 7` (als letzter
+  Schritt): `idx_session_sets_session_done` auf
+  `session_sets (session_id, done)` und
+  `idx_workout_sessions_deleted_started` auf
+  `workout_sessions (deleted_at, started_at)`.
+- Migrationstest ergänzt: Upgrade 6 → 7 legt beide Indizes an und
+  erhält Session + Satz; die vier bestehenden Versions-Erwartungen
+  stehen jetzt auf 7.
+- Push-Schleifen unverändert: Die `synced`-Markierungen sind
+  Einzel-Updates mit je eigener Where-Bedingung, kein triviales
+  `insertAll`-Batching; das Satz-Lesen je Session im Push bleibt als
+  Restpunkt bestehen.
+- Nicht kompiliert und nicht ausgeführt (kein Flutter-SDK in dieser
+  Umgebung), nur statisch gegen Drift-Tabellen und Bestandsmuster
+  geprüft.
+
 ## Auth-Lebenszyklus (F6, Server, 01.01.2027)
 
 - Refresh-Tokens in `server/src/refresh-tokens.ts`: Login/Register (alle

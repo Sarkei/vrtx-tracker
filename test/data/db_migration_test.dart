@@ -230,7 +230,7 @@ void main() {
     expect(await db.select(db.verletzungen).get(), hasLength(0));
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data.values.first, 6);
+    expect(version.data.values.first, 7);
   });
 
   test('Schema-4-Migration ergaenzt Tagesvorlagen additiv und erhaelt Bestandsdaten', () async {
@@ -283,11 +283,11 @@ void main() {
     expect(await db.select(db.dayTemplates).get(), isEmpty);
     expect(await db.select(db.dayTemplateItems).get(), isEmpty);
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data.values.first, 6);
+    expect(version.data.values.first, 7);
   });
 
   test(
-    'Schema-5-Bestand erhält bei Migration auf 6 alle neuen Defaults',
+    'Schema-5-Bestand erhält bei Migration auf 7 alle neuen Defaults',
     () async {
       final verzeichnis = await Directory.systemTemp.createTemp(
         'vrtx-schema-5-migration-',
@@ -497,7 +497,7 @@ void main() {
       expect(await db.select(db.cardioRoutes).get(), isEmpty);
       expect(await db.select(db.readinessChecks).get(), isEmpty);
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.data.values.first, 6);
+      expect(version.data.values.first, 7);
     },
   );
 
@@ -563,7 +563,76 @@ void main() {
         neu.microsecondsSinceEpoch,
       );
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.data.values.first, 6);
+      expect(version.data.values.first, 7);
+    },
+  );
+
+  test(
+    'Schema-6-Upgrade auf 7 legt nur die F10-Indizes an und erhält Daten',
+    () async {
+      final verzeichnis = await Directory.systemTemp.createTemp(
+        'vrtx-schema-6-migration-',
+      );
+      addTearDown(() => verzeichnis.delete(recursive: true));
+      final datei = File('${verzeichnis.path}/vrtx-schema-6.sqlite');
+      var db = AppDb(NativeDatabase(datei));
+      final sessionId = await db
+          .into(db.workoutSessions)
+          .insert(
+            WorkoutSessionsCompanion.insert(
+              clientId: 'session-alt',
+              name: 'Alte Session',
+              startedAt: DateTime(2026, 12, 28, 10),
+            ),
+          );
+      await db
+          .into(db.sessionSets)
+          .insert(
+            SessionSetsCompanion.insert(
+              sessionId: sessionId,
+              exercise: 'Kniebeuge',
+              setNr: 1,
+              done: const Value(true),
+            ),
+          );
+      // Schema-6-Zustand simulieren: Indizes entfernen, Version zurücksetzen.
+      await db.customStatement('DROP INDEX idx_session_sets_session_done');
+      await db.customStatement(
+        'DROP INDEX idx_workout_sessions_deleted_started',
+      );
+      await db.customStatement('PRAGMA user_version = 6');
+      await db.close();
+
+      db = AppDb(
+        DatabaseConnection(
+          NativeDatabase(datei),
+          closeStreamsSynchronously: true,
+        ),
+      );
+      addTearDown(db.close);
+
+      final session = await db.select(db.workoutSessions).getSingle();
+      expect(session.clientId, 'session-alt');
+      expect(session.name, 'Alte Session');
+      final satz = await db.select(db.sessionSets).getSingle();
+      expect(satz.exercise, 'Kniebeuge');
+      expect(satz.done, isTrue);
+      final indizes = await db
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'index' "
+            "AND name IN ('idx_session_sets_session_done', "
+            "'idx_workout_sessions_deleted_started')",
+          )
+          .get();
+      expect(
+        indizes.map((zeile) => zeile.data['name']).toSet(),
+        {
+          'idx_session_sets_session_done',
+          'idx_workout_sessions_deleted_started',
+        },
+      );
+      final version = await db.customSelect('PRAGMA user_version').getSingle();
+      expect(version.data.values.first, 7);
     },
   );
 }

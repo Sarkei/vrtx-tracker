@@ -510,10 +510,31 @@ class AppDb extends _$AppDb {
   }
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
+
+  /// F10: Leistungs-Indizes ausschließlich per SQL, ohne
+  /// Drift-Annotationen, damit kein Generator-Lauf (db.g.dart) nötig
+  /// ist. [session_sets]-Index deckt die gefilterten Satz-Abfragen der
+  /// Last-/Muskel-Provider (Session-ID, bei der Muskelkarte plus done);
+  /// der Sessions-Index deckt Datumsfenster über nicht gelöschte
+  /// Sessions. IF NOT EXISTS macht den Helfer idempotent.
+  Future<void> _leistungsIndizesAnlegen() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_session_sets_session_done '
+      'ON session_sets (session_id, done)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_workout_sessions_deleted_started '
+      'ON workout_sessions (deleted_at, started_at)',
+    );
+  }
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) async {
+      await m.createAll();
+      await _leistungsIndizesAnlegen();
+    },
     onUpgrade: (m, from, to) async {
       if (from < 3) {
         await m.createTable(supplements);
@@ -684,6 +705,12 @@ class AppDb extends _$AppDb {
         await m.createTable(cardioPlans);
         await m.createTable(cardioRoutes);
         await m.createTable(readinessChecks);
+      }
+      if (from < 7) {
+        // F10: Nur Indizes anlegen, keine Datenänderung. Läuft bewusst
+        // zuletzt, damit die Spalten aus den älteren Schritten
+        // (u. a. workout_sessions.deleted_at ab Schema 2) existieren.
+        await _leistungsIndizesAnlegen();
       }
     },
     beforeOpen: (details) async => customStatement('PRAGMA foreign_keys = ON'),
