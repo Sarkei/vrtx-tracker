@@ -182,7 +182,15 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
           timestamp: pos.timestamp,
         ),
       );
-      final gefiltert = filterGpsPunkte(_rohpunkte);
+      final gefiltert = filterGpsPunkte(
+        _rohpunkte,
+        maxSpeedKmh: switch (widget.typ) {
+          'radfahren' => 100.0,
+          'laufen' => 40.0,
+          'wandern' => 20.0,
+          _ => 80.0,
+        },
+      );
       NavigationStatus? navigation;
       String? ansage;
       final route = widget.route;
