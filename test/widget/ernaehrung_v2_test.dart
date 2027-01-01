@@ -155,6 +155,19 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
         undoSichtbar = find.text('Rückgängig').evaluate().isNotEmpty;
       }
+      if (!undoSichtbar) {
+        final texte = tester
+            .widgetList<Text>(find.byType(Text))
+            .map((t) => t.data)
+            .whereType<String>()
+            .toList();
+        // ignore: avoid_print
+        print('DEBUG-TEXTE: $texte');
+        // ignore: avoid_print
+        print(
+          'DEBUG-SNACKBAR-ANZAHL: ${find.byType(SnackBar).evaluate().length}',
+        );
+      }
       expect(find.text('Rückgängig'), findsOneWidget);
 
       await tester.tap(find.text('Rückgängig'));
@@ -234,7 +247,10 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.pageBack();
+      // Statt tester.pageBack(): Die gepushte Route wird direkt per
+      // Navigator geschlossen (pageBack fand in der CI keinen
+      // BackButton-Widget-Typ, obwohl die Route regulär gepusht ist).
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
