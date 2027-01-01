@@ -320,6 +320,46 @@ Datum: 31.12.2026.
   haben keine lokale Tabelle und werden nicht übernommen (Anzeige läuft
   über die Garmin-API).
 
+## Konto-Lebenszyklus in der App (C2, 01.01.2027)
+
+- Neuer Abschnitt im Bereich „Konto und Synchronisation" der Einstellungen
+  (nur bei angemeldetem Konto sichtbar, wie der Bestand): „Passwort
+  ändern/festlegen", „Daten exportieren" und „Konto löschen", jeweils mit
+  Erklärungstext und Bestätigungsdialog im Bestandsmuster
+  (`VrtxAlertDialog`, Statusband).
+- Passwort ändern: Dialog mit aktuellem Passwort (nur wenn das Konto schon
+  eines hat — reine Garmin-Konten setzen ihr erstes ohne), neuem Passwort
+  und Wiederholung (Mindestlänge 8 wie bei der Registrierung).
+  `ApiClient.passwortSetzen(passwort, {aktuellesPasswort})` sendet jetzt
+  auch `aktuellesPasswort` an `POST /api/auth/passwort` (serverseitiges
+  Feld für das neue Passwort heißt `passwort`). Die Antwort ist eine
+  vollständige Auth-Antwort; das frische Token-Paar wird über
+  `authAntwortUebernehmen` übernommen, weil der Wechsel alle bisherigen
+  Sitzungen entwertet — das gilt jetzt auch für den bisherigen
+  Garmin-Pfad „VRTX-Passwort speichern", der vorher das alte (damit
+  ungültige) Token behielt. 401 wird als „aktuelles Passwort falsch"
+  angezeigt.
+- Daten exportieren: `ApiClient.kontoExport()` (`GET /api/konto/export`)
+  liefert die rohen Bytes plus den Dateinamen aus dem
+  Content-Disposition-Header (Fallback `vrtx-export.json`). Es gibt im
+  Projekt kein Share-/Speicher-Muster und kein `share_plus` in den
+  Dependencies; ohne neue Dependency geht der Export deshalb als Fallback
+  in die Zwischenablage, mit Dateinamen und Speicherhinweis im Statusband.
+  Eine echte Teilen-/Speichern-Aktion bleibt als Folgearbeit offen.
+- Konto löschen: zweistufig — Warndialog (alle Serverdaten unwiderruflich,
+  lokale Daten bleiben erhalten, Export-Hinweis), dann Passwort-Eingabe.
+  `ApiClient.kontoLoeschen(passwort)` nutzt `DELETE /api/konto` mit
+  Passwort im Body (dafür sendet `_anfrage` bei DELETE jetzt einen Body
+  mit). Erst nach serverseitigem Erfolg folgt lokal `abmelden()`; bei
+  falschem Passwort (401) wird der Fehler angezeigt und lokal nichts
+  verändert.
+- Tests: Mock-Tests in `test/data/api_test.dart` für `passwortSetzen`
+  (Pfad, Methode, Body mit/ohne `aktuellesPasswort`, Bearer-Header, 401),
+  `kontoExport` (GET, Bearer, Dateiname aus dem Header, Fallback) und
+  `kontoLoeschen` (DELETE, Pfad, Passwort-Body, Bearer). Nicht kompiliert
+  und nicht ausgeführt (kein Flutter-SDK in dieser Umgebung), nur statisch
+  gegen Serververtrag und Bestandsmuster geprüft.
+
 ## Auth-Lebenszyklus (F6, Server, 01.01.2027)
 
 - Refresh-Tokens in `server/src/refresh-tokens.ts`: Login/Register (alle

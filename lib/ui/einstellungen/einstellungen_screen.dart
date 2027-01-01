@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/calorie_budget.dart';
@@ -286,13 +287,129 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
         0,
       );
     }
-    await ref.read(apiClientProvider).passwortSetzen(passwort);
     final e = ref.read(einstellungenProvider);
+    // Die Antwort enthält ein frisches Token-Paar, weil der Server beim
+    // Passwortwechsel alle bisherigen Sitzungen entwertet; ohne Übernahme
+    // wäre die hier gespeicherte Sitzung sofort ungültig.
+    final antwort = await ref.read(apiClientProvider).passwortSetzen(passwort);
     await ref
         .read(einstellungenProvider.notifier)
-        .speichern(e.kopie(hatPasswort: true));
+        .authAntwortUebernehmen(antwort, e.authModus);
     _neuesPasswort.clear();
   }, erfolg: 'Das VRTX-Passwort wurde für künftige Anmeldungen hinterlegt.');
+
+  Future<void> _passwortAendern() async {
+    final e = ref.read(einstellungenProvider);
+    final aenderung = await showDialog<_PasswortAenderung>(
+      context: context,
+      builder: (context) =>
+          _PasswortAendernDialog(aktuellesErforderlich: e.hatPasswort),
+    );
+    if (aenderung == null) return;
+    await _ausfuehren(() async {
+      final aktuell = ref.read(einstellungenProvider);
+      if (!aktuell.authModus.istKonto) {
+        throw const ApiException(
+          'Zum Ändern des Passworts wird ein VRTX-Konto benötigt.',
+          0,
+        );
+      }
+      final Map<String, dynamic> antwort;
+      try {
+        antwort = await ref
+            .read(apiClientProvider)
+            .passwortSetzen(
+              aenderung.neu,
+              aktuellesPasswort: aenderung.aktuell.isEmpty
+                  ? null
+                  : aenderung.aktuell,
+            );
+      } on ApiException catch (fehler) {
+        if (fehler.status == 401) {
+          throw const ApiException(
+            'Das aktuelle Passwort ist falsch. Das Passwort wurde nicht geändert.',
+            401,
+          );
+        }
+        rethrow;
+      }
+      await ref
+          .read(einstellungenProvider.notifier)
+          .authAntwortUebernehmen(antwort, aktuell.authModus);
+    }, erfolg: 'Dein Passwort wurde geändert. Alle anderen Sitzungen wurden abgemeldet.');
+  }
+
+  Future<void> _datenExportieren() => _ausfuehren(() async {
+    final e = ref.read(einstellungenProvider);
+    final api = ref.read(apiClientProvider);
+    if (!e.authModus.istKonto || !api.bereit) {
+      throw const ApiException(
+        'Für den Export wird ein VRTX-Konto benötigt.',
+        0,
+      );
+    }
+    final export = await api.kontoExport();
+    // Es gibt im Projekt kein Share-/Datei-Muster (kein share_plus o. ä.);
+    // der Export geht deshalb als Fallback in die Zwischenablage.
+    await Clipboard.setData(ClipboardData(text: export.inhalt));
+    _zeigeStatus(
+      VrtxStatusArt.erfolg,
+      'Export ${export.dateiname} wurde erstellt und in die Zwischenablage kopiert. Füge den Inhalt in eine Textdatei ein und speichere sie unter diesem Namen, um den Export aufzubewahren.',
+    );
+  });
+
+  Future<void> _kontoLoeschen() async {
+    final bestaetigt = await showDialog<bool>(
+      context: context,
+      builder: (context) => VrtxAlertDialog(
+        title: const Text('Konto löschen?'),
+        content: const Text(
+          'Alle Daten deines Kontos auf dem Server werden unwiderruflich gelöscht, einschließlich Profil, Trainings-, Ernährungs- und Gesundheitsdaten sowie der Garmin-Verknüpfung. Das lässt sich nicht rückgängig machen. Lokale Daten auf diesem Gerät bleiben erhalten. Lade vorher einen Export herunter, wenn du deine Daten aufbewahren willst.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Weiter'),
+          ),
+        ],
+      ),
+    );
+    if (bestaetigt != true) return;
+    if (!mounted) return;
+    final passwort = await showDialog<String>(
+      context: context,
+      builder: (context) => const _KontoLoeschenDialog(),
+    );
+    if (passwort == null) return;
+    await _ausfuehren(() async {
+      final e = ref.read(einstellungenProvider);
+      final api = ref.read(apiClientProvider);
+      if (!e.authModus.istKonto || !api.bereit) {
+        throw const ApiException(
+          'Zum Löschen wird ein VRTX-Konto benötigt.',
+          0,
+        );
+      }
+      try {
+        await api.kontoLoeschen(passwort);
+      } on ApiException catch (fehler) {
+        if (fehler.status == 401) {
+          throw const ApiException(
+            'Das Passwort ist falsch. Das Konto wurde nicht gelöscht.',
+            401,
+          );
+        }
+        rethrow;
+      }
+      // Erst nach serverseitigem Erfolg lokal abmelden; bei einem Fehler
+      // bleibt die Anmeldung und alles Lokale unverändert.
+      await ref.read(einstellungenProvider.notifier).abmelden();
+    }, erfolg: 'Dein Konto wurde auf dem Server gelöscht.');
+  }
 
   Future<void> _abmelden() async {
     final bestaetigt = await showDialog<bool>(
@@ -773,6 +890,83 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                         label: const Text('Daten wiederherstellen'),
                       ),
                     ),
+                    const SizedBox(height: 20),
+                    const Divider(),
+                    const SizedBox(height: 16),
+                    Text(
+                      e.hatPasswort ? 'Passwort ändern' : 'Passwort festlegen',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      e.hatPasswort
+                          ? 'Zum Ändern musst du dein aktuelles Passwort eingeben. Danach sind alle anderen Sitzungen abgemeldet; dieses Gerät bleibt mit einem frischen Token angemeldet.'
+                          : 'Lege ein VRTX-Passwort fest, mit dem du dich künftig ohne Garmin anmelden kannst. Dein Garmin-Passwort wird dafür nicht verwendet.',
+                    ),
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        key: const Key('settings_passwort_aendern'),
+                        onPressed: _arbeit ? null : _passwortAendern,
+                        icon: const Icon(Icons.lock_outline),
+                        label: Text(
+                          e.hatPasswort
+                              ? 'Passwort ändern'
+                              : 'Passwort festlegen',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const Divider(),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Daten exportieren',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Lädt den vollständigen Stand deines Kontos als JSON-Export vom Server. Der Export wird in die Zwischenablage kopiert, damit du ihn in eine Datei einfügen und aufbewahren kannst.',
+                    ),
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        key: const Key('settings_daten_exportieren'),
+                        onPressed: _arbeit ? null : _datenExportieren,
+                        icon: const Icon(Icons.download_outlined),
+                        label: const Text('Daten exportieren'),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const Divider(),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Konto löschen',
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Löscht dein Konto und alle zugehörigen Daten auf dem Server unwiderruflich. Lokale Daten auf diesem Gerät bleiben erhalten. Zur Bestätigung ist dein Passwort nötig.',
+                    ),
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        key: const Key('settings_konto_loeschen'),
+                        onPressed: _arbeit ? null : _kontoLoeschen,
+                        icon: const Icon(Icons.delete_forever_outlined),
+                        label: const Text('Konto löschen'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Theme.of(
+                            context,
+                          ).colorScheme.error,
+                        ),
+                      ),
+                    ),
                     if (e.authModus == AuthModus.garmin) ...[
                       const SizedBox(height: 20),
                       const Divider(),
@@ -1159,6 +1353,206 @@ class _KalorienOffsetDialogState extends State<_KalorienOffsetDialog> {
         FilledButton(
           onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
           child: const Text('Speichern'),
+        ),
+      ],
+    );
+  }
+}
+
+class _PasswortAenderung {
+  final String aktuell;
+  final String neu;
+
+  const _PasswortAenderung({required this.aktuell, required this.neu});
+}
+
+/// Dialog für „Passwort ändern/festlegen": aktuelles Passwort (nur wenn das
+/// Konto bereits eines hat), neues Passwort und Wiederholung. Die Prüfung
+/// des aktuellen Passworts macht der Server; hier wird nur lokal validiert
+/// (Pflichtfeld, Mindestlänge wie bei der Registrierung, Übereinstimmung).
+class _PasswortAendernDialog extends StatefulWidget {
+  final bool aktuellesErforderlich;
+
+  const _PasswortAendernDialog({required this.aktuellesErforderlich});
+
+  @override
+  State<_PasswortAendernDialog> createState() => _PasswortAendernDialogState();
+}
+
+class _PasswortAendernDialogState extends State<_PasswortAendernDialog> {
+  final _aktuell = TextEditingController();
+  final _neu = TextEditingController();
+  final _wiederholung = TextEditingController();
+  String? _fehler;
+
+  @override
+  void dispose() {
+    _aktuell.dispose();
+    _neu.dispose();
+    _wiederholung.dispose();
+    super.dispose();
+  }
+
+  void _uebernehmen() {
+    final aktuell = _aktuell.text;
+    final neu = _neu.text;
+    String? fehler;
+    if (widget.aktuellesErforderlich && aktuell.isEmpty) {
+      fehler = 'Bitte gib dein aktuelles Passwort ein.';
+    } else if (neu.length < 8) {
+      fehler = 'Das neue Passwort muss mindestens 8 Zeichen lang sein.';
+    } else if (_wiederholung.text != neu) {
+      fehler = 'Die Wiederholung stimmt nicht mit dem neuen Passwort überein.';
+    }
+    if (fehler != null) {
+      setState(() => _fehler = fehler);
+      return;
+    }
+    Navigator.of(context).pop(_PasswortAenderung(aktuell: aktuell, neu: neu));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return VrtxAlertDialog(
+      title: Text(
+        widget.aktuellesErforderlich
+            ? 'Passwort ändern'
+            : 'Passwort festlegen',
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.aktuellesErforderlich) ...[
+            TextField(
+              key: const Key('settings_passwort_aktuell'),
+              controller: _aktuell,
+              autofocus: true,
+              obscureText: true,
+              autofillHints: const [AutofillHints.password],
+              decoration: const InputDecoration(
+                labelText: 'Aktuelles Passwort',
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          TextField(
+            key: const Key('settings_passwort_neu'),
+            controller: _neu,
+            autofocus: !widget.aktuellesErforderlich,
+            obscureText: true,
+            autofillHints: const [AutofillHints.newPassword],
+            decoration: const InputDecoration(
+              labelText: 'Neues Passwort',
+              helperText: 'Mindestens 8 Zeichen.',
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('settings_passwort_wiederholung'),
+            controller: _wiederholung,
+            obscureText: true,
+            autofillHints: const [AutofillHints.newPassword],
+            decoration: const InputDecoration(
+              labelText: 'Neues Passwort wiederholen',
+            ),
+            onSubmitted: (_) => _uebernehmen(),
+          ),
+          if (_fehler != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _fehler!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Abbrechen'),
+        ),
+        FilledButton(
+          onPressed: _uebernehmen,
+          child: Text(
+            widget.aktuellesErforderlich
+                ? 'Passwort ändern'
+                : 'Passwort festlegen',
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Zweite Stufe der Konto-Löschung: Passwort-Bestätigung. Gibt das Passwort
+/// zurück oder `null` beim Abbrechen. Ob es stimmt, prüft der Server; ein
+/// falsches Passwort löscht nichts.
+class _KontoLoeschenDialog extends StatefulWidget {
+  const _KontoLoeschenDialog();
+
+  @override
+  State<_KontoLoeschenDialog> createState() => _KontoLoeschenDialogState();
+}
+
+class _KontoLoeschenDialogState extends State<_KontoLoeschenDialog> {
+  final _passwort = TextEditingController();
+  String? _fehler;
+
+  @override
+  void dispose() {
+    _passwort.dispose();
+    super.dispose();
+  }
+
+  void _uebernehmen() {
+    if (_passwort.text.isEmpty) {
+      setState(
+        () => _fehler = 'Bitte gib dein Passwort zur Bestätigung ein.',
+      );
+      return;
+    }
+    Navigator.of(context).pop(_passwort.text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return VrtxAlertDialog(
+      title: const Text('Konto endgültig löschen?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Bestätige die Löschung mit deinem Passwort. Danach sind dein Konto und alle Serverdaten unwiderruflich gelöscht; lokale Daten auf diesem Gerät bleiben erhalten.',
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            key: const Key('settings_konto_loeschen_passwort'),
+            controller: _passwort,
+            autofocus: true,
+            obscureText: true,
+            autofillHints: const [AutofillHints.password],
+            decoration: const InputDecoration(labelText: 'Passwort'),
+            onSubmitted: (_) => _uebernehmen(),
+          ),
+          if (_fehler != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _fehler!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Abbrechen'),
+        ),
+        FilledButton(
+          onPressed: _uebernehmen,
+          child: const Text('Konto endgültig löschen'),
         ),
       ],
     );

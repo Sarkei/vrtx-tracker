@@ -196,6 +196,121 @@ void main() {
     client.dispose();
   });
 
+  test(
+    'Passwort ändern sendet aktuelles und neues Passwort mit Bearer-Token',
+    () async {
+      final anfragen = <http.Request>[];
+      final client = ApiClient(
+        client: MockClient((request) async {
+          anfragen.add(request);
+          return http.Response(
+            jsonEncode({
+              'status': 'ok',
+              'token': 'jwt-neu',
+              'refreshToken': 'refresh-neu',
+              'user': {'id': 7},
+            }),
+            200,
+          );
+        }),
+      );
+      client.konfiguriere(url: 'https://vrtx.example.de', token: 'jwt-test');
+
+      final antwort = await client.passwortSetzen(
+        'neues-passwort',
+        aktuellesPasswort: 'altes-passwort',
+      );
+      expect(antwort['token'], 'jwt-neu');
+      await client.passwortSetzen('erstes-passwort');
+
+      expect(anfragen[0].method, 'POST');
+      expect(anfragen[0].url.path, '/api/auth/passwort');
+      expect(anfragen[0].headers['Authorization'], 'Bearer <redacted>');
+      expect(jsonDecode(anfragen[0].body), {
+        'passwort': 'neues-passwort',
+        'aktuellesPasswort': 'altes-passwort',
+      });
+      // Ohne aktuelles Passwort (erstes Festlegen) wird das Feld weggelassen.
+      expect(jsonDecode(anfragen[1].body), {'passwort': 'erstes-passwort'});
+      client.dispose();
+    },
+  );
+
+  test(
+    'Falsches aktuelles Passwort bleibt als 401-ApiException erhalten',
+    () async {
+      final client = ApiClient(
+        client: MockClient(
+          (request) async => http.Response(
+            jsonEncode({'fehler': 'Das aktuelle Passwort ist falsch.'}),
+            401,
+          ),
+        ),
+      );
+      client.konfiguriere(url: 'https://vrtx.example.de', token: 'jwt-test');
+      await expectLater(
+        client.passwortSetzen(
+          'neues-passwort',
+          aktuellesPasswort: 'falsch',
+        ),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.status, 'status', 401)
+              .having((e) => e.meldung, 'meldung', contains('falsch')),
+        ),
+      );
+      client.dispose();
+    },
+  );
+
+  test('Konto-Export nutzt GET mit Bearer-Token und liefert Dateinamen', () async {
+    late http.Request anfrage;
+    const exportJson = '{"format":"vrtx-konto-export","version":1}';
+    final client = ApiClient(
+      client: MockClient((request) async {
+        anfrage = request;
+        return http.Response(
+          exportJson,
+          200,
+          headers: {
+            'content-type': 'application/json',
+            'content-disposition':
+                'attachment; filename="vrtx-export-2027-01-01.json"',
+          },
+        );
+      }),
+    );
+    client.konfiguriere(url: 'https://vrtx.example.de', token: 'jwt-test');
+
+    final export = await client.kontoExport();
+    expect(anfrage.method, 'GET');
+    expect(anfrage.url.path, '/api/konto/export');
+    expect(anfrage.headers['Authorization'], 'Bearer <redacted>');
+    expect(export.dateiname, 'vrtx-export-2027-01-01.json');
+    expect(export.inhalt, exportJson);
+    expect(kontoExportDateiname(null), 'vrtx-export.json');
+    expect(kontoExportDateiname('attachment'), 'vrtx-export.json');
+    client.dispose();
+  });
+
+  test('Konto löschen sendet DELETE mit Passwort-Body und Bearer-Token', () async {
+    late http.Request anfrage;
+    final client = ApiClient(
+      client: MockClient((request) async {
+        anfrage = request;
+        return http.Response(jsonEncode({'status': 'ok'}), 200);
+      }),
+    );
+    client.konfiguriere(url: 'https://vrtx.example.de', token: 'jwt-test');
+
+    await client.kontoLoeschen('mein-passwort');
+    expect(anfrage.method, 'DELETE');
+    expect(anfrage.url.path, '/api/konto');
+    expect(anfrage.headers['Authorization'], 'Bearer <redacted>');
+    expect(jsonDecode(anfrage.body), {'passwort': 'mein-passwort'});
+    client.dispose();
+  });
+
   test('Foto-Timeout wird als verständlicher ApiException gemeldet', () async {
     final client = ApiClient(
       visionZeitlimit: const Duration(milliseconds: 10),

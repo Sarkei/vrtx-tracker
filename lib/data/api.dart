@@ -17,6 +17,31 @@ class ApiException implements Exception {
 const garminMfaStandardHinweis =
     'Garmin verlangt einen Bestätigungscode. Bitte verwende die in Garmin angezeigte Bestätigungsmethode.';
 
+/// Ergebnis von `GET /api/konto/export`: die rohen JSON-Bytes und der vom
+/// Server im Content-Disposition-Header genannte Dateiname.
+class KontoExport {
+  final List<int> bytes;
+  final String dateiname;
+
+  const KontoExport({required this.bytes, required this.dateiname});
+
+  String get inhalt => utf8.decode(bytes);
+}
+
+/// Dateiname aus einem Content-Disposition-Header wie
+/// attachment; filename="vrtx-export-2027-01-01.json" (in Anführungszeichen).
+/// Ohne erkennbaren Namen gilt der Fallback `vrtx-export.json`.
+String kontoExportDateiname(String? contentDisposition) {
+  if (contentDisposition != null) {
+    final treffer = RegExp(
+      r'''filename="([^"]+)"|filename=([^;\s]+)''',
+    ).firstMatch(contentDisposition);
+    final name = (treffer?.group(1) ?? treffer?.group(2) ?? '').trim();
+    if (name.isNotEmpty) return name;
+  }
+  return 'vrtx-export.json';
+}
+
 /// Übernimmt den Methodenhinweis nur aus einer vollständigen neuen Antwort.
 /// Alte oder fehlerhafte Serverantworten führen nie zu einer geratenen Kanalangabe.
 String garminMfaHinweis(Map<String, dynamic> antwort) {
@@ -91,7 +116,13 @@ class ApiClient {
       final anfrage = switch (methode) {
         'GET' => _http.get(uri, headers: _kopf),
         'PUT' => _http.put(uri, headers: _kopf, body: jsonEncode(body ?? {})),
-        'DELETE' => _http.delete(uri, headers: _kopf),
+        // DELETE kann einen Body tragen (Konto-Löschung bestätigt per
+        // Passwort im Body); ohne Body bleibt die Anfrage wie bisher leer.
+        'DELETE' => _http.delete(
+          uri,
+          headers: _kopf,
+          body: body == null ? null : jsonEncode(body),
+        ),
         _ => _http.post(uri, headers: _kopf, body: jsonEncode(body ?? {})),
       };
       res = await anfrage.timeout(zeitlimit ?? const Duration(seconds: 30));
@@ -198,8 +229,79 @@ class ApiClient {
   Future<Map<String, dynamic>> profilLaden() => _anfrage('GET', '/api/auth/me');
   Future<Map<String, dynamic>> profilSpeichern(Map<String, dynamic> profil) =>
       _anfrage('PUT', '/api/profile', body: profil);
-  Future<Map<String, dynamic>> passwortSetzen(String passwort) =>
-      _anfrage('POST', '/api/auth/passwort', body: {'passwort': passwort});
+  /// Setzt ein neues VRTX-Passwort. Hat das Konto bereits ein Passwort, ist
+  /// [aktuellesPasswort] Pflicht und wird serverseitig geprüft (falsch oder
+  /// fehlend → 401, nichts ändert sich). Nur Konten ohne Passwort (reiner
+  /// Garmin-Login) setzen ihr erstes Passwort ohne diese Angabe. Die Antwort
+  /// ist eine vollständige Auth-Antwort mit frischem Token-Paar, weil der
+  /// Wechsel alle bisherigen Sitzungen entwertet.
+  Future<Map<String, dynamic>> passwortSetzen(
+    String passwort, {
+    String? aktuellesPasswort,
+  }) => _anfrage(
+    'POST',
+    '/api/auth/passwort',
+    body: {
+      'passwort': passwort,
+      if (aktuellesPasswort != null && aktuellesPasswort.isNotEmpty)
+        'aktuellesPasswort': aktuellesPasswort,
+    },
+  );
+
+  /// Vollständiger JSON-Export des eigenen Kontos
+  /// (`GET /api/konto/export`). Liefert die rohen Bytes und den Dateinamen
+  /// aus dem Content-Disposition-Header des Servers.
+  Future<KontoExport> kontoExport() async {
+    if (!konfiguriert) {
+      throw const ApiException(
+        'Bitte konfiguriere zuerst die Server-Adresse.',
+        0,
+      );
+    }
+    late http.Response res;
+    try {
+      res = await _http
+          .get(Uri.parse('$basis/api/konto/export'), headers: _kopf)
+          .timeout(const Duration(seconds: 60));
+    } on TimeoutException {
+      throw const ApiException(
+        'Die Serveranfrage hat zu lange gedauert. Bitte versuche es erneut.',
+        0,
+        'timeout',
+      );
+    } catch (_) {
+      throw const ApiException(
+        'Server nicht erreichbar. Prüfe Server-Adresse und Internetverbindung.',
+        0,
+      );
+    }
+    if (res.statusCode >= 400) {
+      Map<String, dynamic> daten = {};
+      try {
+        final roh = jsonDecode(res.body);
+        if (roh is Map<String, dynamic>) daten = roh;
+      } catch (_) {
+        // Leere oder unstrukturierte Fehlerantwort.
+      }
+      throw ApiException(
+        (daten['fehler'] as String?) ??
+            (daten['meldung'] as String?) ??
+            'Serverfehler ${res.statusCode}',
+        res.statusCode,
+        daten['code'] as String?,
+      );
+    }
+    return KontoExport(
+      bytes: res.bodyBytes,
+      dateiname: kontoExportDateiname(res.headers['content-disposition']),
+    );
+  }
+
+  /// Löscht das eigene Konto endgültig serverseitig (`DELETE /api/konto`).
+  /// Das Passwort im Body ist die Bestätigung; falsch oder fehlend löscht
+  /// der Server nichts (401 bzw. 400 als [ApiException]).
+  Future<Map<String, dynamic>> kontoLoeschen(String passwort) =>
+      _anfrage('DELETE', '/api/konto', body: {'passwort': passwort});
 
   Future<Map<String, dynamic>> suche(String begriff) => _anfrage(
     'GET',
