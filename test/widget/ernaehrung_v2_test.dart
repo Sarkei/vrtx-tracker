@@ -146,10 +146,14 @@ void main() {
         (await db.select(db.syncTombstones).getSingle()).entityType,
         'diary',
       );
-      // Die SnackBar wird erst nach dem asynchronen Löschen eingehängt und
-      // braucht danach einen eigenen Frame, um im Baum zu erscheinen.
+      // Vor dem Löschen zeigte das Bearbeiten eine eigene SnackBar
+      // („Eintrag aktualisiert.“, 4 s). Die Undo-SnackBar reiht sich in der
+      // ScaffoldMessenger-Warteschlange dahinter ein und wird erst gebaut,
+      // wenn die erste abgelaufen ist — Fake-Zeit entsprechend vorspulen,
+      // ohne die 5 s der Undo-SnackBar selbst zu überschreiten.
+      await tester.pump(const Duration(seconds: 4));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Rückgängig'), findsOneWidget);
 
       await tester.tap(find.text('Rückgängig'));
