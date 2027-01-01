@@ -130,7 +130,11 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       await tester.tap(loeschen);
-      await tester.pumpAndSettle();
+      // Kein pumpAndSettle: Die Undo-SnackBar läuft nach 5 s ab, und
+      // Settle würde die Fake-Zeit durch Stream-Neuaufbauten darüber
+      // hinwegziehen. Nur die Einblend-Animation abwarten.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
       // F15: Kein Bestätigungsdialog mehr – der Eintrag wird direkt per
       // Soft-Delete gelöscht und per SnackBar-Undo wiederherstellbar.
       expect(find.byType(VrtxAlertDialog), findsNothing);
