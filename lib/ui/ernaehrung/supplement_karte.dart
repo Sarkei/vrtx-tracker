@@ -153,7 +153,7 @@ class _SupplementVerwaltungState extends ConsumerState<_SupplementVerwaltung> {
                         onPressed: () => supplementLoeschen(ref, s),
                       )
                     : TextButton(
-                        onPressed: () => supplementLoeschen(ref, s),
+                        onPressed: () => supplementWiederherstellen(ref, s),
                         child: const Text('Wiederherstellen'),
                       ),
               ),

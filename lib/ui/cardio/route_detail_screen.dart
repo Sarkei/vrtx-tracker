@@ -1,10 +1,13 @@
 import 'package:clock/clock.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../core/backup.dart';
+import '../../core/route_models.dart';
 import '../../core/util.dart';
 import '../../data/db.dart' as db;
 import '../../state/app_state.dart';
@@ -20,6 +23,29 @@ class RouteDetailScreen extends ConsumerWidget {
   const RouteDetailScreen({super.key, required this.zeile, this.tileProvider});
 
   String get _typ => zeile.profil == 'wandern' ? 'wandern' : 'radfahren';
+
+  /// GPX-Export (C3): Der GPX-Text geht wie die übrigen Exporte im
+  /// Projekt in die Zwischenablage (kein share_plus im Projekt); der
+  /// Nutzer fügt ihn in eine Datei mit Endung .gpx ein.
+  Future<void> _gpxKopieren(BuildContext context, CardioRoute route) async {
+    final gpx = gpxAusPunkten(
+      name: route.name,
+      punkte: [
+        for (final punkt in route.shape)
+          GpxPunkt(punkt.latitude, punkt.longitude),
+      ],
+    );
+    await Clipboard.setData(ClipboardData(text: gpx));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'GPX in die Zwischenablage kopiert. Füge den Inhalt in eine Datei mit der Endung .gpx ein.',
+          ),
+        ),
+      );
+    }
+  }
 
   Future<void> _loeschen(BuildContext context, WidgetRef ref) async {
     final bestaetigt = await showDialog<bool>(
@@ -66,6 +92,14 @@ class RouteDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(route.name),
         actions: [
+          IconButton(
+            key: const Key('route_gpx_export'),
+            tooltip: 'Als GPX kopieren',
+            onPressed: route.shape.length >= 2
+                ? () => _gpxKopieren(context, route)
+                : null,
+            icon: const Icon(Icons.file_download_outlined),
+          ),
           IconButton(
             key: const Key('route_delete'),
             tooltip: 'Route löschen',

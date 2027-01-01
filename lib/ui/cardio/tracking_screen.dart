@@ -48,6 +48,7 @@ class TrackingScreen extends ConsumerStatefulWidget {
 class _TrackingScreenState extends ConsumerState<TrackingScreen> {
   final _punkte = <List<double>>[];
   StreamSubscription<Position>? _abo;
+  LocationSettings? _standortEinstellungen;
   Timer? _uhr;
   DateTime? _gestartet;
   DateTime? _pausiertSeit;
@@ -62,6 +63,9 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
   int _verworfenVorSegment = 0;
   int _segmentBeginIndex = 0;
   final Set<int> _segmentStarts = <int>{0};
+  String? _gpsFehler;
+  double _distanzM = 0.0;
+  int _segmentDistanzPunkte = 0;
 
   List<int> get _segmentGrenzen {
     final grenzen = <int>{
@@ -69,15 +73,6 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
       _punkte.length,
     }.where((index) => index >= 0 && index <= _punkte.length).toList()..sort();
     return grenzen;
-  }
-
-  double get _distanzM {
-    final grenzen = _segmentGrenzen;
-    var summe = 0.0;
-    for (var index = 0; index < grenzen.length - 1; index += 1) {
-      summe += streckeM(_punkte.sublist(grenzen[index], grenzen[index + 1]));
-    }
-    return summe;
   }
 
   List<Polyline> _trackingPolylines(Color farbe) {
@@ -127,6 +122,7 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
   void dispose() {
     _abo?.cancel();
     _uhr?.cancel();
+    _kartenController.dispose();
     unawaited(_sprachausgabe.dispose());
     super.dispose();
   }
@@ -173,7 +169,26 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
       );
     }
 
-    _abo = Geolocator.getPositionStream(locationSettings: einstellungen).listen((
+    _standortEinstellungen = einstellungen;
+    _positionsAboStarten();
+  }
+
+  void _pause() {
+    // Abo ganz beenden statt nur zu pausieren: Ein pausiertes Abo würde
+    // Positionen puffern und beim Fortsetzen nachliefern – die Strecke der
+    // Pause würde fälschlich mitzählen. Frisches Abo beim Fortsetzen.
+    _abo?.cancel();
+    _abo = null;
+    setState(() {
+      _pausiertSeit = clock.now();
+      _laeuft = false;
+    });
+  }
+
+  void _positionsAboStarten() {
+    _abo = Geolocator.getPositionStream(
+      locationSettings: _standortEinstellungen!,
+    ).listen((
       pos,
     ) {
       if (_pausiertSeit != null) return;
@@ -187,7 +202,15 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
           timestamp: pos.timestamp,
         ),
       );
-      final gefiltert = filterGpsPunkte(_rohpunkte);
+      final gefiltert = filterGpsPunkte(
+        _rohpunkte,
+        maxSpeedKmh: switch (widget.typ) {
+          'radfahren' => 100.0,
+          'laufen' => 40.0,
+          'wandern' => 20.0,
+          _ => 80.0,
+        },
+      );
       NavigationStatus? navigation;
       String? ansage;
       final route = widget.route;
@@ -216,14 +239,29 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
         // Nur das aktive Segment wird bei jedem GPS-Punkt neu gefiltert.
         // Ältere Segmente bleiben unverändert und werden nicht über die
         // Pause hinweg miteinander verbunden.
+        final neueSegmentPunkte = gefiltert.punkte
+            .map(
+              (punkt) => [punkt.latitude, punkt.longitude, punkt.altitudeM ?? 0],
+            )
+            .toList();
+        // Distanz inkrementell: nur die Segmente zu neu akzeptierten
+        // Punkten auf die laufende Summe addieren, statt die Gesamtstrecke
+        // bei jedem Punkt neu zu berechnen.
+        for (
+          var i = _segmentDistanzPunkte == 0 ? 1 : _segmentDistanzPunkte;
+          i < neueSegmentPunkte.length;
+          i++
+        ) {
+          final a = neueSegmentPunkte[i - 1];
+          final b = neueSegmentPunkte[i];
+          _distanzM += haversineM(a[0], a[1], b[0], b[1]);
+        }
+        _segmentDistanzPunkte = neueSegmentPunkte.length;
         _punkte.removeRange(_segmentBeginIndex, _punkte.length);
-        _punkte.addAll(
-          gefiltert.punkte.map(
-            (punkt) => [punkt.latitude, punkt.longitude, punkt.altitudeM ?? 0],
-          ),
-        );
+        _punkte.addAll(neueSegmentPunkte);
         _verworfenGps = gefiltert.verworfenGesamt;
         _navigation = navigation;
+        _gpsFehler = null;
       });
       if (ansage != null) unawaited(_sprachausgabe.ansagen(ansage));
       if (_punkte.isNotEmpty) {
@@ -233,14 +271,15 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
           _punkte.length == 1 ? 15 : _kartenController.camera.zoom,
         );
       }
-    });
-  }
-
-  void _pause() {
-    setState(() {
-      _pausiertSeit = clock.now();
-      _laeuft = false;
-    });
+    },
+    onError: (Object fehler) {
+      if (!mounted) return;
+      setState(() {
+        _gpsFehler =
+            'GPS-Aufzeichnung gestört ($fehler). Bitte prüfe Standortdienste und Berechtigung.';
+      });
+    },
+    );
   }
 
   void _fortsetzen() {
@@ -254,10 +293,12 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
           _rohpunkte.clear();
           _verworfenVorSegment += _verworfenGps;
           _verworfenGps = 0;
+          _segmentDistanzPunkte = 0;
         }
       }
       _laeuft = true;
     });
+    if (_standortEinstellungen != null) _positionsAboStarten();
   }
 
   Future<void> _speichernUndBeenden() async {
@@ -381,6 +422,19 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
                 ],
               ),
             ),
+            if (_gpsFehler != null)
+              Container(
+                key: const Key('gps_fehler_status'),
+                width: double.infinity,
+                color: Theme.of(context).colorScheme.errorContainer,
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  _gpsFehler!,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onErrorContainer,
+                  ),
+                ),
+              ),
             if (_navigation != null)
               Container(
                 key: const Key('navigation_status'),

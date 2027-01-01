@@ -136,20 +136,32 @@ angeglichene Vision-Rate-Limits und Login-Timing (F12/F13).
 
 Server-Tests: 133/133 bestanden (npm test im Verzeichnis `server/`).
 
+### Stand nach Release 2.2.0 (Januar 2027)
+
+2.2.0 bringt die Server-Grundlagen aus 2.1.0 in die App: Pull-Client mit
+„Daten wiederherstellen“, Konto-Bereich (Passwort ändern, Export, Konto
+löschen), lokales JSON-Backup und GPX-Export, Undo-SnackBars an zentralen
+Lösch-Stellen, PR-Historie und Scheibenrechner, Einkaufsliste aus Rezepten,
+Intervallfasten-Timer und ein i18n-Gerüst (30 migrierte Strings, de/en).
+Server-Schema 7 und Drift-Schema 7 (jeweils additive Migrationen).
+Die neuen App-Funktionen sind per GitHub-Actions-CI verifiziert
+(flutter analyze + 390 Tests), aber noch nicht auf einem echten Gerät
+getestet. Details im CHANGELOG.
+
 ## Releases und Selbsthosting
 
 APK, App Bundle sowie portable Windows-ZIP- und Setup-EXE-Pakete werden über
 GitHub Actions für Tags `v*` erzeugt. Selbsthosting und Pflichtvariablen sind in
 `SELFHOSTING.md` beschrieben.
 
-Der aktuelle Release-Stand ist App 2.1.0+210 und Server 2.1.0.
+Der aktuelle Release-Stand ist App 2.2.0+220 und Server 2.2.0.
 Android-APK und App Bundle verwenden denselben dedizierten privaten
 Release-Schlüssel. Über den Downloads-Hub werden APK, Windows-Setup und das
 portable Windows-ZIP angeboten.
 
 ### Android-Installation
 
-1. Die APK aus dem GitHub Release `v2.1.0` auf das Android-Gerät übertragen.
+1. Die APK aus dem GitHub Release `v2.2.0` auf das Android-Gerät übertragen.
 2. Für den verwendeten Browser oder Dateimanager die Installation aus
    unbekannten Quellen einmalig erlauben.
 3. Die APK öffnen und die Installation bestätigen.

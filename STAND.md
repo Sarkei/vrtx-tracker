@@ -268,8 +268,457 @@ Datum: 31.12.2026.
   (`tabellen`-Store in `test/fake-db.ts`): Pull nur eigene Daten,
   `seit`-Filter, Deletes/Tombstones enthalten, Kindzeilen verschachtelt,
   Export ohne Passwort-Hash/Garmin-Token mit Download-Headern, beide
-  Endpunkte ohne/ mit ungültigem Token → 401. Offen: die Client-Hälfte
-  (Pull-Verarbeitung/Export-UI in der App) ist nicht Teil von F4-Server.
+  Endpunkte ohne/ mit ungültigem Token → 401. Die Client-Hälfte des Pulls
+  ist inzwischen als C1 umgesetzt (siehe nächster Abschnitt); eine
+  Export-UI in der App bleibt offen.
+
+## Sync-Pull-Client (C1/F4, App, 01.01.2027)
+
+- Pull-Client in der App: `ApiClient.pullSync({seit})`
+  (`GET /api/sync/pull`, defensives Parsing: unbekannte Entitätsgruppen
+  werden ignoriert) und die Anwendung in `lib/state/pull_sync.dart`
+  (`datenVomServerHolen(ref, {voll})`, Ergebnis `PullErgebnis` mit
+  Zählern übernommen/übersprungen/Löschungen). Kein DB-Schema-Umbau und
+  keine Migration nötig — alle Zieltabellen haben bereits
+  clientId/updatedAt/deletedAt bzw. einen Tages-Schlüssel.
+- Ablauf: Tombstones der Antwort werden zuerst als Entscheidungsgrundlage
+  gesammelt, dann die Gruppen in Abhängigkeitsreihenfolge eingespielt
+  (Lebensmittel vor Tagebuch/Vorlagen-Items, Supplements vor ihren Logs,
+  Garmin-Tage/-Schlaf über das Datum zusammengeführt wie beim
+  Garmin-Einzelabruf), zuletzt die Tombstones selbst angewendet
+  (lokal `deletedAt` setzen, wie der Bestand Löschungen abbildet, und als
+  `synced` in `sync_tombstones` vermerkt). Kindzeilen (Sätze, Übungen,
+  Items) werden wie beim Push vollständig ersetzt. Übernommene Zeilen
+  sind `synced = true`, damit der nächste Push sie nicht erneut sendet.
+- Konfliktregel: exakt die F7-Regel des Servers, als reine Funktion in
+  `lib/core/sync_pull.dart` gespiegelt (`entscheideSyncKonflikt`,
+  `pullTombstoneGewinnt`, Tests in `test/core/sync_pull_test.dart`):
+  Nur ein strikt neueres `updated_at` schlägt den lokalen Bestand;
+  Tombstone >= eingehendem Stand gewinnt; ein gelöschter Bestand wird
+  nur von echt Neuerem belebt. Lokale neuere Daten bleiben bei der
+  Wiederherstellung also immer erhalten.
+- `seit`-Persistenz: Die `serverZeit` der Antwort wird nach Erfolg in
+  den Einstellungen gespeichert (`Einstellungen.letzterPullSeit`,
+  SharedPreferences-Schlüssel `letzter_pull_seit`) und beim nächsten
+  inkrementellen Pull als `seit` gesendet. Abmelden setzt den Wert
+  zurück (neues Konto/Server startet mit Voll-Pull).
+- Sichtbare Aktion: „Daten wiederherstellen“ in den Einstellungen
+  (Konto und Synchronisation) mit Bestätigungsdialog; löst einen
+  Voll-Pull aus und meldet das Ergebnis (übernommen/übersprungen/
+  Löschungen) im bestehenden Statusband. Ein automatischer Pull nach
+  Login wurde ausgelassen: Es gibt dafür keinen bestehenden Haken
+  (der Login-Pfad in den Einstellungen hat keinen DB-Zugriff, die DB
+  hängt umgekehrt an den Einstellungen).
+- Grenzen des Mappings (Server liefert Rohspalten, keine clientIds für
+  alles): Eigene Lebensmittel haben serverseitig keine client_id —
+  Abgleich über Barcode, ersatzweise Name; die `food_id`-Verweise von
+  Tagebuch/Items werden über die Server-ID desselben Pulls zugeordnet
+  (ohne Zuordnung bleibt der Verweis leer, Nährwerte stehen an der
+  Zeile selbst). Supplement-Logs tragen nur die Server-ID des
+  Supplements; sie sind nur auflösbar, wenn das Supplement in derselben
+  Antwort mitkommt (beim Voll-Pull immer der Fall). Garmin-Aktivitäten
+  haben keine lokale Tabelle und werden nicht übernommen (Anzeige läuft
+  über die Garmin-API).
+
+## Konto-Lebenszyklus in der App (C2, 01.01.2027)
+
+- Neuer Abschnitt im Bereich „Konto und Synchronisation" der Einstellungen
+  (nur bei angemeldetem Konto sichtbar, wie der Bestand): „Passwort
+  ändern/festlegen", „Daten exportieren" und „Konto löschen", jeweils mit
+  Erklärungstext und Bestätigungsdialog im Bestandsmuster
+  (`VrtxAlertDialog`, Statusband).
+- Passwort ändern: Dialog mit aktuellem Passwort (nur wenn das Konto schon
+  eines hat — reine Garmin-Konten setzen ihr erstes ohne), neuem Passwort
+  und Wiederholung (Mindestlänge 8 wie bei der Registrierung).
+  `ApiClient.passwortSetzen(passwort, {aktuellesPasswort})` sendet jetzt
+  auch `aktuellesPasswort` an `POST /api/auth/passwort` (serverseitiges
+  Feld für das neue Passwort heißt `passwort`). Die Antwort ist eine
+  vollständige Auth-Antwort; das frische Token-Paar wird über
+  `authAntwortUebernehmen` übernommen, weil der Wechsel alle bisherigen
+  Sitzungen entwertet — das gilt jetzt auch für den bisherigen
+  Garmin-Pfad „VRTX-Passwort speichern", der vorher das alte (damit
+  ungültige) Token behielt. 401 wird als „aktuelles Passwort falsch"
+  angezeigt.
+- Daten exportieren: `ApiClient.kontoExport()` (`GET /api/konto/export`)
+  liefert die rohen Bytes plus den Dateinamen aus dem
+  Content-Disposition-Header (Fallback `vrtx-export.json`). Es gibt im
+  Projekt kein Share-/Speicher-Muster und kein `share_plus` in den
+  Dependencies; ohne neue Dependency geht der Export deshalb als Fallback
+  in die Zwischenablage, mit Dateinamen und Speicherhinweis im Statusband.
+  Eine echte Teilen-/Speichern-Aktion bleibt als Folgearbeit offen.
+- Konto löschen: zweistufig — Warndialog (alle Serverdaten unwiderruflich,
+  lokale Daten bleiben erhalten, Export-Hinweis), dann Passwort-Eingabe.
+  `ApiClient.kontoLoeschen(passwort)` nutzt `DELETE /api/konto` mit
+  Passwort im Body (dafür sendet `_anfrage` bei DELETE jetzt einen Body
+  mit). Erst nach serverseitigem Erfolg folgt lokal `abmelden()`; bei
+  falschem Passwort (401) wird der Fehler angezeigt und lokal nichts
+  verändert.
+- Tests: Mock-Tests in `test/data/api_test.dart` für `passwortSetzen`
+  (Pfad, Methode, Body mit/ohne `aktuellesPasswort`, Bearer-Header, 401),
+  `kontoExport` (GET, Bearer, Dateiname aus dem Header, Fallback) und
+  `kontoLoeschen` (DELETE, Pfad, Passwort-Body, Bearer). Nicht kompiliert
+  und nicht ausgeführt (kein Flutter-SDK in dieser Umgebung), nur statisch
+  gegen Serververtrag und Bestandsmuster geprüft.
+
+## Lokales JSON-Backup und GPX-Export (C3, App, 01.01.2027)
+
+- Lokales Backup ohne Konto und Server: `backupExportieren(ref)` /
+  `backupImportieren(ref, jsonText)` in `lib/state/backup_sync.dart`,
+  reine Format-Logik in `lib/core/backup.dart` (Tests in
+  `test/core/backup_test.dart`). Format: `{format: "vrtx-backup",
+  version: 1, exportiertAm, daten}` — die `daten`-Menge trägt exakt das
+  Pull-Format des Servers (`server/src/pull-export.ts`, Gruppen und
+  snake_case-Feldnamen), deshalb spielt der Import über denselben Pfad
+  ein wie ein Server-Pull: Dafür wurde der Einspiel-Kern von C1 als
+  `pullDatenEinspielen(db, userId, daten)` aus `datenVomServerHolen`
+  herausgelöst und wird von beiden Wegen genutzt. Es gilt also auch
+  beim Backup die F7-Konfliktregel (strikt neueres `updated_at`
+  gewinnt, Tombstones bleiben wirksam) — ein älteres Backup
+  überschreibt neuere lokale Daten nicht. IDs im Backup sind die
+  lokalen DB-IDs und nur backup-intern konsistent (Lebensmittel- und
+  Supplement-Verweise lösen wie beim Pull über die mitgelieferten IDs
+  auf). Validierung vor jedem Schreiben: Format-Kennung und Version
+  werden geprüft, fremdes/kaputtes JSON wird mit klarer Meldung
+  abgelehnt und nichts verändert; der Server-Konto-Export
+  (`vrtx-konto-export`, Version 1, gleiche `daten`-Struktur) wird als
+  Importquelle ebenfalls akzeptiert.
+- Nicht enthalten (wie beim Server-Pull/-Export): Trainingspläne
+  (WorkoutPlans/PlanDays/PlanExercises), Übungsbibliothek (Exercises),
+  App-Einstellungen und Garmin-Aktivitäten (keine lokale Tabelle).
+  Garmin-Tage/-Schlaf werden aus der lokalen `healthDays`-Tabelle als
+  `garminTage`/`garminSchlaf` exportiert (Schlaf nur für Tage mit
+  Schlafwerten). Zugangsdaten/Tokens enthält das Backup nicht.
+- Transportweg Zwischenablage (bewusste Einschränkung): Es gibt im
+  Projekt kein `share_plus`/`file_picker` und keine neue Dependency;
+  wie der C2-Export geht das Backup deshalb in die Zwischenablage
+  („Backup erstellen" mit Datensatz-/Größenangabe im Statusband) und
+  wird aus der Zwischenablage wiederhergestellt („Backup aus
+  Zwischenablage wiederherstellen", Bestätigungsdialog mit Hinweis auf
+  die Konfliktregel, Ergebnis im Statusband wie bei C1/C2). Die
+  Backup-Karte steht im Bereich „Konto und Synchronisation" direkt
+  unter der Konto-Karte und ist damit auch im reinen Lokalmodus
+  erreichbar. Eine echte Teilen-/Datei-Aktion bleibt Folgearbeit.
+- GPX-Export: `gpxAusPunkten(name, punkte)` in `lib/core/backup.dart`
+  erzeugt GPX 1.1 per String-Building (trk/trkseg/trkpt, XML-Escaping
+  des Namens, `ele`/`time` nur wenn vorhanden). Helfer
+  `punkteAusTrack` (Aktivitäts-Track `[lat, lng, hoehe]`, Höhe 0 =
+  unbekannt) und `punkteAusShape` (Shape-Objekt mit Punktliste oder
+  Polyline6, dekodiert per `decodeValhallaShape`). UI: Aktion „Als GPX
+  kopieren" in der AppBar des Routen-Details
+  (`lib/ui/cardio/route_detail_screen.dart`, neben „Route löschen",
+  deaktiviert bei weniger als zwei Shape-Punkten); der GPX-Text geht
+  ebenfalls in die Zwischenablage, Rückmeldung per SnackBar. Dieselbe
+  Aktion liegt auch im Aktivitäts-Detail (`_DetailScreen` in
+  `lib/ui/cardio/cardio_screen.dart`, AppBar-Aktion, deaktiviert ohne
+  verwertbaren Track); dort stammen die Punkte aus dem aufgezeichneten
+  `trackJson` der Aktivität.
+- Nicht kompiliert und nicht ausgeführt (kein Flutter-SDK in dieser
+  Umgebung), nur statisch gegen Pull-Format, Drift-Tabellen und
+  Bestandsmuster geprüft.
+
+## Undo-SnackBar an zentralen Lösch-Stellen (C4/F15, App, 01.01.2027)
+
+- Umgestellt (reines Soft-Delete, Dialog entfällt, SnackBar mit
+  „Rückgängig", 5 s): Tagebuch-Eintrag löschen
+  (`diaryEntryLoeschen`/`diaryEntryWiederherstellen` in
+  `lib/ui/ernaehrung/ernaehrung_editor.dart`), Cardio-Plan löschen
+  (`_planAktionen`/`_planWiederherstellen` in
+  `lib/ui/cardio/cardio_screen.dart`) und Verletzung beenden
+  (`VerletzungsKarte._beendenMitUndo`, Undo neu als SnackBar ergänzt).
+  Undo-Muster überall gleich: deletedAt=null, updatedAt=jetzt,
+  synced=false; bei Entitäten mit Tombstone wird dieser per neuem
+  Helfer `AppDb.tombstoneEntfernen` (lib/data/db.dart) entfernt, danach
+  Push wie beim Löschen. Wiederherstellen-Funktionen:
+  `verletzungWiederherstellen` und `supplementWiederherstellen` in
+  `lib/state/app_state.dart`. Die bisher wirkungslose
+  „Wiederherstellen"-Schaltfläche im Supplement-Dialog (rief erneut
+  `supplementLoeschen` auf) nutzt jetzt `supplementWiederherstellen`
+  (zusätzlich aktiv=true, weil das Löschen aktiv=false setzt).
+- Bewusst nicht umgestellt: Mahlzeiten-, Tages- und
+  Trainingsvorlagen (Items werden beim Löschen hart per Drift-Delete
+  entfernt, kein reines Soft-Delete), Trainingsplan löschen (Plan,
+  Tage und Übungen hart gelöscht), Einheit verwerfen in Session- und
+  Guided-Session-Screen (Soft-Delete, aber der Screen wird geschlossen
+  und endedAt mitgesetzt – kein sinnvoller Undo-Kontext), Route
+  löschen (Server-Delete-Pfad, laut Vorgabe unverändert), Konto
+  löschen (C2, bleibt zweistufig), Supplement löschen im Modal-Dialog
+  (SnackBar dort nicht zuverlässig sichtbar; Wiederherstellen läuft
+  über die Dialog-Schaltfläche).
+- Test angepasst: `test/widget/ernaehrung_v2_test.dart` erwartet jetzt
+  kein Dialog mehr, prüft Soft-Delete + Tombstone und danach die
+  Wiederherstellung per „Rückgängig" (deletedAt=null, Tombstone weg).
+- Nicht kompiliert und nicht ausgeführt (kein Flutter-SDK in dieser
+  Umgebung), nur statisch gegen Drift-Tabellen und Bestandsmuster
+  geprüft.
+
+## Performance der Statistik-Provider (C5/F10, App, 01.01.2027)
+
+- `trainingslastProvider` und `muskelkarteProvider`
+  (`lib/state/app_state.dart`) laden nicht mehr die komplette
+  `session_sets`-Tabelle: Beide leiten aus dem (geteilten)
+  Sessions-Verlauf nur die Sessions im Auswertungsfenster ab
+  (Statistik-Zeiträume 7/30/90/365 Tage) und laden deren Sätze per
+  `sessionId isIn (...)` in einer Abfrage. `session_sets` trägt kein
+  Datum, der Filter läuft daher über die Session-IDs. Die
+  Trainingslast rechnet danach wie bisher in
+  `trainingslastBerechnen` (gleiches Fenster, gleiche Ausschluss-
+  Zählung); die Muskelkarte ersetzt zusätzlich ihre bisherige
+  Satz-Abfrage je Session (N+1) durch den einen gefilterten Gesamtzug
+  (nur `done`-Sätze) und zählt in der bisherigen Reihenfolge
+  (Sessions aufsteigend, Sätze je Session in Abfragereihenfolge).
+- Lokales Drift-Schema 7: nur Indizes, keine Datenänderung, bewusst
+  ausschließlich per SQL ohne Drift-Annotationen (kein Generator-Lauf
+  nötig, `db.g.dart` ist nicht eingecheckt und wird in der CI
+  erzeugt). Helfer `_leistungsIndizesAnlegen` in `lib/data/db.dart`
+  (`CREATE INDEX IF NOT EXISTS`), aufgerufen in `onCreate` (nach
+  `createAll`) und in `onUpgrade` für `from < 7` (als letzter
+  Schritt): `idx_session_sets_session_done` auf
+  `session_sets (session_id, done)` und
+  `idx_workout_sessions_deleted_started` auf
+  `workout_sessions (deleted_at, started_at)`.
+- Migrationstest ergänzt: Upgrade 6 → 7 legt beide Indizes an und
+  erhält Session + Satz; die vier bestehenden Versions-Erwartungen
+  stehen jetzt auf 7.
+- Push-Schleifen unverändert: Die `synced`-Markierungen sind
+  Einzel-Updates mit je eigener Where-Bedingung, kein triviales
+  `insertAll`-Batching; das Satz-Lesen je Session im Push bleibt als
+  Restpunkt bestehen.
+- Nicht kompiliert und nicht ausgeführt (kein Flutter-SDK in dieser
+  Umgebung), nur statisch gegen Drift-Tabellen und Bestandsmuster
+  geprüft.
+
+## PR-Historie pro Übung und Scheibenrechner im Player (C6, App, 01.01.2027)
+
+- PR-Historie: Es gibt im Bestand keine eigene Übungsdetail-Ansicht;
+  die PR-Historie steht deshalb als Karte „PR-Historie pro Übung" in
+  der Auswertung (`lib/ui/statistik/pr_historie_karte.dart`, im
+  Statistik-Screen unterhalb des Zeitraum-Fensters, weil sie die
+  gesamte Historie zeigt). Übungsauswahl per Dropdown; der Verlauf
+  nutzt das vorhandene `WerteVerlaufKarte`/`WerteVerlaufDiagramm`
+  (fl_chart, keine neue Chart-Library) und zeigt darüber die aktuelle
+  Bestleistung („PR: … kg e1RM am …") plus den schwersten Satz; die
+  Details-Seite listet PR, schwersten Satz, einbezogene/ausgeschlossene
+  Sätze und alle Tageswerte. Datenquelle: `prHistorienProvider`
+  (`lib/state/app_state.dart`, Muster wie C5: Sätze aller nicht
+  gelöschten Sessions in einer Abfrage über die Session-IDs, Datum aus
+  `startedAt` der Session). Die reine Aggregation liegt in
+  `lib/core/pr_verlauf.dart` (`prVerlaufBerechnen` /
+  `prHistorienBerechnen`): bestes e1RM je lokalem Kalendertag, PR =
+  Maximum mit erstem Erreichungsdatum; die e1RM-Formel bleibt
+  unverändert `e1RM` (Epley) aus `lib/core/calc.dart` — nur erledigte
+  Sätze mit gültigem e1RM zählen, der Rest wird gezählt statt still
+  verworfen. Tests: `test/core/pr_verlauf_test.dart` (leer, ein Satz,
+  mehrere Tage/Tagesmaximum, PR = Maximum, Ausschlüsse, Gruppierung).
+- Scheibenrechner: Reine Logik in `lib/core/scheiben.dart`
+  (`scheibenFuer(zielKg, {stangenGewichtKg})` → Scheiben pro Seite,
+  erreichtes Gesamtgewicht, Rest, exakt/unter-Stange): Stange 20 kg
+  (Standard) oder 15 kg, Scheiben 25/20/15/10/5/2,5/1,25 kg pro Seite,
+  greedy von groß nach klein; nicht exakt erreichbare Ziele fallen auf
+  das nächstniedrigere auflegbare Gewicht zurück, der Rest wird
+  angezeigt. UI: gemeinsamer Dialog `ScheibenDialog`
+  (`lib/ui/training/scheiben_dialog.dart`, `VrtxAlertDialog`-Muster,
+  Zielgewicht editierbar, Stange per ChoiceChips wählbar). Aufruf über
+  die Aktion „Scheiben" in beiden Playern: im klassischen
+  Session-Screen je Übungskarte (vorbelegt mit dem ersten eingetragenen
+  Gewicht der Übung) und im Guided-Session-Screen unter den
+  Satzfeldern (vorbelegt mit dem aktuellen Eingabe- bzw. Zielgewicht).
+  Tests: `test/core/scheiben_test.dart` (exakte Treffer inkl.
+  Wiederholungen und 15-kg-Stange, Rest-Fälle, nur Stange, unter
+  Stangengewicht, Nie-über-Ziel-Eigenschaft).
+- Bestandstest angepasst: `test/widget/auswertung_verlauf_test.dart`
+  erwartet jetzt drei statt zwei LineCharts auf der Statistik-Seite
+  (das PR-Diagramm für die dort angelegte Übung) und prüft den
+  Kartentitel mit.
+- Nicht kompiliert und nicht ausgeführt (kein Flutter-SDK in dieser
+  Umgebung), nur statisch gegen Drift-Tabellen, Provider-Muster und
+  Bestandsmuster geprüft.
+
+## Einkaufsliste aus Rezepten (C7, App, 01.01.2027)
+
+- Ausgangslage: Rezepte sind `MealTemplates` mit strukturierten
+  Zutaten (`MealTemplateItems`: Name, Gramm bzw. Portionsmenge +
+  Einheit) — kein Freitext, daher kein Zutaten-Parsing für Rezepte
+  nötig. Einen Ernährungs-Wochenplan gibt es nicht (nur Trainings-
+  und Cardio-Pläne); Quelle sind die gewählten Rezepte mit ihren
+  hinterlegten Portionen. Tagesvorlagen wurden bewusst nicht als
+  Quelle aufgenommen (Erweiterung möglich, gleiche Item-Struktur).
+- Core-Logik in `lib/core/einkaufsliste.dart` (rein, ohne Flutter):
+  `einkaufslisteAggregieren` fasst Zutaten zusammen — Name
+  normalisiert (trim, Kleinschreibung, Leerzeichen), Mengen nur bei
+  gleicher normalisierter Einheit summiert; Einheiten werden nur auf
+  Synonyme vereinheitlicht („Gramm“ → „g“), nicht umgerechnet
+  (1 kg Mehl und 500 g Mehl bleiben zwei Einträge). Einträge ohne
+  Menge verschmelzen nur mit Einträgen ohne Menge. Quellen
+  (Rezeptnamen) werden je Eintrag gesammelt. `zutatenAusRezept`
+  nutzt die vorhandene Skalierung (`skalierenAufPortionen`), Gramm
+  gewinnt gegenüber Portionsangaben. `einkaufslisteErweitern`
+  übernimmt neue Zutaten in die bestehende Liste, ohne erledigte
+  Einträge anzufassen. Tests: `test/core/einkaufsliste_test.dart`
+  (Aggregation, Normalisierung, Einheiten-Trennung, Erweitern,
+  Rezept-Umwandlung inkl. Skalierung, Parser, JSON-Roundtrip).
+- Parsing: Nur die manuelle Eingabe im Einkaufslisten-Screen läuft
+  über `parseZutatenZeile` (konservativ: führende oder abschließende
+  Menge als Zahl/Dezimalzahl/einfacher Bruch plus bekannte Einheit,
+  sonst gilt die ganze Zeile als Name; unbekanntes Wort nach der
+  Menge gehört zum Namen). Grenzen: keine Bereiche („2–3 Eier“),
+  keine „ca.“-Zusätze, keine Mengen mitten im Namen, keine
+  Einheiten-Umrechnung.
+- Persistenz-Entscheidung: KEINE neue Drift-Tabelle. Ein Schema-Bump
+  erforderte einen Generator-Lauf für `db.g.dart` (wird erst in der
+  CI erzeugt) plus Migration und Migrationstest — für eine rein
+  lokale, nicht synchronisierte Arbeitsliste unverhältnismäßig.
+  Stattdessen JSON in den SharedPreferences (Schlüssel
+  `einkaufsliste_v1`), dem bestehenden Settings-Muster folgend
+  (vgl. `garmin_profil_vorschlag`); die Drift-Tabelle `Einstellungen`
+  wird vom App-Code ohnehin nicht genutzt. Umsetzung:
+  `EinkaufslisteNotifier` in `lib/state/einkaufsliste.dart`,
+  Serialisierung und tolerantes Lesen in der Core-Datei. Folge: Die
+  Liste ist gerätelokal und nicht Teil von Sync oder Backup.
+- UI: Neuer Screen `lib/ui/ernaehrung/einkaufsliste_screen.dart`
+  (Einstieg über die Schaltfläche „Einkaufsliste“ im Bereich
+  „Rezepte und Mahlzeitenvorlagen“, neben „Neues Rezept“):
+  Rezepte per Checkbox auswählen und Zutaten übernehmen, Einträge
+  abhaken (durchgestrichen), einzeln entfernen, manuell hinzufügen
+  (Textfeld mit Zeilen-Parser) und „Erledigte entfernen“.
+- Nicht kompiliert und nicht ausgeführt (kein Flutter-SDK in dieser
+  Umgebung), nur statisch gegen Drift-Tabellen, Provider-Muster und
+  Bestandsmuster geprüft. Bestehende Widget-Tests wurden nicht
+  angepasst; der neue Button im Rezepte-Bereich könnte in der CI
+  einen Test treffen, der dort exakte Widget-Zahlen erwartet.
+
+## Intervallfasten-Timer (C8, App, 01.01.2027)
+
+- Platzierung: Neue Karte „Intervallfasten“ im Ernährungs-Screen
+  (`lib/ui/ernaehrung/fasten_karte.dart`), direkt unter der
+  SupplementKarte. Begründung: Fasten ist ein Ernährungsthema, der
+  Screen hat mit der SupplementKarte bereits das passende
+  Kartenmuster (VrtxAbschnitt + Card), und der Eingriff bleibt auf
+  Import + zwei Zeilen im Screen beschränkt. Der Gesundheitsbereich
+  zeigt dagegen Körper- und Garmin-Daten; ein lokaler Timer ohne
+  Messwerte passt dort schlechter.
+- Umfang: Zielauswahl als ChoiceChips (16:8, 18:6, 20:4), Start- und
+  Stopp-Schaltfläche, laufende Anzeige mit Startzeit, vergangener
+  Zeit (`dauerText` aus core/util.dart), Zielzeit (mit Tageshinweis
+  „morgen“, wenn das Fasten über Mitternacht läuft),
+  Fortschrittsbalken (Muster aus common.dart: ClipRRect +
+  LinearProgressIndicator) und verbleibender Zeit. Bei Erreichen
+  des Ziels zeigt die Karte einen Hinweis („Ziel erreicht!“); das
+  Fasten läuft danach weiter, bis es beendet wird — vergangene Zeit
+  wächst weiter, Fortschritt bleibt bei 1 gekappt. Zielwechsel bei
+  laufendem Fasten verschiebt die Zielzeit, der Start bleibt.
+- Logik in `lib/core/fasten.dart` (rein, ohne Flutter):
+  `fastenStatus(zustand, jetzt)` leitet aus Startzeitpunkt +
+  Zielstunden + Jetzt Phase (nicht gestartet / läuft /
+  abgeschlossen), Zielzeit, vergangene und verbleibende Zeit sowie
+  den Fortschritt (0..1, gekappt) ab; vergangen + verbleibend ergibt
+  immer die Zieldauer, ein Start in der Zukunft zählt als gerade
+  begonnen. `FastenZustand` (Start + Zielstunden) mit toleranter
+  JSON-Serialisierung; unbekannte Zielstunden fallen auf das
+  Standardziel 16 zurück. Tests: `test/core/fasten_test.dart`
+  (nicht gestartet, laufend, Ziel exakt erreicht, Ziel
+  überschritten mit Fortschritt-Kappung, kurz vor dem Ziel, Start
+  in der Zukunft, Zielauswahl, JSON-Roundtrip und defekte Inhalte).
+- Persistenz-Entscheidung: KEINE neue Drift-Tabelle, kein
+  DB-Schema-Eingriff, kein Sync. Wie bei C7 folgt der Timer dem
+  SharedPreferences-Muster: ein JSON-String unter dem Schlüssel
+  `fasten_v1` (`FastenNotifier` in `lib/state/fasten.dart`, Muster
+  des EinkaufslisteNotifier). Gespeichert werden nur Startzeitpunkt
+  und Zielstunden; alles andere wird beim Anzeigen neu berechnet,
+  deshalb überlebt der Timer einen App-Neustart ohne mitlaufenden
+  Zähler. Folge: gerätelokal, nicht Teil von Sync oder Backup.
+- Anzeige-Takt: `Timer.periodic` im Sekundenabstand (Muster der Uhr
+  im Trainings-Player, session_screen.dart), baut die Karte nur bei
+  laufendem Fasten neu und wird im `dispose` abgeräumt.
+- Nicht kompiliert und nicht ausgeführt (kein Flutter-SDK in dieser
+  Umgebung), nur statisch gegen Provider-, Timer- und Kartenmuster
+  des Bestands geprüft. Bestehende Widget-Tests wurden nicht
+  angepasst; die neue Karte erscheint zusätzlich im Ernährungs-
+  Screen (die vorhandenen Tests scrollen per scrollUntilVisible und
+  entladen den Baum am Ende, der periodische Timer wird per dispose
+  abgeräumt) — ein CI-Lauf muss das bestätigen. Keine neuen
+  Dependencies, keine Benachrichtigung bei Zielerreichung
+  (bewusst: nur Hinweis in der Karte, keine Berechtigungs-/
+  Planungslogik des Benachrichtigungsdienstes angefasst).
+
+## Android-Manifest-Berechtigungen entschärft (C12/F20, App, 01.01.2027)
+
+- Geprüft und entfernt (beide im Code nachweislich ungenutzt):
+  `ACCESS_BACKGROUND_LOCATION` — das Cardio-Tracking läuft als
+  Foreground-Service (`AndroidSettings` mit `ForegroundNotificationConfig`;
+  `FOREGROUND_SERVICE`/`FOREGROUND_SERVICE_LOCATION` bleiben), Standort wird
+  nur während einer laufenden Aufzeichnung gelesen, kein
+  Hintergrund-Standortzugriff im Code. `SCHEDULE_EXACT_ALARM` — der
+  Benachrichtigungsdienst plant ausdrücklich ungenau
+  (`AndroidScheduleMode.inexactAllowWhileIdle`), exakte Alarme werden
+  nirgends angefordert.
+- Nur Manifest-Eingriff im Android-Overlay
+  (`platform-overlays/android/app/src/main/AndroidManifest.xml`), kein
+  Dart-Code betroffen.
+
+## i18n-Gerüst mit ARB/l10n (C10, App, 01.01.2027)
+
+- Gerüst angelegt, bewusst KEINE Vollübersetzung: `l10n.yaml`
+  (arb-dir `lib/l10n`, Vorlage `app_de.arb`, Ausgabe
+  `app_localizations.dart`, `nullable-getter: false`) plus
+  `lib/l10n/app_de.arb` und `lib/l10n/app_en.arb` mit je 30 Schlüsseln.
+  In der `pubspec.yaml` steht jetzt `flutter: generate: true`;
+  `flutter_localizations` (SDK) und `intl` waren bereits vorhanden, die
+  Lockfile ändert sich dadurch nicht. Die generierte Datei wird in der
+  CI bei `flutter pub get` per `flutter gen-l10n` erzeugt und ist über
+  `.gitignore` (`lib/l10n/app_localizations*.dart`) vom Repo
+  ausgenommen — keine handgeschriebene generierte Datei im Repo.
+- Eingehängt: `lib/main.dart` registriert `AppLocalizations.delegate`
+  plus die drei Global-Delegates und `supportedLocales: [de, en]`
+  (vorher nur `de` über `GlobalMaterialLocalizations.delegates`).
+  Zugriffsmuster wegen `nullable-getter: false` ohne `!`:
+  `AppLocalizations.of(context).<schluessel>` bzw. einmalig pro build()
+  als `final l10n = AppLocalizations.of(context);`.
+- Migriert (30 Schlüssel, rund 40 Verwendungsstellen): die fünf
+  Navigationsbeschriftungen der Shell (Rail und Bottom-Bar, inkl.
+  Kurzbeschriftung „Essen"), der Tooltip „Einstellungen öffnen"
+  (Shell-Rail und `EinstellungenAction`), die drei Tageszeit-Grüße und
+  der Namens-Ersatztext auf dem Start-Screen, Abschnitt „Letzte
+  Aktivität", im Training die Segmentwahl Kraft/Cardio, die
+  Kopf-Titel (Hub und Alt-Screen) und die Buttons „Training
+  fortsetzen/starten", „Neue Vorlage", „Plan erzeugen", in der
+  Ernährung der Kopf-Titel, „Essen erfassen", die Tagesnavigation
+  (Tooltips vorheriger/nächster Tag, „Zu heute springen"), die
+  Kopf-Titel von Vital und Statistiken (über die Nav-Schlüssel) sowie
+  in den Einstellungen der AppBar-Titel und alle sieben Gruppentitel.
+  Englisch ist für genau diese 30 Strings übersetzt, Deutsch bleibt
+  wortgleich der Bestandstext.
+- Test-Harness angepasst (kritischer Punkt): `pumpMitEinstellungen`
+  in `test/widget/test_harness.dart` baut die MaterialApp jetzt mit
+  denselben Delegates, `supportedLocales: [de, en]` und festem
+  `locale: Locale('de')`. Ohne das feste Locale würde die
+  Testumgebung auf en_US auflösen und die deutschen Text-Assertions
+  brechen; ohne die Delegates würde `AppLocalizations.of` in den
+  migrierten Screens fehlschlagen. Alle Screen-Tests laufen über
+  dieses Harness (auch der Integrationstest importiert es); die
+  wenigen Tests mit eigener MaterialApp (Akzent-Kreis,
+  Schlaf-Übersicht, Dialoge, Werte-Verlauf) bauen keine migrierten
+  Screens.
+- Ehrliche Bezifferung: Migriert sind 30 zentrale Strings. Hartkodiert
+  deutsch verbleiben per grobem grep rund 510 String-Literale an
+  typischen Label-Stellen (`Text(`, `titel:`, `label:`, `tooltip:`,
+  `beschreibung:`) allein in `lib/ui`, dazu interpolierte Texte,
+  Karten-/Dialoginhalte, Fehlermeldungen und Strings in `lib/core`,
+  `lib/data` und `lib/services` (Benachrichtigungen, Widget-Dienst,
+  Sprachausgabe). Die App ist damit zweisprachig lauffähig, aber
+  inhaltlich weiterhin fast vollständig deutsch.
+- Vorgehen für den Rest: bereichsweise in Folgepaketen migrieren
+  (zuerst gemeinsame Bausteine in `lib/ui/common.dart` und die
+  Karten der vier Hauptbereiche, dann Dialoge und Fehlermeldungen,
+  zuletzt Services mit eigenem Kontext-Problem: Benachrichtigungs-
+  und Widget-Texte laufen ohne BuildContext und brauchen eine
+  eigene Übergabe der Locale). Neue Strings ab jetzt nur noch als
+  ARB-Schlüssel anlegen. Sprachwahl in den Einstellungen ist nicht
+  Teil von C10; die App folgt der Gerätesprache (Fallback Deutsch).
+- Verifikation hier nur statisch (kein Flutter-SDK lokal): ARB-Dateien
+  als JSON geparst (30 = 30 Schlüssel, deckungsgleich), jede
+  Verwendung gegen die Schlüssel geprüft, `git diff --check` sauber.
+  `flutter analyze`/`flutter test` laufen in der CI; dort erzeugt
+  `flutter pub get` zuerst die Lokalisierung.
 
 ## Auth-Lebenszyklus (F6, Server, 01.01.2027)
 

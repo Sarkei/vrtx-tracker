@@ -7,12 +7,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/util.dart';
 import '../../data/db.dart';
+import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../common.dart';
 import '../einstellungen/einstellungen_action.dart';
 import '../shell.dart';
 import '../widgets/werte_verlauf.dart';
 import 'muskelkarte.dart';
+import 'pr_historie_karte.dart';
 import 'trainingslast_karte.dart';
 
 /// Ausschliesslich Trainingsauswertung. Garmin-Gesundheitswerte liegen in Vital.
@@ -45,10 +47,10 @@ class _StatistikScreenState extends ConsumerState<StatistikScreen> {
       body: SafeArea(
         child: VrtxPage(
           children: [
-            const VrtxSeitenKopf(
-              titel: 'Statistiken',
+            VrtxSeitenKopf(
+              titel: AppLocalizations.of(context).navStatistiken,
               beschreibung: 'Trainingseinheiten, Trainingszeit, Muskelgruppen und Wochenumfang im gewählten Zeitraum.',
-              aktion: EinstellungenAction(),
+              aktion: const EinstellungenAction(),
             ),
             Wrap(
               spacing: 8,
@@ -125,6 +127,10 @@ class _StatistikScreenState extends ConsumerState<StatistikScreen> {
                 ),
               ),
             ],
+            // PR-Historie (C6) ist zeitraumunabhängig (gesamte Historie)
+            // und steht deshalb außerhalb der Fenster-if/else oben.
+            const SizedBox(height: 12),
+            const PrHistorieKarte(),
           ],
         ),
       ),

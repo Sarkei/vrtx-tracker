@@ -6,6 +6,7 @@ import '../common.dart';
 import 'package:clock/clock.dart';
 
 import '../../core/util.dart';
+import '../../data/db.dart';
 import '../../state/app_state.dart';
 
 /// Verwaltung aktiver Verletzungen: je Eintrag Körperbereich, Zeitraum und
@@ -40,7 +41,7 @@ class VerletzungsKarte extends ConsumerWidget {
               trailing: IconButton(
                 tooltip: 'Verletzung beenden',
                 icon: const Icon(Icons.check),
-                onPressed: () => verletzungLoeschen(ref, v),
+                onPressed: () => _beendenMitUndo(context, ref, v),
               ),
             ),
           ListTile(
@@ -52,6 +53,27 @@ class VerletzungsKarte extends ConsumerWidget {
             onTap: () => _anlegen(context, ref),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Beendet die Verletzung per Soft-Delete und bietet per SnackBar ein
+  /// „Rückgängig" an (F15).
+  Future<void> _beendenMitUndo(
+    BuildContext context,
+    WidgetRef ref,
+    Verletzung v,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await verletzungLoeschen(ref, v);
+    messenger.showSnackBar(
+      SnackBar(
+        content: const Text('Verletzung beendet.'),
+        duration: const Duration(seconds: 5),
+        action: SnackBarAction(
+          label: 'Rückgängig',
+          onPressed: () => verletzungWiederherstellen(ref, v),
+        ),
       ),
     );
   }

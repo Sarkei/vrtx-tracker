@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:clock/clock.dart';
 
+import '../core/pr_verlauf.dart';
 import '../core/trainingslast.dart';
 import '../core/util.dart';
 import '../data/api.dart';
@@ -188,8 +189,12 @@ final sessionsVerlaufProvider = StreamProvider<List<WorkoutSession>>((ref) {
 });
 
 /// Trainingslast aus erledigten Sätzen nicht gelöschter Sessions.
-/// Der Satz-Stream liefert die Rohwerte; der Sessions-Provider liefert
-/// Startzeit und Löschstatus und invalidiert die Auswertung bei Änderungen.
+/// Der Sessions-Provider liefert Startzeit und Löschstatus und
+/// invalidiert die Auswertung bei Änderungen. F10: Geladen werden nur
+/// Sätze der Sessions im Auswertungsfenster [von, heute] (Filter über
+/// die Session-IDs, weil session_sets kein eigenes Datum trägt);
+/// trainingslastBerechnen wendet dasselbe Fenster ohnehin an und
+/// zählt die Ausschlüsse, das Ergebnis bleibt daher unverändert.
 final trainingslastProvider = StreamProvider.family<TrainingslastDaten, int>((
   ref,
   tage,
@@ -201,23 +206,72 @@ final trainingslastProvider = StreamProvider.family<TrainingslastDaten, int>((
   final jetzt = clock.now().toLocal();
   final heute = DateTime(jetzt.year, jetzt.month, jetzt.day);
   final von = heute.subtract(Duration(days: tage - 1));
-  return db.select(db.sessionSets).watch().map((sets) {
-    final sessionNachId = {for (final session in sessions) session.id: session};
+  final ende = heute.add(const Duration(days: 1));
+  // Dasselbe Fenster wie in trainingslastBerechnen (lokale Kalendertage,
+  // von/bis einschließlich): nur Sessions mit Start in [von, ende).
+  final fensterSessions = [
+    for (final session in sessions)
+      if (!session.startedAt.toLocal().isBefore(von) &&
+          session.startedAt.toLocal().isBefore(ende))
+        session,
+  ];
+  final sessionNachId = {
+    for (final session in fensterSessions) session.id: session,
+  };
+  final query = db.select(db.sessionSets);
+  if (sessionNachId.isEmpty) {
+    // Kein Treffer möglich; -1 ist keine vergebene Session-ID
+    // (autoIncrement ab 1). isIn mit leerer Liste wird vermieden.
+    query.where((t) => t.sessionId.equals(-1));
+  } else {
+    query.where((t) => t.sessionId.isIn(sessionNachId.keys));
+  }
+  return query.watch().map((sets) {
     return trainingslastBerechnen(
       [
         for (final satz in sets)
-          if (sessionNachId.containsKey(satz.sessionId))
-            TrainingslastSatz(
-              sessionId: satz.sessionId,
-              startedAt: sessionNachId[satz.sessionId]!.startedAt,
-              done: satz.done,
-              gewichtKg: satz.weightKg,
-              wiederholungen: satz.reps,
-            ),
+          TrainingslastSatz(
+            sessionId: satz.sessionId,
+            startedAt: sessionNachId[satz.sessionId]!.startedAt,
+            done: satz.done,
+            gewichtKg: satz.weightKg,
+            wiederholungen: satz.reps,
+          ),
       ],
       von: von,
       bis: heute,
     );
+  });
+});
+
+/// PR-Historien pro Übung (C6) aus allen nicht gelöschten Sessions.
+/// Wie bei der Trainingslast (C5) werden die Sätze in einer Abfrage über
+/// die Session-IDs geladen (session_sets trägt kein eigenes Datum; das
+/// Tagesdatum kommt aus startedAt der Session). Die Aggregation selbst
+/// liegt als reine Funktion in `pr_verlauf.dart`.
+final prHistorienProvider = StreamProvider<Map<String, PrHistorie>>((ref) {
+  final db = ref.watch(dbProvider);
+  final sessions =
+      ref.watch(sessionsVerlaufProvider).valueOrNull ??
+      const <WorkoutSession>[];
+  final sessionNachId = {for (final session in sessions) session.id: session};
+  final query = db.select(db.sessionSets);
+  if (sessionNachId.isEmpty) {
+    query.where((t) => t.sessionId.equals(-1));
+  } else {
+    query.where((t) => t.sessionId.isIn(sessionNachId.keys));
+  }
+  return query.watch().map((sets) {
+    return prHistorienBerechnen([
+      for (final satz in sets)
+        PrSatzEintrag(
+          uebung: satz.exercise,
+          startedAt: sessionNachId[satz.sessionId]!.startedAt,
+          done: satz.done,
+          gewichtKg: satz.weightKg,
+          wiederholungen: satz.reps,
+        ),
+    ]);
   });
 });
 
@@ -1060,6 +1114,28 @@ Future<void> supplementLoeschen(WidgetRef ref, Supplement supplement) async {
   await db.tombstone('supplement', supplement.clientId);
 }
 
+/// Kehrt [supplementLoeschen] um (Undo, F15): Eintrag wird wieder aktiv,
+/// der Tombstone entfällt und der Stand wird als unsynchronisiert markiert.
+Future<void> supplementWiederherstellen(
+  WidgetRef ref,
+  Supplement supplement,
+) async {
+  final db = ref.read(dbProvider);
+  await db.transaction(() async {
+    await (db.update(
+      db.supplements,
+    )..where((t) => t.id.equals(supplement.id))).write(
+      SupplementsCompanion(
+        deletedAt: const Value(null),
+        aktiv: const Value(true),
+        synced: const Value(false),
+        updatedAt: Value(clock.now()),
+      ),
+    );
+    await db.tombstoneEntfernen('supplement', supplement.clientId);
+  });
+}
+
 Future<void> supplementLogSetzen(
   WidgetRef ref, {
   required Supplement supplement,
@@ -1193,6 +1269,27 @@ Future<void> verletzungLoeschen(WidgetRef ref, Verletzung verletzung) async {
   await db.tombstone('verletzung', verletzung.clientId);
 }
 
+/// Kehrt [verletzungLoeschen] um (Undo, F15): Eintrag wird wieder aktiv,
+/// der Tombstone entfällt und der Stand wird als unsynchronisiert markiert.
+Future<void> verletzungWiederherstellen(
+  WidgetRef ref,
+  Verletzung verletzung,
+) async {
+  final db = ref.read(dbProvider);
+  await db.transaction(() async {
+    await (db.update(
+      db.verletzungen,
+    )..where((t) => t.id.equals(verletzung.id))).write(
+      VerletzungenCompanion(
+        deletedAt: const Value(null),
+        synced: const Value(false),
+        updatedAt: Value(clock.now()),
+      ),
+    );
+    await db.tombstoneEntfernen('verletzung', verletzung.clientId);
+  });
+}
+
 /* -------------------------------------------------------- Muskelkarte */
 
 final muskelkarteProvider = StreamProvider.family<Map<String, int>, int>((
@@ -1200,25 +1297,55 @@ final muskelkarteProvider = StreamProvider.family<Map<String, int>, int>((
   tage,
 ) {
   final db = ref.watch(dbProvider);
-  return db.select(db.sessionSets).watch().asyncMap((_) async {
-    final von = clock.now().subtract(Duration(days: tage - 1));
-    final sessionen =
-        await (db.select(db.workoutSessions)..where(
-              (t) =>
-                  t.deletedAt.isNull() & t.startedAt.isBiggerOrEqualValue(von),
-            ))
-            .get();
+  final sessions =
+      ref.watch(sessionsVerlaufProvider).valueOrNull ??
+      const <WorkoutSession>[];
+  // Fenster wie bisher: nicht gelöschte Sessions mit Start ab
+  // jetzt - (tage - 1) Tage, ohne Obergrenze. Drift speichert DateTime
+  // sekundengenau; der auf die Sekunde abgerundete Fensterbeginn trifft
+  // daher dieselben Sessions wie der bisherige SQL-Vergleich.
+  final vonRoh = clock.now().subtract(Duration(days: tage - 1));
+  final von = DateTime.fromMillisecondsSinceEpoch(
+    (vonRoh.millisecondsSinceEpoch ~/ 1000) * 1000,
+  );
+  // Aufsteigende Session-ID wie bei der bisherigen ungeordneten
+  // Sessions-Abfrage (Rowid-Reihenfolge), damit die Einfügereihenfolge
+  // der Gruppen und damit die UI-Reihenfolge bei Gleichstand gleich
+  // bleibt.
+  final fensterSessions = [
+    for (final session in sessions)
+      if (!session.startedAt.isBefore(von)) session,
+  ]..sort((a, b) => a.id.compareTo(b.id));
+  final query = db.select(db.sessionSets);
+  if (fensterSessions.isEmpty) {
+    // Kein Treffer möglich; -1 ist keine vergebene Session-ID
+    // (autoIncrement ab 1). isIn mit leerer Liste wird vermieden.
+    query.where((t) => t.sessionId.equals(-1));
+  } else {
+    // F10: Alle erledigten Sätze des Fensters in EINER Abfrage statt
+    // einer Abfrage je Session (vorher N+1).
+    query.where(
+      (t) =>
+          t.sessionId.isIn(fensterSessions.map((s) => s.id)) &
+          t.done.equals(true),
+    );
+  }
+  return query.watch().asyncMap((saetze) async {
     final gruppen = <String, int>{};
-    if (sessionen.isEmpty) return gruppen;
+    if (saetze.isEmpty) return gruppen;
     final uebungen = await db.select(db.exercises).get();
     final nameZuGruppe = {
       for (final u in uebungen) u.name.toLowerCase(): u.muscleGroup,
     };
-    for (final s in sessionen) {
-      final saetze = await (db.select(
-        db.sessionSets,
-      )..where((t) => t.sessionId.equals(s.id) & t.done.equals(true))).get();
-      for (final satz in saetze) {
+    // Zählung in der bisherigen Reihenfolge: Sessions aufsteigend,
+    // innerhalb der Session die Sätze in Abfrage Reihenfolge (der
+    // gefilterte Gesamtzug behält je Session die bisherige Reihenfolge).
+    final saetzeNachSession = <int, List<SessionSet>>{};
+    for (final satz in saetze) {
+      saetzeNachSession.putIfAbsent(satz.sessionId, () => []).add(satz);
+    }
+    for (final s in fensterSessions) {
+      for (final satz in saetzeNachSession[s.id] ?? const <SessionSet>[]) {
         final gruppe = nameZuGruppe[satz.exercise.toLowerCase()] ?? 'Sonstiges';
         gruppen[gruppe] = (gruppen[gruppe] ?? 0) + 1;
       }

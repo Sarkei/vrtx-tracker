@@ -5,6 +5,69 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
 
 ## [Unreleased]
 
+## [2.2.0] - 01.01.2027
+
+### Neu
+- Sync-Konfliktregeln (F7): Eingehende Updates gewinnen nur, wenn sie neuer
+  sind; Tombstones verhindern, dass alte Pushes gelöschte Datensätze
+  wiederbeleben — serverseitig und im neuen Pull-Client der App gespiegelt.
+- Daten-Wiederherstellung in der App (F4/C1): „Daten wiederherstellen“ in den
+  Einstellungen lädt den Serverstand per Pull-Endpunkt (`GET /api/sync/pull`)
+  und spielt ihn mit denselben Konfliktregeln lokal ein.
+- Konto-Bereich in den Einstellungen (C2): Passwort ändern, Datenexport
+  (`GET /api/konto/export`, per Zwischenablage) und Konto löschen
+  (`DELETE /api/konto`, mit Passwort-Bestätigung) gegen die neuen
+  Server-Endpunkte.
+- Lokales JSON-Backup ohne Server (C3): Export/Import im Pull-Format plus
+  GPX-Export für Routen und Aktivitäten (jeweils per Zwischenablage).
+- Undo statt Bestätigungsdialog (F15/C4): „Rückgängig“-SnackBar an den
+  zentralen Lösch-Stellen (Tagebuch, Cardio-Pläne, Verletzungen,
+  Supplemente).
+- PR-Historie pro Übung mit Verlaufsgrafik in der Statistik und
+  Scheibenrechner in beiden Trainings-Playern (C6).
+- Einkaufsliste aus Rezepten (C7): Zutaten werden aggregiert und sind
+  abhakbar; Persistenz lokal (SharedPreferences).
+- Intervallfasten-Timer (C8): 16:8/18:6/20:4 mit Start/Stopp, Fortschritt
+  und lokaler Persistenz.
+- i18n-Gerüst (C10): ARB/l10n mit Deutsch und Englisch; 30 zentrale Strings
+  (Navigation, Start, Training, Ernährung, Einstellungen) sind migriert,
+  der Rest bleibt vorerst Deutsch.
+- Auth-Lebenszyklus (F6): rotierende, serverseitig gehashte Refresh-Tokens,
+  Token-Version pro Nutzer (Passwortwechsel entwertet Access-Tokens),
+  eigener ENCRYPTION_KEY mit Abwärtskompatibilität für Bestandstokens,
+  JWT_SECRET-Mindestlänge 32 wird beim Start erzwungen.
+- Vision-Kostenlimits (F12): eigenes Limit von 10 Anfragen/Minute (IP und
+  Nutzer) für Foto- und KFA-Analyse.
+
+### Geändert
+- Server-Schema 7 (Refresh-Tokens/Tombstone-Abgleich, additiv) und
+  Drift-Schema 7 (Indizes für Satz-Abfragen, additiv).
+- Keine Standard-Server-Domain mehr in der App (F3): Ohne eigene URL in den
+  Einstellungen kontaktiert die App keinen Server.
+- Performance (F10/C5): Trainingslast- und Muskelkarten-Provider arbeiten
+  mit Datumsfenster und Session-Filter statt Vollscan.
+- GPS-Tracking (F8/F21): Fehler-Banner bei Positionsfehlern, Stream wird
+  bei Pause beendet statt gepuffert, Distanz inkrementell, sportart-
+  spezifische GPS-Filter (Rad 100, Lauf 40, Wandern 20 km/h).
+- Login-Timing (F13): Dummy-bcrypt-Vergleich bei unbekannten Konten gegen
+  Nutzer-Enumeration.
+- Android-Manifest (F20/C12): Ungenutzte Berechtigungen
+  ACCESS_BACKGROUND_LOCATION und SCHEDULE_EXACT_ALARM entfernt (Tracking
+  läuft als Foreground-Service, Benachrichtigungen sind ungenau geplant).
+- Dependabot für npm, pub und GitHub Actions eingerichtet (F17).
+
+### Verifikation
+- Server: 133/133 Tests, TypeScript-Check sauber, Postgres-Checks in der CI
+  grün.
+- App: GitHub-Actions-CI (flutter analyze + 390 Tests) für den finalen
+  Stand grün. Die neuen App-Funktionen sind CI-getestet, aber noch nicht
+  auf einem echten Gerät geprüft.
+- Offen: Health-Connect-Anbindung (C9, braucht einen lokalen
+  `flutter pub get`-Lauf für die Lockdatei), God-Datei-Umbau app_state.dart
+  (C11, bewusst zurückgestellt), Strava-Anbindung (braucht API-Zugangsdaten
+  des Nutzers), Passwort-Reset per E-Mail (kein Mailversand vorhanden;
+  Zurücksetzen nur per NAS-Administration).
+
 ## [2.1.0] - 31.12.2026
 
 ### Neu

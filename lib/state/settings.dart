@@ -60,6 +60,11 @@ class Einstellungen {
   final bool urlaubsModus;
   final bool garminHistorieGeladen;
 
+  /// Serverzeit (`serverZeit`) des letzten erfolgreichen Sync-Pulls (F4).
+  /// Leer, solange noch kein Pull lief; dient als `seit`-Wert des nächsten
+  /// inkrementellen Pulls.
+  final String letzterPullSeit;
+
   const Einstellungen({
     this.initialisiert = false,
     this.serverUrl = '',
@@ -85,6 +90,7 @@ class Einstellungen {
     this.erinnereWasser = false,
     this.urlaubsModus = false,
     this.garminHistorieGeladen = false,
+    this.letzterPullSeit = '',
   });
 
   String get displayName => profil.displayName;
@@ -126,6 +132,7 @@ class Einstellungen {
     bool? erinnereWasser,
     bool? urlaubsModus,
     bool? garminHistorieGeladen,
+    String? letzterPullSeit,
   }) {
     return Einstellungen(
       initialisiert: initialisiert ?? this.initialisiert,
@@ -158,6 +165,7 @@ class Einstellungen {
       urlaubsModus: urlaubsModus ?? this.urlaubsModus,
       garminHistorieGeladen:
           garminHistorieGeladen ?? this.garminHistorieGeladen,
+      letzterPullSeit: letzterPullSeit ?? this.letzterPullSeit,
     );
   }
 }
@@ -293,6 +301,7 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
       erinnereWasser: _prefs.getBool('erinnere_wasser') ?? false,
       urlaubsModus: _prefs.getBool('urlaubs_modus') ?? false,
       garminHistorieGeladen: _prefs.getBool('garmin_historie_geladen') ?? false,
+      letzterPullSeit: _prefs.getString('letzter_pull_seit') ?? '',
     );
 
     if (modus == AuthModus.lokal) {
@@ -386,6 +395,7 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
       _prefs.setBool('urlaubs_modus', neu.urlaubsModus),
       _prefs.setString('makro_style', neu.profil.makroStyle),
       _prefs.setBool('garmin_historie_geladen', neu.garminHistorieGeladen),
+      _prefs.setString('letzter_pull_seit', neu.letzterPullSeit),
     ]);
     if (neu.authModus == AuthModus.lokal) {
       await _lokalProfilSichern(neu);
@@ -592,6 +602,13 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
     await speichern(state.kopie(profilSyncAusstehend: false));
   }
 
+  /// Merkt sich die Serverzeit eines erfolgreichen Pulls als `seit`-Wert
+  /// für den nächsten inkrementellen Pull (F4).
+  Future<void> pullSeitSpeichern(String serverZeit) async {
+    if (serverZeit.isEmpty || serverZeit == state.letzterPullSeit) return;
+    await speichern(state.kopie(letzterPullSeit: serverZeit));
+  }
+
   Future<void> abmelden() async {
     if (state.authModus == AuthModus.lokal) {
       await _lokalProfilSichern(state);
@@ -608,6 +625,9 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
         garminProfilVorschlag: null,
         garminProfilVorschauFehler: false,
         profilSyncAusstehend: false,
+        // Der Pull-Stand gehört zum alten Konto/Server; ein neues Konto
+        // startet mit einem vollständigen Pull.
+        letzterPullSeit: '',
       ),
     );
   }

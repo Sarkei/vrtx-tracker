@@ -8,6 +8,7 @@ import 'package:clock/clock.dart';
 import '../../core/util.dart';
 import '../../data/api.dart';
 import '../../data/db.dart';
+import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/dienste.dart';
 import '../../state/settings.dart';
@@ -305,10 +306,10 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
           onRefresh: _aktualisieren,
           child: VrtxPage(
             children: [
-              const VrtxSeitenKopf(
-                titel: 'Vital',
+              VrtxSeitenKopf(
+                titel: AppLocalizations.of(context).navVital,
                 beschreibung: 'Alle Garmin-Tagesdaten mit Vollbilddetails und Historien. Eigene Messungen bleiben ein separater Bereich.',
-                aktion: EinstellungenAction(),
+                aktion: const EinstellungenAction(),
               ),
               if (_status != null)
                 Padding(

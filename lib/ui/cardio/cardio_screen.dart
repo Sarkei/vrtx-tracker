@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/backup.dart';
 import '../../core/calc.dart';
 import '../../core/util.dart';
 import '../../data/db.dart';
@@ -51,26 +55,8 @@ Future<void> _planAktionen(
     return;
   }
   if (aktion != 'delete') return;
-  final bestaetigt = await showDialog<bool>(
-    context: context,
-    builder: (context) => VrtxAlertDialog(
-      title: const Text('Cardio-Plan löschen?'),
-      content: Text(
-        '„${plan.name}“ wird als gelöscht markiert und synchronisiert. Aufgezeichnete Aktivitäten bleiben erhalten.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Abbrechen'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Plan löschen'),
-        ),
-      ],
-    ),
-  );
-  if (bestaetigt != true) return;
+  // F15: Direkt per Soft-Delete löschen, statt Bestätigungsdialog eine
+  // SnackBar mit „Rückgängig" zeigen.
   try {
     final db = ref.read(dbProvider);
     await (db.update(db.cardioPlans)..where((t) => t.id.equals(plan.id))).write(
@@ -87,7 +73,34 @@ Future<void> _planAktionen(
         const SnackBar(content: Text('Der Plan konnte nicht gelöscht werden.')),
       );
     }
+    return;
   }
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text('„${plan.name}“ gelöscht.'),
+      duration: const Duration(seconds: 5),
+      action: SnackBarAction(
+        label: 'Rückgängig',
+        onPressed: () => unawaited(_planWiederherstellen(ref, plan)),
+      ),
+    ),
+  );
+}
+
+/// Kehrt das Soft-Delete eines Cardio-Plans um (Undo, F15): deletedAt wird
+/// zurückgesetzt und der Stand als unsynchronisiert markiert, damit der Plan
+/// beim nächsten Push wieder als normaler Plan hochgeht.
+Future<void> _planWiederherstellen(WidgetRef ref, CardioPlan plan) async {
+  final db = ref.read(dbProvider);
+  await (db.update(db.cardioPlans)..where((t) => t.id.equals(plan.id))).write(
+    CardioPlansCompanion(
+      deletedAt: const Value(null),
+      updatedAt: Value(clock.now()),
+      synced: const Value(false),
+    ),
+  );
+  unawaited(pushUngesichert(ref));
 }
 
 class CardioScreen extends ConsumerWidget {
@@ -346,17 +359,48 @@ class _DetailScreen extends ConsumerWidget {
 
   const _DetailScreen(this.aktivitaet);
 
+  /// GPX-Export (C3) aus dem aufgezeichneten Track der Aktivität; der
+  /// GPX-Text geht wie die übrigen Exporte in die Zwischenablage.
+  Future<void> _gpxKopieren(BuildContext context) async {
+    final punkte = punkteAusTrack(aktivitaet.trackJson);
+    if (punkte.length < 2) return;
+    final name =
+        '${cardioTypNamen[aktivitaet.typ] ?? aktivitaet.typ} '
+        '${aktivitaet.startedAt.day}.${aktivitaet.startedAt.month}.${aktivitaet.startedAt.year}';
+    await Clipboard.setData(
+      ClipboardData(text: gpxAusPunkten(name: name, punkte: punkte)),
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'GPX in die Zwischenablage kopiert. Füge den Inhalt in eine Datei mit der Endung .gpx ein.',
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dauer = aktivitaet.dauerS;
     final distanz = aktivitaet.distanzM;
     final sekKm = paceSekProKm(dauerSek: dauer, distanzM: distanz);
     final konto = ref.watch(einstellungenProvider).authModus.istKonto;
+    final hatTrack = punkteAusTrack(aktivitaet.trackJson).length >= 2;
 
     return Scaffold(
       key: const Key('cardio_detail_page'),
       appBar: AppBar(
         title: Text(cardioTypNamen[aktivitaet.typ] ?? aktivitaet.typ),
+        actions: [
+          IconButton(
+            key: const Key('cardio_gpx_export'),
+            tooltip: 'Als GPX kopieren',
+            onPressed: hatTrack ? () => _gpxKopieren(context) : null,
+            icon: const Icon(Icons.file_download_outlined),
+          ),
+        ],
       ),
       body: SafeArea(
         child: VrtxPage(

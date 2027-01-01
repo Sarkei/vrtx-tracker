@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/util.dart';
+import '../l10n/app_localizations.dart';
 import '../services/widget_dienst.dart';
 import '../state/app_state.dart';
 import '../state/dienste.dart';
@@ -38,17 +39,41 @@ class _AppShellState extends ConsumerState<AppShell> {
     StatistikScreen(),
   ];
 
-  static const _eintraege = [
-    (Icons.space_dashboard_outlined, Icons.space_dashboard, 'Start', 'Start'),
+  // Die Beschriftungen kommen aus AppLocalizations (C10) und werden deshalb
+  // erst im build() aus dem Context gelesen, nicht mehr als const-Liste.
+  List<(IconData, IconData, String, String)> _eintraege(
+    AppLocalizations l10n,
+  ) => [
+    (
+      Icons.space_dashboard_outlined,
+      Icons.space_dashboard,
+      l10n.navStart,
+      l10n.navStart,
+    ),
     (
       Icons.fitness_center_outlined,
       Icons.fitness_center,
-      'Training',
-      'Training',
+      l10n.navTraining,
+      l10n.navTraining,
     ),
-    (Icons.restaurant_outlined, Icons.restaurant, 'Ernährung', 'Essen'),
-    (Icons.monitor_heart_outlined, Icons.monitor_heart, 'Vital', 'Vital'),
-    (Icons.insights_outlined, Icons.insights, 'Statistiken', 'Statistiken'),
+    (
+      Icons.restaurant_outlined,
+      Icons.restaurant,
+      l10n.navErnaehrung,
+      l10n.navErnaehrungKurz,
+    ),
+    (
+      Icons.monitor_heart_outlined,
+      Icons.monitor_heart,
+      l10n.navVital,
+      l10n.navVital,
+    ),
+    (
+      Icons.insights_outlined,
+      Icons.insights,
+      l10n.navStatistiken,
+      l10n.navStatistiken,
+    ),
   ];
 
   Timer? _liveTakt;
@@ -154,6 +179,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
     final breite = MediaQuery.sizeOf(context).width;
     final breit = breite >= 900;
+    final l10n = AppLocalizations.of(context);
+    final eintraege = _eintraege(l10n);
     return Scaffold(
       body: Column(
         children: [
@@ -174,7 +201,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                       child: VrtxWortmarke(kompakt: true),
                     ),
                     destinations: [
-                      for (final (icon, selectedIcon, titel, _) in _eintraege)
+                      for (final (icon, selectedIcon, titel, _) in eintraege)
                         NavigationRailDestination(
                           icon: Icon(icon),
                           selectedIcon: Icon(selectedIcon),
@@ -188,7 +215,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                           padding: const EdgeInsets.only(bottom: 16),
                           child: IconButton(
                             key: const Key('rail_einstellungen_action'),
-                            tooltip: 'Einstellungen öffnen',
+                            tooltip: l10n.einstellungenOeffnen,
                             onPressed: () => einstellungenOeffnen(context),
                             icon: const Icon(Icons.settings_outlined),
                           ),
@@ -232,7 +259,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                     })
                   : null,
               destinations: [
-                for (final (icon, selectedIcon, titel, kurz) in _eintraege)
+                for (final (icon, selectedIcon, titel, kurz) in eintraege)
                   NavigationDestination(
                     icon: Icon(icon),
                     selectedIcon: Icon(selectedIcon),

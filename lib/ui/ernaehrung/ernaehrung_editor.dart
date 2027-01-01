@@ -12,6 +12,7 @@ import '../../core/recipe_scaling.dart';
 import '../../data/db.dart';
 import '../../state/app_state.dart';
 import '../common.dart';
+import 'einkaufsliste_screen.dart';
 import 'rezept_editor_screen.dart';
 
 Future<void> diaryEntryBearbeiten(
@@ -53,29 +54,17 @@ Future<void> diaryEntryBearbeiten(
   }
 }
 
+/// Löscht den Eintrag direkt per Soft-Delete und bietet statt eines
+/// Bestätigungsdialogs eine SnackBar mit „Rückgängig" an (F15).
 Future<void> diaryEntryLoeschen(
   BuildContext context,
   WidgetRef ref,
   DiaryEntry eintrag,
 ) async {
-  final bestaetigt = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => VrtxAlertDialog(
-      title: const Text('Eintrag löschen?'),
-      content: Text('„${eintrag.name}“ wird aus dem Tagebuch entfernt.'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('Abbrechen'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('Löschen'),
-        ),
-      ],
-    ),
-  );
-  if (bestaetigt != true || !context.mounted) return;
+  // Messenger VOR der async-Lücke sichern: Nach dem Soft-Delete baut der
+  // Stream den Screen neu auf; ein erst danach per context gesuchter
+  // Messenger kann ins Leere laufen und die Undo-SnackBar ginge verloren.
+  final messenger = ScaffoldMessenger.of(context);
   final db = ref.read(dbProvider);
   final jetzt = clock.now();
   await db.transaction(() async {
@@ -89,6 +78,40 @@ Future<void> diaryEntryLoeschen(
       ),
     );
     await db.tombstone('diary', eintrag.clientId);
+  });
+  unawaited(pushUngesichert(ref));
+  messenger.showSnackBar(
+    SnackBar(
+      content: Text('„${eintrag.name}“ gelöscht.'),
+      duration: const Duration(seconds: 5),
+      action: SnackBarAction(
+        label: 'Rückgängig',
+        onPressed: () => unawaited(diaryEntryWiederherstellen(ref, eintrag)),
+      ),
+    ),
+  );
+}
+
+/// Kehrt [diaryEntryLoeschen] um (Undo, F15): deletedAt wird zurückgesetzt,
+/// der Tombstone entfernt und der Stand als unsynchronisiert markiert, damit
+/// der Eintrag beim nächsten Push wieder als normaler Eintrag hochgeht.
+Future<void> diaryEntryWiederherstellen(
+  WidgetRef ref,
+  DiaryEntry eintrag,
+) async {
+  final db = ref.read(dbProvider);
+  final jetzt = clock.now();
+  await db.transaction(() async {
+    await (db.update(
+      db.diaryEntries,
+    )..where((t) => t.id.equals(eintrag.id))).write(
+      DiaryEntriesCompanion(
+        deletedAt: const Value(null),
+        updatedAt: Value(jetzt),
+        synced: const Value(false),
+      ),
+    );
+    await db.tombstoneEntfernen('diary', eintrag.clientId);
   });
   unawaited(pushUngesichert(ref));
 }
@@ -632,14 +655,27 @@ class MahlzeitenVorlagenBereich extends ConsumerWidget {
           'Rezepte und Mahlzeitenvorlagen',
           beschreibung: 'Rezepte bearbeiten, Portionen skalieren und vollständig auf das ausgewählte Datum anwenden.',
         ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton.tonalIcon(
-            key: const Key('rezept_neu'),
-            onPressed: () => _editor(context, ref),
-            icon: const Icon(Icons.add),
-            label: const Text('Neues Rezept'),
-          ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            FilledButton.tonalIcon(
+              key: const Key('rezept_neu'),
+              onPressed: () => _editor(context, ref),
+              icon: const Icon(Icons.add),
+              label: const Text('Neues Rezept'),
+            ),
+            FilledButton.tonalIcon(
+              key: const Key('einkaufsliste_oeffnen'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const EinkaufslisteScreen(),
+                ),
+              ),
+              icon: const Icon(Icons.shopping_cart_outlined),
+              label: const Text('Einkaufsliste'),
+            ),
+          ],
         ),
         const SizedBox(height: 8),
         ...vorlagen.when(

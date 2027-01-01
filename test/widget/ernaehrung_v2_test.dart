@@ -130,14 +130,14 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       await tester.tap(loeschen);
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(VrtxAlertDialog),
-          matching: find.widgetWithText(FilledButton, 'Löschen'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      // Kein pumpAndSettle: Die Undo-SnackBar läuft nach 5 s ab, und
+      // Settle würde die Fake-Zeit durch Stream-Neuaufbauten darüber
+      // hinwegziehen. Nur die Einblend-Animation abwarten.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      // F15: Kein Bestätigungsdialog mehr – der Eintrag wird direkt per
+      // Soft-Delete gelöscht und per SnackBar-Undo wiederherstellbar.
+      expect(find.byType(VrtxAlertDialog), findsNothing);
       expect(
         (await db.select(db.diaryEntries).getSingle()).deletedAt,
         isNotNull,
@@ -146,6 +146,38 @@ void main() {
         (await db.select(db.syncTombstones).getSingle()).entityType,
         'diary',
       );
+      // Vor der Undo-SnackBar stehen zwei andere SnackBars in der
+      // Warteschlange des ScaffoldMessenger („Eintrag hinzugefügt.“ und
+      // „Eintrag aktualisiert.“, je 4 s Standarddauer) — sie wird erst
+      // aktiv, wenn beide abgelaufen sind. Deshalb in 100-ms-Schritten
+      // Fake-Zeit pumpen, bis die Undo-Beschriftung im Baum steht
+      // (Diagnose per CI-Log: sie erscheint nach gut 8 s Fake-Zeit).
+      var undoSichtbar = false;
+      for (var i = 0; i < 150 && !undoSichtbar; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        undoSichtbar = find.text('Rückgängig').evaluate().isNotEmpty;
+      }
+      expect(find.text('Rückgängig'), findsOneWidget);
+
+      // Einblend-Animation erst auslaufen lassen: Direkt nach dem
+      // Einhängen steht die Beschriftung zwar im Baum, ist aber noch
+      // nicht an ihrer Endposition hit-testbar (CI-Warnung geprüft).
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Rückgängig'));
+      await tester.pumpAndSettle();
+      // Das Wiederherstellen läuft asynchron (Drift-Isolate) weiter:
+      // per Pump-Schleife warten, bis deletedAt zurückgesetzt ist.
+      var wiederhergestellt = false;
+      for (var i = 0; i < 50 && !wiederhergestellt; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        wiederhergestellt =
+            (await db.select(db.diaryEntries).getSingle()).deletedAt == null;
+      }
+      expect(
+        (await db.select(db.diaryEntries).getSingle()).deletedAt,
+        isNull,
+      );
+      expect(await db.select(db.syncTombstones).get(), isEmpty);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
@@ -216,7 +248,10 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.pageBack();
+      // Statt tester.pageBack(): Die gepushte Route wird direkt per
+      // Navigator geschlossen (pageBack fand in der CI keinen
+      // BackButton-Widget-Typ, obwohl die Route regulär gepusht ist).
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
