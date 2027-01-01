@@ -640,6 +640,21 @@ Datum: 31.12.2026.
   (bewusst: nur Hinweis in der Karte, keine Berechtigungs-/
   Planungslogik des Benachrichtigungsdienstes angefasst).
 
+## Android-Manifest-Berechtigungen entschärft (C12/F20, App, 01.01.2027)
+
+- Geprüft und entfernt (beide im Code nachweislich ungenutzt):
+  `ACCESS_BACKGROUND_LOCATION` — das Cardio-Tracking läuft als
+  Foreground-Service (`AndroidSettings` mit `ForegroundNotificationConfig`;
+  `FOREGROUND_SERVICE`/`FOREGROUND_SERVICE_LOCATION` bleiben), Standort wird
+  nur während einer laufenden Aufzeichnung gelesen, kein
+  Hintergrund-Standortzugriff im Code. `SCHEDULE_EXACT_ALARM` — der
+  Benachrichtigungsdienst plant ausdrücklich ungenau
+  (`AndroidScheduleMode.inexactAllowWhileIdle`), exakte Alarme werden
+  nirgends angefordert.
+- Nur Manifest-Eingriff im Android-Overlay
+  (`platform-overlays/android/app/src/main/AndroidManifest.xml`), kein
+  Dart-Code betroffen.
+
 ## Auth-Lebenszyklus (F6, Server, 01.01.2027)
 
 - Refresh-Tokens in `server/src/refresh-tokens.ts`: Login/Register (alle
