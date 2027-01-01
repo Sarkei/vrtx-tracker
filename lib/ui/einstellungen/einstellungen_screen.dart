@@ -14,6 +14,7 @@ import '../../state/backup_sync.dart';
 import '../../state/dienste.dart';
 import '../../state/pull_sync.dart';
 import '../../services/benachrichtigungen.dart';
+import '../../services/teilen.dart';
 import '../../state/settings.dart';
 
 import 'akzent_karte.dart';
@@ -163,11 +164,25 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
 
   Future<void> _backupErstellen() => _ausfuehren(() async {
     final json = await backupExportieren(ref);
-    // Wie beim Konto-Export (C2) gibt es kein Share-/Datei-Muster im
-    // Projekt; das lokale Backup geht deshalb in die Zwischenablage.
-    await Clipboard.setData(ClipboardData(text: json));
     final anzahl = backupDatensatzAnzahl(backupParsen(json).daten);
     final groesseKb = (json.length / 1024).toStringAsFixed(1);
+    // Paket 2.3: Primär über das System-Teilen-Menü als Datei teilen;
+    // die Zwischenablage bleibt der Fallback (z. B. Desktop ohne
+    // Teilen-Implementierung).
+    final geteilt = await dateiTeilen(
+      inhalt: json,
+      dateiname: backupDateiname(DateTime.now()),
+      mimeTyp: 'application/json',
+      betreff: 'VRTX Backup',
+    );
+    if (geteilt) {
+      _zeigeStatus(
+        VrtxStatusArt.erfolg,
+        'Backup erstellt ($anzahl Datensätze, $groesseKb KB) und zum Teilen geöffnet. Speichere die Datei an einem sicheren Ort.',
+      );
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: json));
     _zeigeStatus(
       VrtxStatusArt.erfolg,
       'Backup erstellt und in die Zwischenablage kopiert ($anzahl Datensätze, $groesseKb KB). Füge den Inhalt in eine Textdatei ein und bewahre sie auf, um das Backup zu sichern.',
@@ -409,8 +424,21 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
       );
     }
     final export = await api.kontoExport();
-    // Es gibt im Projekt kein Share-/Datei-Muster (kein share_plus o. ä.);
-    // der Export geht deshalb als Fallback in die Zwischenablage.
+    // Paket 2.3: Primär als Datei über das Teilen-Menü; Zwischenablage
+    // bleibt Fallback.
+    final geteilt = await dateiTeilen(
+      inhalt: export.inhalt,
+      dateiname: export.dateiname,
+      mimeTyp: 'application/json',
+      betreff: 'VRTX Export',
+    );
+    if (geteilt) {
+      _zeigeStatus(
+        VrtxStatusArt.erfolg,
+        'Export ${export.dateiname} wurde erstellt und zum Teilen geöffnet. Speichere die Datei, um den Export aufzubewahren.',
+      );
+      return;
+    }
     await Clipboard.setData(ClipboardData(text: export.inhalt));
     _zeigeStatus(
       VrtxStatusArt.erfolg,
@@ -1143,7 +1171,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Sichert alle Daten dieses Geräts als JSON — ohne Konto und ohne Server, auch im reinen Lokalmodus. Das Backup wird in die Zwischenablage kopiert; füge den Inhalt in eine Textdatei ein und bewahre sie auf. Zum Wiederherstellen kopierst du den Dateiinhalt wieder in die Zwischenablage. Nicht enthalten sind Trainingspläne, die Übungsbibliothek und Einstellungen (wie beim Server-Export).',
+                'Sichert alle Daten dieses Geräts als JSON — ohne Konto und ohne Server, auch im reinen Lokalmodus, einschließlich Trainingsplänen, Übungsbibliothek und Einstellungen (ohne Zugangsdaten). Das Backup wird als Datei über das Teilen-Menü angeboten; ohne Teilen-Funktion geht es in die Zwischenablage. Zum Wiederherstellen kopierst du den Dateiinhalt in die Zwischenablage.',
               ),
               const SizedBox(height: 12),
               Wrap(
