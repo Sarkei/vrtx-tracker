@@ -146,7 +146,7 @@ export async function verarbeiteUserJobs(
   if (userId === undefined) return { verarbeitet: 0, fehler: 0, nichtVerfuegbar: 0 };
   const enc = (t.rows[0] as { tokens_enc?: string } | undefined)?.tokens_enc;
   if (typeof enc !== 'string') return { verarbeitet: 0, fehler: 0, nichtVerfuegbar: 0 };
-  let tokensJson = entschluesseln(enc, konfig.jwtSecret);
+  let tokensJson = entschluesseln(enc, konfig.jwtSecret, konfig.encryptionKey);
   const client = clientAusTokens(tokensJson);
   const dienst = new Garmin(client);
   const jobs = await db.query(
@@ -187,7 +187,7 @@ export async function verarbeiteUserJobs(
   const neu = client.getTokens();
   if (neu) {
     const json = JSON.stringify(neu);
-    if (json !== tokensJson) await tokensSpeichern(db, userId, json, konfig.jwtSecret);
+    if (json !== tokensJson) await tokensSpeichern(db, userId, json, konfig.jwtSecret, konfig.encryptionKey);
   }
   return { verarbeitet, fehler, nichtVerfuegbar };
 }

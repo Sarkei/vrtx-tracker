@@ -64,7 +64,7 @@ export function erstellePool(): Pool {
   });
 }
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 async function versionSetzen(db: DbClient, version: number): Promise<void> {
   await db.query(
@@ -507,5 +507,26 @@ export async function migration(db: DbClient): Promise<void> {
       CREATE INDEX IF NOT EXISTS readiness_checks_user_tag ON readiness_checks(user_id, tag_ymd);
     `);
     await versionSetzen(db, 6);
+  }
+
+  if (aktuell < 7) {
+    // F6 (Auth-Lebenszyklus): Token-Version je Nutzer (Default 0 — alle
+    // bestehenden Access-Tokens ohne tv-Claim zählen als Version 0 und
+    // bleiben bis zu ihrem Ablauf gültig) und Refresh-Tokens, serverseitig
+    // nur als SHA-256-Hash gespeichert. Rein additiv, keine Bestandsdaten
+    // werden verändert.
+    await db.query(`
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version integer not null default 0;
+      CREATE TABLE IF NOT EXISTS refresh_tokens (
+        id serial primary key,
+        user_id integer not null references users(id) on delete cascade,
+        token_hash text not null unique,
+        erstellt timestamptz not null default now(),
+        ablauf timestamptz not null,
+        widerrufen boolean not null default false
+      );
+      CREATE INDEX IF NOT EXISTS refresh_tokens_user ON refresh_tokens (user_id);
+    `);
+    await versionSetzen(db, 7);
   }
 }

@@ -87,7 +87,15 @@ const rateLimit = (
   };
 };
 
-function authMiddleware(konfig: Konfig) {
+/**
+ * Zentrale Auth-Prüfung (F6): Signatur/Ablauf des JWT plus Token-Version
+ * gegen die Datenbank. Die Version im Token (Claim `tv`, Bestandstokens
+ * ohne Claim zählen als 0) muss der aktuellen `users.token_version`
+ * entsprechen — ein Passwortwechsel erhöht die Version und entwertet
+ * damit alle zuvor ausgestellten Access-Tokens, ohne dass eine
+ * Sperrliste nötig wäre.
+ */
+function authMiddleware(konfig: Konfig, db: DbClient) {
   return (req: AuthRequest, res: Response, next: NextFunction): void => {
     const kopf = req.headers.authorization;
     if (!kopf?.startsWith('Bearer ')) {
@@ -99,8 +107,19 @@ function authMiddleware(konfig: Konfig) {
       fehler(res, 'Sitzung ungültig oder abgelaufen.', 401);
       return;
     }
-    req.userId = payload.sub;
-    next();
+    void (async (): Promise<void> => {
+      const r = await db.query(
+        'SELECT token_version FROM users WHERE id = $1',
+        [payload.sub],
+      );
+      const version = r.rows[0]?.token_version;
+      if (typeof version !== 'number' || version !== payload.tv) {
+        fehler(res, 'Sitzung ungültig oder abgelaufen.', 401);
+        return;
+      }
+      req.userId = payload.sub;
+      next();
+    })().catch(next);
   };
 }
 
@@ -119,7 +138,7 @@ export function erstelleApp(
   app.disable('x-powered-by');
   app.use(express.json({ limit: '30mb' }));
 
-  const auth = authMiddleware(konfig);
+  const auth = authMiddleware(konfig, db);
   const authLimit = rateLimit(15 * 60_000, 30);
   const schreibLimit = rateLimit(60_000, 240);
   const routingLimit = rateLimit(60_000, 30);
@@ -149,7 +168,7 @@ export function erstelleApp(
 
   app.get('/api/garmin/status', auth, asyncRoute(async (req: AuthRequest, res) => {
     const userId = req.userId ?? 0;
-    const tokens = await tokensLaden(db, userId, konfig.jwtSecret);
+    const tokens = await tokensLaden(db, userId, konfig.jwtSecret, konfig.encryptionKey);
     if (!tokens) {
       senden(res, 200, { verbunden: false });
       return;
@@ -180,14 +199,14 @@ export function erstelleApp(
   app.get('/api/garmin/profil-vorschau', auth, schreibLimit, asyncRoute(async (req: AuthRequest, res) => {
     const userId = req.userId ?? 0;
     try {
-      let tokens = await tokensLaden(db, userId, konfig.jwtSecret);
+      let tokens = await tokensLaden(db, userId, konfig.jwtSecret, konfig.encryptionKey);
       if (!tokens) {
         fehler(res, 'Garmin ist nicht verbunden.', 409);
         return;
       }
       const refreshSpeichern = async (neu: string): Promise<void> => {
         tokens = neu;
-        await tokensSpeichern(db, userId, neu, konfig.jwtSecret);
+        await tokensSpeichern(db, userId, neu, konfig.jwtSecret, konfig.encryptionKey);
       };
       const gueltig = await garmin.tokensGueltig(tokens, refreshSpeichern);
       if (!gueltig) {
@@ -210,14 +229,14 @@ export function erstelleApp(
       return;
     }
     const tage = geparst.data.tage ?? 7;
-    let tokens = await tokensLaden(db, userId, konfig.jwtSecret);
+    let tokens = await tokensLaden(db, userId, konfig.jwtSecret, konfig.encryptionKey);
     if (!tokens) {
       fehler(res, 'Garmin ist nicht verbunden.', 409);
       return;
     }
     const refreshSpeichern = async (neu: string): Promise<void> => {
       tokens = neu;
-      await tokensSpeichern(db, userId, neu, konfig.jwtSecret);
+      await tokensSpeichern(db, userId, neu, konfig.jwtSecret, konfig.encryptionKey);
     };
     const gueltig = await garmin.tokensGueltig(tokens, refreshSpeichern);
     if (!gueltig) {

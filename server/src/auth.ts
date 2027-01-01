@@ -4,6 +4,12 @@ import { z } from 'zod';
 import type { Konfig } from './config.js';
 import type { DbClient } from './db.js';
 import { jwtSign } from './jwt.js';
+import {
+  refreshTokenAusstellen,
+  refreshTokenRotieren,
+  refreshTokenWiderrufen,
+  refreshTokensAlleWiderrufen,
+} from './refresh-tokens.js';
 import { tokensLaden, tokensSpeichern } from './garmin-store.js';
 import type { GarminDienste, LoginErgebnis } from './garmin.js';
 
@@ -19,6 +25,7 @@ type UserZeile = {
   onboarding_version: number | null;
   profile_json: unknown;
   garmin_email: string | null;
+  token_version: number | null;
 };
 
 type Deps = {
@@ -32,7 +39,23 @@ type Deps = {
 };
 
 const userSpalten = `id, email, passwort_hash, auth_provider, display_name,
-  onboarding_completed, onboarding_version, profile_json, garmin_email`;
+  onboarding_completed, onboarding_version, profile_json, garmin_email, token_version`;
+
+/**
+ * Erhöht die Token-Version eines Nutzers und gibt die neue Version zurück
+ * (F6). Damit werden alle bisher ausgestellten Access-Tokens ungültig
+ * (Prüfung in der Auth-Middleware gegen `users.token_version`).
+ * Wiederverwendbar: überall dort aufrufen, wo ein Passwort gesetzt oder
+ * geändert wird oder Sitzungen zwangsweise enden sollen.
+ */
+export async function tokenVersionErhoehen(db: DbClient, userId: number): Promise<number> {
+  const r = await db.query(
+    `UPDATE users SET token_version = token_version + 1 WHERE id = $1 RETURNING token_version`,
+    [userId],
+  );
+  const version = r.rows[0]?.token_version;
+  return typeof version === 'number' ? version : 0;
+}
 
 function senden(res: Response, status: number, daten: unknown): void {
   res.status(status).json(daten);
@@ -91,7 +114,7 @@ async function userDto(
   konfig: Konfig,
   user: UserZeile,
 ): Promise<Record<string, unknown>> {
-  const tokens = await tokensLaden(db, user.id, konfig.jwtSecret);
+  const tokens = await tokensLaden(db, user.id, konfig.jwtSecret, konfig.encryptionKey);
   return {
     id: user.id,
     email: user.email,
@@ -112,11 +135,16 @@ async function authAntwort(
   user: UserZeile,
   status = 200,
 ): Promise<{ status: number; daten: Record<string, unknown> }> {
+  // F6: Access-Token trägt die aktuelle Token-Version; zusätzlich wird ein
+  // rotierendes Refresh-Token ausgegeben (serverseitig nur als Hash
+  // gespeichert, siehe refresh-tokens.ts). Die bisherige App ignoriert das
+  // neue Feld `refreshToken` einfach — sie nutzt weiter nur `token`.
   return {
     status,
     daten: {
       status: 'ok',
-      token: jwtSign(user.id, konfig.jwtSecret),
+      token: jwtSign(user.id, konfig.jwtSecret, undefined, user.token_version ?? 0),
+      refreshToken: await refreshTokenAusstellen(db, user.id),
       user: await userDto(db, konfig, user),
     },
   };
@@ -139,6 +167,10 @@ const garminSchema = z.object({
 const mfaSchema = z.object({
   flowId: z.string().uuid(),
   code: z.string().trim().min(4).max(10),
+});
+
+const refreshSchema = z.object({
+  refreshToken: z.string().min(20).max(200),
 });
 
 const profilSchema = z.object({
@@ -217,6 +249,43 @@ export function registriereAuthUndProfil({
     senden(res, antwort.status, antwort.daten);
   }));
 
+  // F6: Rotation — das vorgelegte Refresh-Token wird widerrufen, ein neues
+  // Paar aus Access- und Refresh-Token ausgegeben. Wiederverwendung eines
+  // bereits rotierten Tokens widerruft alle Refresh-Tokens des Nutzers.
+  app.post('/api/auth/refresh', authLimit, asyncRoute(async (req, res) => {
+    const geparst = refreshSchema.safeParse(req.body);
+    if (!geparst.success) {
+      fehler(res, 'Refresh-Token fehlt oder ist ungültig.', 401);
+      return;
+    }
+    const ergebnis = await refreshTokenRotieren(db, geparst.data.refreshToken);
+    if (ergebnis.status !== 'ok') {
+      fehler(res, 'Sitzung ungültig oder abgelaufen. Bitte neu anmelden.', 401);
+      return;
+    }
+    const user = await userNachId(db, ergebnis.userId);
+    if (!user) {
+      fehler(res, 'Benutzerkonto nicht gefunden.', 401);
+      return;
+    }
+    senden(res, 200, {
+      status: 'ok',
+      token: jwtSign(user.id, konfig.jwtSecret, undefined, user.token_version ?? 0),
+      refreshToken: ergebnis.neuesToken,
+      user: await userDto(db, konfig, user),
+    });
+  }));
+
+  // F6: Logout widerruft das vorgelegte Refresh-Token. Antwort ist immer
+  // 200 — der Endpunkt verrät nicht, ob das Token existierte.
+  app.post('/api/auth/logout', authLimit, asyncRoute(async (req, res) => {
+    const geparst = refreshSchema.safeParse(req.body);
+    if (geparst.success) {
+      await refreshTokenWiderrufen(db, geparst.data.refreshToken);
+    }
+    senden(res, 200, { status: 'ok' });
+  }));
+
   async function appKonto(
     res: Response,
     emailRoh: string,
@@ -225,7 +294,7 @@ export function registriereAuthUndProfil({
     const email = emailNormalisieren(emailRoh);
     const vorhanden = await userNachGarminEmail(db, email);
     if (vorhanden) {
-      await tokensSpeichern(db, vorhanden.id, tokens, konfig.jwtSecret);
+      await tokensSpeichern(db, vorhanden.id, tokens, konfig.jwtSecret, konfig.encryptionKey);
       const antwort = await authAntwort(db, konfig, vorhanden);
       senden(res, antwort.status, antwort.daten);
       return;
@@ -250,7 +319,7 @@ export function registriereAuthUndProfil({
       );
       const id = r.rows[0]?.id;
       if (typeof id !== 'number') throw new Error('Benutzer ohne ID');
-      await tokensSpeichern(db, id, tokens, konfig.jwtSecret);
+      await tokensSpeichern(db, id, tokens, konfig.jwtSecret, konfig.encryptionKey);
       const user = await userNachId(db, id);
       if (!user) throw new Error('Benutzer nicht lesbar');
       const antwort = await authAntwort(db, konfig, user, 201);
@@ -287,7 +356,7 @@ export function registriereAuthUndProfil({
        WHERE id = $1`,
       [userId, email],
     );
-    await tokensSpeichern(db, userId, tokens, konfig.jwtSecret);
+    await tokensSpeichern(db, userId, tokens, konfig.jwtSecret, konfig.encryptionKey);
     const aktualisiert = await userNachId(db, userId);
     if (!aktualisiert) throw new Error('Benutzer nicht lesbar');
     const dto = await userDto(db, konfig, aktualisiert);
@@ -409,11 +478,18 @@ export function registriereAuthUndProfil({
        WHERE id = $1`,
       [req.userId ?? 0, hash],
     );
+    // F6: Passwortwechsel entwertet alle bisherigen Sitzungen — Token-
+    // Version erhöhen (alte Access-Tokens werden ungültig) und alle
+    // Refresh-Tokens widerrufen. Die Antwort enthält ein frisches
+    // Token-Paar, damit die aktuelle Sitzung nahtlos weiterlaufen kann.
+    await tokenVersionErhoehen(db, req.userId ?? 0);
+    await refreshTokensAlleWiderrufen(db, req.userId ?? 0);
     const user = await userNachId(db, req.userId ?? 0);
     if (!user) {
       fehler(res, 'Benutzerkonto nicht gefunden.', 404);
       return;
     }
-    senden(res, 200, { status: 'ok', user: await userDto(db, konfig, user) });
+    const antwort = await authAntwort(db, konfig, user);
+    senden(res, 200, antwort.daten);
   }));
 }

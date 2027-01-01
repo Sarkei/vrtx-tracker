@@ -28,6 +28,9 @@ function duplicate(): never {
 export class FakeDb implements DbClient {
   users = new Map<number, FakeZeile>();
   tokens = new Map<number, string>();
+  /** F6: Refresh-Tokens, Schlüssel ist der Token-Hash (wie in Postgres). */
+  refreshTokens = new Map<string, FakeZeile>();
+  private nextRefreshId = 1;
   /** F7-Bestand für Sync-Konfliktprüfungen: Schlüssel `tabelle|userId|clientId`. */
   syncBestand = new Map<string, FakeZeile>();
   /** F7-Tombstones: Schlüssel `userId|entityType|entityId`, Wert deleted_at. */
@@ -80,6 +83,7 @@ export class FakeDb implements DbClient {
         onboarding_version: 0,
         profile_json: {},
         garmin_email: garminEmail,
+        token_version: 0,
       };
       this.users.set(id, user);
       return { rows: [{ id }], rowCount: 1 };
@@ -120,12 +124,51 @@ export class FakeDb implements DbClient {
       user.profile_json = JSON.parse(String(params[2]));
       return { rows: [], rowCount: 1 };
     }
+    if (sql.startsWith('UPDATE users SET token_version')) {
+      const user = this.users.get(Number(params[0]));
+      if (!user) return { rows: [], rowCount: 0 };
+      user.token_version = Number(user.token_version ?? 0) + 1;
+      return { rows: [{ token_version: user.token_version }], rowCount: 1 };
+    }
     if (sql.startsWith('UPDATE users SET passwort_hash')) {
       const user = this.users.get(Number(params[0]));
       if (!user) return { rows: [], rowCount: 0 };
       user.passwort_hash = params[1];
       user.auth_provider = user.garmin_email ? 'garmin+password' : 'password';
       return { rows: [], rowCount: 1 };
+    }
+
+    if (sql.startsWith('INSERT INTO refresh_tokens')) {
+      const hash = String(params[1]);
+      if (this.refreshTokens.has(hash)) duplicate();
+      const zeile: FakeZeile = {
+        id: this.nextRefreshId++,
+        user_id: Number(params[0]),
+        token_hash: hash,
+        ablauf: params[2],
+        widerrufen: false,
+      };
+      this.refreshTokens.set(hash, zeile);
+      return { rows: [{ id: zeile.id }], rowCount: 1 };
+    }
+    if (sql.startsWith('SELECT') && sql.includes('FROM refresh_tokens WHERE token_hash = $1')) {
+      const zeile = this.refreshTokens.get(String(params[0]));
+      return { rows: zeile ? [{ ...zeile }] : [], rowCount: zeile ? 1 : 0 };
+    }
+    if (sql.startsWith('UPDATE refresh_tokens SET widerrufen = true WHERE user_id')) {
+      let n = 0;
+      for (const zeile of this.refreshTokens.values()) {
+        if (zeile.user_id === Number(params[0]) && !zeile.widerrufen) {
+          zeile.widerrufen = true;
+          n += 1;
+        }
+      }
+      return { rows: [], rowCount: n };
+    }
+    if (sql.startsWith('UPDATE refresh_tokens SET widerrufen')) {
+      const zeile = [...this.refreshTokens.values()].find((z) => z.id === Number(params[0]));
+      if (zeile) zeile.widerrufen = true;
+      return { rows: [], rowCount: zeile ? 1 : 0 };
     }
 
     if (sql.startsWith('SELECT tokens_enc FROM garmin_tokens')) {

@@ -6,6 +6,7 @@ export async function tokensLaden(
   db: DbClient,
   userId: number,
   secret: string,
+  encryptionKey?: string | null,
 ): Promise<string | null> {
   const r = await db.query(
     'SELECT tokens_enc FROM garmin_tokens WHERE user_id = $1',
@@ -14,7 +15,7 @@ export async function tokensLaden(
   const enc = r.rows[0]?.tokens_enc;
   if (typeof enc !== 'string') return null;
   try {
-    return entschluesseln(enc, secret);
+    return entschluesseln(enc, secret, encryptionKey);
   } catch {
     return null;
   }
@@ -25,8 +26,9 @@ export async function tokensSpeichern(
   userId: number,
   tokens: string,
   secret: string,
+  encryptionKey?: string | null,
 ): Promise<void> {
-  const enc = verschluesseln(tokens, secret);
+  const enc = verschluesseln(tokens, secret, encryptionKey);
   await db.query(
     `INSERT INTO garmin_tokens (user_id, tokens_enc, aktualisiert) VALUES ($1, $2, now())
      ON CONFLICT (user_id) DO UPDATE SET tokens_enc = $2, aktualisiert = now()`,

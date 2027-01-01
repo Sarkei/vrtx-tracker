@@ -16,7 +16,8 @@ benötigt kein Backend.
 1. Ordner deploy/docker-compose.yaml und eine .env daneben mit Rechten 600:
 
    ```
-   JWT_SECRET=<langer zufälliger Wert>
+   JWT_SECRET=<langer zufälliger Wert, mindestens 32 Zeichen>
+   ENCRYPTION_KEY=<optionaler getrennter Schlüssel, sonst leer>
    PGPASSWORD=<langer zufälliger Wert>
    PGUSER=vrtx
    PGDATABASE=vrtx
@@ -50,8 +51,14 @@ benötigt kein Backend.
 
 ## Wichtige Regeln
 
-- JWT_SECRET niemals ändern, solange Garmin-Tokens gespeichert sind. Die
-  Zugangsdaten sind mit einem daraus abgeleiteten Schlüssel verschlüsselt.
+- JWT_SECRET muss mindestens 32 Zeichen lang sein, sonst startet der
+  Server nicht (harte Prüfung in der Konfiguration).
+- JWT_SECRET niemals ändern, solange Garmin-Tokens gespeichert sind und
+  kein ENCRYPTION_KEY gesetzt ist. Die Zugangsdaten sind mit einem daraus
+  abgeleiteten Schlüssel verschlüsselt. Mit gesetztem ENCRYPTION_KEY
+  (empfohlen) hängt die Verschlüsselung an diesem eigenen Schlüssel;
+  bereits gespeicherte Werte bleiben per Fallback auf die alte Ableitung
+  lesbar, neu gespeicherte Werte nutzen den neuen Schlüssel.
 - Postgres-Daten liegen im Bind-Mount des Service vrtx-db. Vor Migrationen oder
   Deploys ist ein Custom-Format-Dump mit pg_dump und SHA-256-Nachweis nötig.
 - APP_VERSION und GIT_SHA in der Stack-.env müssen zum gebauten Image passen.
@@ -66,6 +73,10 @@ benötigt kein Backend.
 
 ## Migration und Rollback
 
+- Schema 7 (F6, Auth-Lebenszyklus) migriert PostgreSQL additiv von 6 auf 7:
+  neue Spalte `users.token_version` (Default 0) und neue Tabelle
+  `refresh_tokens` (nur Hashes). Bestehende Konten, Access-Tokens und
+  verschlüsselte Garmin-Tokens bleiben ohne Zutun gültig.
 - Release 2.1.0 migriert lokales Drift und PostgreSQL additiv von Schema 5 auf 6.
   Neu sind unter anderem Cardio-Pläne, Routen und Readiness-Checks. Bestehende
   Trainings-, Satz-, Cardio- und Mahlzeiten-Daten erhalten kompatible Defaults.

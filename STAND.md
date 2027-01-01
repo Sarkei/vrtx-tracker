@@ -271,6 +271,54 @@ Datum: 31.12.2026.
   Endpunkte ohne/ mit ungültigem Token → 401. Offen: die Client-Hälfte
   (Pull-Verarbeitung/Export-UI in der App) ist nicht Teil von F4-Server.
 
+## Auth-Lebenszyklus (F6, Server, 01.01.2027)
+
+- Refresh-Tokens in `server/src/refresh-tokens.ts`: Login/Register (alle
+  Pfade über `authAntwort`, inkl. Garmin-App-Login) geben zusätzlich ein
+  opakes Refresh-Token aus (32 Byte Zufall, 90 Tage gültig). Serverseitig
+  wird nur der SHA-256-Hash gespeichert (neue Tabelle `refresh_tokens`).
+  `POST /api/auth/refresh` rotiert: Altes Token wird widerrufen, neues
+  Paar ausgegeben. Erneutes Vorlegen eines rotierten Tokens gilt als
+  Wiederverwendung und widerruft alle Refresh-Tokens des Nutzers.
+  `POST /api/auth/logout` widerruft das vorgelegte Token (immer 200,
+  kein Existenz-Orakel).
+- Access-Laufzeit 7 Tage statt 30 (Konstante `ACCESS_TOKEN_TTL_SEK` in
+  `jwt.ts`). Begründung: Die App speichert genau ein Token
+  (`lib/state/settings.dart`, Secure Storage) und hat keinen
+  Refresh-Flow — weder Refresh-Aufruf noch 401-Erneuerung in
+  `lib/data/api.dart`. 24 h würde Tim ohne Erneuerungspfad ausloggen;
+  7 Tage ist der Kompromiss, bis die App den bereitgestellten
+  Refresh-Endpunkt nutzt (dann auf 24 h oder weniger senken). Die App
+  ignoriert das neue Feld `refreshToken` in der Login-Antwort.
+- Token-Version: Neue Spalte `users.token_version` (Default 0), als
+  Claim `tv` im Access-Token eingebettet und in der zentralen
+  Auth-Middleware (`server.ts`) bei jeder Anfrage gegen die DB geprüft.
+  `tokenVersionErhoehen` (auth.ts) wird beim Passwortwechsel
+  (`POST /api/auth/passwort`) genutzt: Version +1, alle Refresh-Tokens
+  widerrufen, Antwort enthält ein frisches Token-Paar für die laufende
+  Sitzung. Bestandstokens ohne `tv`-Claim zählen als Version 0 und
+  bleiben bis zu ihrem Ablauf gültig.
+- Getrennter Encryption-Key: Neue Env `ENCRYPTION_KEY` (optional).
+  Gesetzt → Neu-Verschlüsselung der Garmin-Tokens mit daraus
+  abgeleitetem Schlüssel (Base64 mit exakt 32 Byte wird direkt genutzt,
+  sonst SHA-256); Entschlüsselung versucht zuerst den neuen Schlüssel
+  und fällt bei GCM-Auth-Fehler auf die bisherige Ableitung aus
+  JWT_SECRET zurück — Bestandswerte bleiben lesbar. Ohne ENCRYPTION_KEY
+  exakt das bisherige Verhalten. Alle Lese-/Schreibpfade
+  (garmin-store, server, timer, garmin-write) reichen den Key durch.
+- JWT_SECRET-Mindestlänge 32 Zeichen wird in `liesKonfig` hart erzwungen
+  (Startabbruch mit klarer Meldung; produktives Secret hat 64 Zeichen).
+  Dokumentiert in `deploy/.env.beispiel` und SELFHOSTING.md.
+- Migration Schema 6 → 7, rein additiv: `users.token_version` plus
+  Tabelle `refresh_tokens` mit Index. Bestandsdaten (Konten, Tokens,
+  verschlüsselte Garmin-Tokens) bleiben unverändert gültig; kein
+  Datenverlust, kein Zwangs-Logout beim Deploy.
+- Tests: `server/test/auth-lebenszyklus.test.ts` (Refresh-Flow inkl.
+  Rotation und Reuse-Widerruf, Logout, Access-TTL 7 Tage,
+  Token-Version über den Passwortwechsel, Krypto-Fallback mit
+  Alt-verschlüsseltem Wert, Garmin-Store mit ENCRYPTION_KEY,
+  Config-Mindestlänge) plus neuer Migrationsfall 6 → 7.
+
 ## Umgesetzt
 
 - Zentraler Einstieg mit Garmin-Login und MFA sowie VRTX-Registrierung,

@@ -33,9 +33,16 @@ export function visionKeyWarnung(
   return null;
 }
 
+/** Mindestlänge für JWT_SECRET (F6). Das produktive Secret hat 64 Zeichen. */
+export const JWT_SECRET_MIN_LAENGE = 32;
+
 export interface Konfig {
   port: number;
   jwtSecret: string;
+  /** Getrennter Schlüssel für die Garmin-Token-Verschlüsselung (F6).
+   *  Optional: ohne ENCRYPTION_KEY gilt die bisherige Ableitung aus
+   *  JWT_SECRET (siehe krypto.ts). */
+  encryptionKey?: string | null;
   pg: { host: string; port: number; user: string; password: string; database: string };
   vision: { url: string; key: string | null; modell: string; timeoutMs?: number };
   routing?: { url: string; allowedHosts: string[]; timeoutMs: number };
@@ -46,6 +53,14 @@ export interface Konfig {
 
 export function liesKonfig(): Konfig {
   const jwtSecret = requireEnv('JWT_SECRET');
+  if (jwtSecret.length < JWT_SECRET_MIN_LAENGE) {
+    throw new Error(
+      `JWT_SECRET ist zu kurz (${jwtSecret.length} Zeichen). ` +
+      `Mindestens ${JWT_SECRET_MIN_LAENGE} Zeichen sind nötig, ` +
+      'z. B. `openssl rand -hex 32`. Server startet nicht.',
+    );
+  }
+  const encryptionKey = process.env.ENCRYPTION_KEY?.trim() || null;
   const visionKey = process.env.VISION_API_KEY ? process.env.VISION_API_KEY.trim() : null;
   const visionWarnung = visionKeyWarnung(visionKey, 'VISION_API_KEY');
   if (visionWarnung) console.warn(`[konfig] ${visionWarnung}`);
@@ -72,6 +87,7 @@ export function liesKonfig(): Konfig {
   return {
     port: Number(process.env.PORT ?? 3000),
     jwtSecret,
+    encryptionKey,
     pg: {
       host: process.env.PGHOST ?? 'vrtx-db',
       port: Number(process.env.PGPORT ?? 5432),

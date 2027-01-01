@@ -50,10 +50,10 @@ export async function tick(konfig: Konfig, db: DbClient): Promise<{ nutzer: numb
       nutzer += 1;
       const userId = zeile.user_id;
       try {
-        let tokens = entschluesseln(zeile.tokens_enc, konfig.jwtSecret);
+        let tokens = entschluesseln(zeile.tokens_enc, konfig.jwtSecret, konfig.encryptionKey);
         const refreshSpeichern = async (neu: string): Promise<void> => {
           tokens = neu;
-          await tokensSpeichern(db, userId, neu, konfig.jwtSecret);
+          await tokensSpeichern(db, userId, neu, konfig.jwtSecret, konfig.encryptionKey);
         };
         const plan = hintergrundPlan(new Date());
         const berichte: GarminEndpunktReport[] = [];
