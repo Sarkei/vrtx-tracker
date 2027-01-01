@@ -155,8 +155,14 @@ void main() {
       await tester.runAsync(() async {
         await Future<void>.delayed(const Duration(seconds: 5));
       });
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      // Der Timer ist jetzt abgelaufen, aber Aus-/Einblend-Animationen und
+      // der Warteschlangen-Wechsel brauchen Frames: in 100-ms-Schritten
+      // pumpen, bis die Undo-Beschriftung im Baum steht.
+      var undoSichtbar = false;
+      for (var i = 0; i < 30 && !undoSichtbar; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        undoSichtbar = find.text('Rückgängig').evaluate().isNotEmpty;
+      }
       expect(find.text('Rückgängig'), findsOneWidget);
 
       await tester.tap(find.text('Rückgängig'));
