@@ -11,7 +11,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/makro.dart';
 import '../core/profil.dart';
-import '../core/version.dart';
 import '../data/api.dart';
 
 enum AuthModus { unbestimmt, garmin, passwort, lokal }
@@ -63,7 +62,7 @@ class Einstellungen {
 
   const Einstellungen({
     this.initialisiert = false,
-    this.serverUrl = standardServerUrl,
+    this.serverUrl = '',
     this.token = '',
     this.email = '',
     this.authModus = AuthModus.unbestimmt,
@@ -206,7 +205,7 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
     final versionsNummer = _prefs.getInt('settings_version') ?? 0;
     final istBestand = versionsNummer < _settingsVersion;
     final garminVerbunden = _prefs.getBool('garmin_verbunden') ?? false;
-    final serverUrl = _prefs.getString('server_url') ?? standardServerUrl;
+    final serverUrl = _prefs.getString('server_url') ?? '';
 
     var modus = AuthModusX.von(_prefs.getString('auth_mode'));
     var onboarding = _prefs.getBool('onboarding_completed') ?? false;
@@ -505,7 +504,7 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
         !onboardingAbgeschlossen) {
       final api = ref.read(apiClientProvider);
       api.konfiguriere(
-        url: state.serverUrl.isEmpty ? standardServerUrl : state.serverUrl,
+        url: state.serverUrl,
         token: token,
       );
       try {
@@ -540,9 +539,7 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
     await speichern(
       state.kopie(
         initialisiert: true,
-        serverUrl: state.serverUrl.isEmpty
-            ? standardServerUrl
-            : state.serverUrl,
+        serverUrl: state.serverUrl,
         token: token,
         email: user['email'] as String? ?? state.email,
         authModus: modus,

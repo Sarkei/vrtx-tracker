@@ -472,7 +472,7 @@ class _AnmeldungScreenState extends ConsumerState<AnmeldungScreen> {
           keyboardType: TextInputType.url,
           decoration: const InputDecoration(
             labelText: 'VRTX-Server',
-            hintText: 'https://vrtx.nas-timgreen.com',
+            hintText: 'https://vrtx.example.de',
             helperText:
                 'Adresse deines eigenen Backends, nicht die Garmin-Adresse.',
             helperMaxLines: 2,
