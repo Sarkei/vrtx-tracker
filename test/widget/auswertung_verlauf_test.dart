@@ -73,7 +73,10 @@ void main() {
 
       expect(find.text('Trainingslast (Volumen)'), findsOneWidget);
       expect(find.textContaining('Summe aus Gewicht'), findsOneWidget);
-      expect(find.byType(LineChart), findsNWidgets(2));
+      // C6: Neben Trainingsdauer und Trainingslast zeigt die PR-Historie
+      // für 'Bankdrücken' ein drittes Liniendiagramm.
+      expect(find.text('PR-Historie pro Übung'), findsOneWidget);
+      expect(find.byType(LineChart), findsNWidgets(3));
       final karte = find.byKey(const Key('trainingslast_karte'));
       await tester.ensureVisible(karte);
       await tester.pumpAndSettle();

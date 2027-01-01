@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:clock/clock.dart';
 
+import '../core/pr_verlauf.dart';
 import '../core/trainingslast.dart';
 import '../core/util.dart';
 import '../data/api.dart';
@@ -240,6 +241,37 @@ final trainingslastProvider = StreamProvider.family<TrainingslastDaten, int>((
       von: von,
       bis: heute,
     );
+  });
+});
+
+/// PR-Historien pro Übung (C6) aus allen nicht gelöschten Sessions.
+/// Wie bei der Trainingslast (C5) werden die Sätze in einer Abfrage über
+/// die Session-IDs geladen (session_sets trägt kein eigenes Datum; das
+/// Tagesdatum kommt aus startedAt der Session). Die Aggregation selbst
+/// liegt als reine Funktion in `pr_verlauf.dart`.
+final prHistorienProvider = StreamProvider<Map<String, PrHistorie>>((ref) {
+  final db = ref.watch(dbProvider);
+  final sessions =
+      ref.watch(sessionsVerlaufProvider).valueOrNull ??
+      const <WorkoutSession>[];
+  final sessionNachId = {for (final session in sessions) session.id: session};
+  final query = db.select(db.sessionSets);
+  if (sessionNachId.isEmpty) {
+    query.where((t) => t.sessionId.equals(-1));
+  } else {
+    query.where((t) => t.sessionId.isIn(sessionNachId.keys));
+  }
+  return query.watch().map((sets) {
+    return prHistorienBerechnen([
+      for (final satz in sets)
+        PrSatzEintrag(
+          uebung: satz.exercise,
+          startedAt: sessionNachId[satz.sessionId]!.startedAt,
+          done: satz.done,
+          gewichtKg: satz.weightKg,
+          wiederholungen: satz.reps,
+        ),
+    ]);
   });
 });
 

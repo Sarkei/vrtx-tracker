@@ -16,6 +16,7 @@ import '../../services/sprachausgabe.dart';
 import '../../state/app_state.dart';
 import '../../state/sprachausgabe_provider.dart';
 import '../common.dart';
+import 'scheiben_dialog.dart';
 import 'session_screen.dart';
 
 /// Geführter Player für Trainingsvorlagen inklusive Resume, Satzerfassung und
@@ -863,6 +864,23 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen>
                                         ),
                                       ),
                                     ],
+                                  ),
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: TextButton.icon(
+                                      key: const Key('guided-scheiben'),
+                                      onPressed: () => scheibenRechnerAnzeigen(
+                                        context,
+                                        zielKg:
+                                            _double(_weight.text) ??
+                                            step.weightKg,
+                                      ),
+                                      icon: const Icon(
+                                        Icons.calculate_outlined,
+                                        size: 18,
+                                      ),
+                                      label: const Text('Scheiben'),
+                                    ),
                                   ),
                                   const SizedBox(height: 16),
                                   FilledButton.icon(

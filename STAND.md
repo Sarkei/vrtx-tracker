@@ -487,6 +487,52 @@ Datum: 31.12.2026.
   Umgebung), nur statisch gegen Drift-Tabellen und Bestandsmuster
   geprüft.
 
+## PR-Historie pro Übung und Scheibenrechner im Player (C6, App, 01.01.2027)
+
+- PR-Historie: Es gibt im Bestand keine eigene Übungsdetail-Ansicht;
+  die PR-Historie steht deshalb als Karte „PR-Historie pro Übung" in
+  der Auswertung (`lib/ui/statistik/pr_historie_karte.dart`, im
+  Statistik-Screen unterhalb des Zeitraum-Fensters, weil sie die
+  gesamte Historie zeigt). Übungsauswahl per Dropdown; der Verlauf
+  nutzt das vorhandene `WerteVerlaufKarte`/`WerteVerlaufDiagramm`
+  (fl_chart, keine neue Chart-Library) und zeigt darüber die aktuelle
+  Bestleistung („PR: … kg e1RM am …") plus den schwersten Satz; die
+  Details-Seite listet PR, schwersten Satz, einbezogene/ausgeschlossene
+  Sätze und alle Tageswerte. Datenquelle: `prHistorienProvider`
+  (`lib/state/app_state.dart`, Muster wie C5: Sätze aller nicht
+  gelöschten Sessions in einer Abfrage über die Session-IDs, Datum aus
+  `startedAt` der Session). Die reine Aggregation liegt in
+  `lib/core/pr_verlauf.dart` (`prVerlaufBerechnen` /
+  `prHistorienBerechnen`): bestes e1RM je lokalem Kalendertag, PR =
+  Maximum mit erstem Erreichungsdatum; die e1RM-Formel bleibt
+  unverändert `e1RM` (Epley) aus `lib/core/calc.dart` — nur erledigte
+  Sätze mit gültigem e1RM zählen, der Rest wird gezählt statt still
+  verworfen. Tests: `test/core/pr_verlauf_test.dart` (leer, ein Satz,
+  mehrere Tage/Tagesmaximum, PR = Maximum, Ausschlüsse, Gruppierung).
+- Scheibenrechner: Reine Logik in `lib/core/scheiben.dart`
+  (`scheibenFuer(zielKg, {stangenGewichtKg})` → Scheiben pro Seite,
+  erreichtes Gesamtgewicht, Rest, exakt/unter-Stange): Stange 20 kg
+  (Standard) oder 15 kg, Scheiben 25/20/15/10/5/2,5/1,25 kg pro Seite,
+  greedy von groß nach klein; nicht exakt erreichbare Ziele fallen auf
+  das nächstniedrigere auflegbare Gewicht zurück, der Rest wird
+  angezeigt. UI: gemeinsamer Dialog `ScheibenDialog`
+  (`lib/ui/training/scheiben_dialog.dart`, `VrtxAlertDialog`-Muster,
+  Zielgewicht editierbar, Stange per ChoiceChips wählbar). Aufruf über
+  die Aktion „Scheiben" in beiden Playern: im klassischen
+  Session-Screen je Übungskarte (vorbelegt mit dem ersten eingetragenen
+  Gewicht der Übung) und im Guided-Session-Screen unter den
+  Satzfeldern (vorbelegt mit dem aktuellen Eingabe- bzw. Zielgewicht).
+  Tests: `test/core/scheiben_test.dart` (exakte Treffer inkl.
+  Wiederholungen und 15-kg-Stange, Rest-Fälle, nur Stange, unter
+  Stangengewicht, Nie-über-Ziel-Eigenschaft).
+- Bestandstest angepasst: `test/widget/auswertung_verlauf_test.dart`
+  erwartet jetzt drei statt zwei LineCharts auf der Statistik-Seite
+  (das PR-Diagramm für die dort angelegte Übung) und prüft den
+  Kartentitel mit.
+- Nicht kompiliert und nicht ausgeführt (kein Flutter-SDK in dieser
+  Umgebung), nur statisch gegen Drift-Tabellen, Provider-Muster und
+  Bestandsmuster geprüft.
+
 ## Auth-Lebenszyklus (F6, Server, 01.01.2027)
 
 - Refresh-Tokens in `server/src/refresh-tokens.ts`: Login/Register (alle

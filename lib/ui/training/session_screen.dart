@@ -15,6 +15,7 @@ import '../../core/training_engine.dart';
 import '../../core/util.dart';
 import '../../data/db.dart';
 import '../../state/app_state.dart';
+import 'scheiben_dialog.dart';
 
 /// Persistenter Satz-Player für freie Workouts, Vorlagen, Pläne und Resume.
 class SessionScreen extends ConsumerStatefulWidget {
@@ -584,6 +585,17 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
     _scheduleSave();
   }
 
+  /// Scheibenrechner (C6) für die Übung, vorbelegt mit dem ersten
+  /// eingetragenen Gewicht ihrer Sätze.
+  void _scheibenAnzeigen(String exercise) {
+    double? ziel;
+    for (final satz in _saetze.where((s) => s.exercise == exercise)) {
+      ziel = _double(satz.weight.text);
+      if (ziel != null && ziel > 0) break;
+    }
+    scheibenRechnerAnzeigen(context, zielKg: ziel);
+  }
+
   Future<void> _details(_SatzEditable satz) async {
     final ergebnis = await showDialog<_SatzDetails>(
       context: context,
@@ -951,6 +963,11 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                                         .textTheme
                                         .titleMedium,
                                   ),
+                                ),
+                                TextButton(
+                                  onPressed: () =>
+                                      _scheibenAnzeigen(entry.key),
+                                  child: const Text('Scheiben'),
                                 ),
                                 PopupMenuButton<String>(
                                   onSelected: (value) {

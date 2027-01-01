@@ -13,6 +13,7 @@ import '../einstellungen/einstellungen_action.dart';
 import '../shell.dart';
 import '../widgets/werte_verlauf.dart';
 import 'muskelkarte.dart';
+import 'pr_historie_karte.dart';
 import 'trainingslast_karte.dart';
 
 /// Ausschliesslich Trainingsauswertung. Garmin-Gesundheitswerte liegen in Vital.
@@ -125,6 +126,10 @@ class _StatistikScreenState extends ConsumerState<StatistikScreen> {
                 ),
               ),
             ],
+            // PR-Historie (C6) ist zeitraumunabhängig (gesamte Historie)
+            // und steht deshalb außerhalb der Fenster-if/else oben.
+            const SizedBox(height: 12),
+            const PrHistorieKarte(),
           ],
         ),
       ),
