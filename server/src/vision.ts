@@ -58,25 +58,79 @@ export function pruefeBildBase64(
   return erkannt;
 }
 
+/** Upstream-Statuscodes, bei denen ein einzelner Wiederholungsversuch
+ * sinnvoll ist (transiente Überlastung/Neustart beim Anbieter). */
+const WIEDERHOLBARE_STATUS = new Set([429, 500, 502, 503, 504, 529]);
+
+const warte = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
 async function sendeVisionAnfrage(
   konfig: Konfig,
   init: { method: string; headers: Record<string, string>; body: string },
+  fetchImpl: typeof fetch = fetch,
 ) {
-  const controller = new AbortController();
-  const zeitgeber = setTimeout(
-    () => controller.abort(),
-    konfig.vision.timeoutMs ?? 110000,
-  );
-  try {
-    return await fetch(konfig.vision.url, { ...init, signal: controller.signal });
-  } catch (fehler) {
-    if (controller.signal.aborted) {
-      throw new Error('Das Vision-Modell hat nicht rechtzeitig geantwortet. Bitte versuche es erneut.');
+  let letzterFehler: unknown = null;
+  for (let versuch = 1; versuch <= 2; versuch += 1) {
+    const controller = new AbortController();
+    const zeitgeber = setTimeout(
+      () => controller.abort(),
+      konfig.vision.timeoutMs ?? 110000,
+    );
+    try {
+      const antwort = await fetchImpl(konfig.vision.url, {
+        ...init,
+        signal: controller.signal,
+      });
+      if (WIEDERHOLBARE_STATUS.has(antwort.status) && versuch < 2) {
+        // Antwort-Body verwerfen, damit die Verbindung frei wird, dann
+        // mit kurzer Pause erneut versuchen (transiente Upstream-Fehler
+        // waren in der Praxis die Ursache für sporadische 502 in der App).
+        await antwort.arrayBuffer().catch(() => undefined);
+        console.warn(
+          `[vision] Upstream-Status ${antwort.status} (Versuch ${versuch}) — Wiederholung folgt.`,
+        );
+        await warte(800);
+        continue;
+      }
+      return antwort;
+    } catch (fehler) {
+      if (controller.signal.aborted) {
+        throw new Error('Das Vision-Modell hat nicht rechtzeitig geantwortet. Bitte versuche es erneut.');
+      }
+      letzterFehler = fehler;
+      if (versuch < 2) {
+        console.warn(
+          `[vision] Netzwerkfehler (Versuch ${versuch}): ${fehler instanceof Error ? fehler.message : String(fehler)} — Wiederholung folgt.`,
+        );
+        await warte(800);
+        continue;
+      }
+      throw fehler;
+    } finally {
+      clearTimeout(zeitgeber);
     }
-    throw fehler;
-  } finally {
-    clearTimeout(zeitgeber);
   }
+  throw letzterFehler instanceof Error
+    ? letzterFehler
+    : new Error('Vision-Anfrage fehlgeschlagen.');
+}
+
+/** Protokolliert einen Upstream-Fehler mit Status und gekürztem Body im
+ * Server-Log. Bisher war ein 502 in der App serverseitig überhaupt nicht
+ * nachvollziehbar, weil Fehler nirgends protokolliert wurden. */
+export async function visionFehlerProtokoll(
+  kontext: string,
+  res: Response,
+): Promise<void> {
+  let auszug = '';
+  try {
+    auszug = (await res.text()).replace(/\s+/g, ' ').slice(0, 300);
+  } catch {
+    auszug = '(Body nicht lesbar)';
+  }
+  console.error(
+    `[vision] ${kontext}: Upstream-Status ${res.status}${auszug ? ` — ${auszug}` : ''}`,
+  );
 }
 
 /** Fehlertext zu einem Upstream-Status: 401/403 bedeutet fast immer einen
@@ -157,6 +211,7 @@ export async function analysiereFoto(
   konfig: Konfig,
   nutzerHinweis?: string | null,
   mimeType: BildMimeType = 'image/jpeg',
+  fetchImpl: typeof fetch = fetch,
 ): Promise<VisionErgebnis> {
   if (!konfig.vision.key) {
     throw new Error('VISION_API_KEY ist nicht konfiguriert.');
@@ -188,8 +243,9 @@ export async function analysiereFoto(
         },
       ],
     }),
-  });
+  }, fetchImpl);
   if (!res.ok) {
+    await visionFehlerProtokoll('Foto-Analyse', res);
     throw visionStatusFehler(res.status);
   }
   const daten = (await res.json()) as {
@@ -249,6 +305,7 @@ export async function analysiereKfaFoto(
   konfig: Konfig,
   kontext?: { groesseCm?: number; gewichtKg?: number; alter?: number; geschlecht?: string } | null,
   mimeType: BildMimeType = 'image/jpeg',
+  fetchImpl: typeof fetch = fetch,
 ): Promise<KfaErgebnis> {
   if (!konfig.vision.key) {
     throw new Error('VISION_API_KEY ist nicht konfiguriert.');
@@ -284,8 +341,9 @@ export async function analysiereKfaFoto(
         },
       ],
     }),
-  });
+  }, fetchImpl);
   if (!res.ok) {
+    await visionFehlerProtokoll('KFA-Analyse', res);
     throw visionStatusFehler(res.status);
   }
   const daten = (await res.json()) as {

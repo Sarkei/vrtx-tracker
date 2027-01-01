@@ -10,12 +10,24 @@ import 'test_harness.dart';
 class _FakeQuelle implements HealthConnectQuelle {
   final bool verfuegbarWert;
   final bool berechtigtWert;
+  final HealthConnectSdkZustand? zustandWert;
   bool angefragt = false;
 
-  _FakeQuelle({this.verfuegbarWert = true, this.berechtigtWert = true});
+  _FakeQuelle({
+    this.verfuegbarWert = true,
+    this.berechtigtWert = true,
+    this.zustandWert,
+  });
 
   @override
   Future<bool> verfuegbar() async => verfuegbarWert;
+
+  @override
+  Future<HealthConnectSdkZustand> sdkZustand() async =>
+      zustandWert ??
+      (verfuegbarWert
+          ? HealthConnectSdkZustand.verfuegbar
+          : HealthConnectSdkZustand.appFehlt);
 
   @override
   Future<bool> berechtigungVorhanden() async => berechtigtWert;
@@ -80,6 +92,26 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('nicht verfügbar'), findsOneWidget);
+    expect(find.byKey(const Key('settings_health_connect_sync')), findsNothing);
+  });
+
+  testWidgets('Update-Zustand zeigt eigenen Hinweis statt „nicht verfügbar"', (
+    tester,
+  ) async {
+    await pumpMitEinstellungen(
+      tester,
+      const Scaffold(body: HealthConnectKarte()),
+      overrides: [
+        healthConnectQuelleProvider.overrideWithValue(
+          _FakeQuelle(
+            verfuegbarWert: false,
+            zustandWert: HealthConnectSdkZustand.updateNoetig,
+          ),
+        ),
+      ],
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('braucht ein Update'), findsOneWidget);
     expect(find.byKey(const Key('settings_health_connect_sync')), findsNothing);
   });
 }

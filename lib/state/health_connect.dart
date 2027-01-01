@@ -16,14 +16,22 @@ final healthConnectQuelleProvider = Provider<HealthConnectQuelle>(
 );
 
 /// Anzeige-Status für die Einstellungen.
-enum HealthConnectStatus { nichtVerfuegbar, berechtigungFehlt, aktiv }
+enum HealthConnectStatus {
+  nichtVerfuegbar,
+  updateNoetig,
+  berechtigungFehlt,
+  aktiv,
+}
 
 final healthConnectStatusProvider = FutureProvider<HealthConnectStatus>((
   ref,
 ) async {
   final quelle = ref.watch(healthConnectQuelleProvider);
   if (!await quelle.verfuegbar()) {
-    return HealthConnectStatus.nichtVerfuegbar;
+    final zustand = await quelle.sdkZustand();
+    return zustand == HealthConnectSdkZustand.updateNoetig
+        ? HealthConnectStatus.updateNoetig
+        : HealthConnectStatus.nichtVerfuegbar;
   }
   if (!await quelle.berechtigungVorhanden()) {
     return HealthConnectStatus.berechtigungFehlt;

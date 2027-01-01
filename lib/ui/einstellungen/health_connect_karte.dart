@@ -61,6 +61,7 @@ class _HealthConnectKarteState extends ConsumerState<HealthConnectKarte> {
       data: (wert) => switch (wert) {
         HealthConnectStatus.nichtVerfuegbar =>
           l10n.healthConnectNichtVerfuegbar,
+        HealthConnectStatus.updateNoetig => l10n.healthConnectUpdateNoetig,
         HealthConnectStatus.berechtigungFehlt =>
           l10n.healthConnectBerechtigungFehlt,
         HealthConnectStatus.aktiv => l10n.healthConnectAktiv,

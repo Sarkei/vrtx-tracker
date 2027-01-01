@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:vrtx_tracker/data/api.dart';
 import 'package:vrtx_tracker/data/db.dart';
 import 'package:vrtx_tracker/state/app_state.dart';
@@ -580,6 +581,8 @@ void main() {
           weg: 'scan',
           mahlzeit: 'snack',
           scannerController: controller,
+          // Generischer Startfehler, keine Berechtigungsfrage:
+          kameraBerechtigungStatus: () async => PermissionStatus.granted,
         ),
         db,
         api,
@@ -623,6 +626,8 @@ void main() {
           weg: 'scan',
           mahlzeit: 'snack',
           scannerController: controller,
+          // Generischer Startfehler, keine Berechtigungsfrage:
+          kameraBerechtigungStatus: () async => PermissionStatus.granted,
         ),
         db,
         api,
@@ -710,6 +715,7 @@ void main() {
         weg: 'scan',
         mahlzeit: 'snack',
         scannerControllerFactory: () => controller[index++],
+        kameraBerechtigungStatus: () async => PermissionStatus.granted,
       ),
       db,
       api,
@@ -793,6 +799,8 @@ void main() {
           weg: 'scan',
           mahlzeit: 'snack',
           scannerController: controller,
+          // Generischer Startfehler, keine Berechtigungsfrage:
+          kameraBerechtigungStatus: () async => PermissionStatus.granted,
         ),
         db,
         api,
@@ -850,6 +858,175 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(controller.starts, 3);
+      expect(tester.takeException(), isNull);
+      await _aufraeumen(tester);
+    },
+  );
+
+  testWidgets(
+    'Text-KI: Schaetzung wird markiert und Menge ist in der Karte korrigierbar',
+    (tester) async {
+      final db = AppDb(NativeDatabase.memory());
+      addTearDown(db.close);
+      final api = _api((request) async {
+        if (request.url.path == '/api/ernaehrung/text') {
+          return http.Response(
+            jsonEncode({
+              'lebensmittel': [
+                {
+                  'name': 'Spaghetti Bolognese',
+                  'gramm': 380,
+                  'kcal': 640,
+                  'eiweiss': 28,
+                  'kohlenhydrate': 78,
+                  'fett': 22,
+                  'quelle': 'ki-text',
+                  'konfidenz': 0.45,
+                  'geschaetzt': true,
+                  'mengeGeschaetzt': true,
+                },
+              ],
+              'hinweis': null,
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 404);
+      });
+      addTearDown(api.dispose);
+      await _pumpen(
+        tester,
+        const HinzufuegenScreen(weg: 'text', mahlzeit: 'mittag'),
+        db,
+        api,
+        settle: false,
+      );
+      await tester.enterText(
+        find.byKey(const Key('ernaehrung_text_eingabe')),
+        'Spaghetti Bolognese und ein Salat',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Entwürfe erstellen'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Spaghetti Bolognese'), findsOneWidget);
+      expect(find.text('Menge geschätzt'), findsOneWidget);
+      expect(find.textContaining('640 kcal'), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const Key('menge_feld_Spaghetti Bolognese')),
+        '190',
+      );
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Anpassen'));
+      await tester.pumpAndSettle();
+
+      // Halbierte Menge: kcal skaliert mit, Schaetz-Markierung entfaellt.
+      expect(find.textContaining('320 kcal'), findsOneWidget);
+      expect(find.text('Menge geschätzt'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await _aufraeumen(tester);
+    },
+  );
+
+  testWidgets('Foto: Nach 502 bietet die App Wiederholung mit demselben Bild an', (
+    tester,
+  ) async {
+    final db = AppDb(NativeDatabase.memory());
+    addTearDown(db.close);
+    var fotoAufrufe = 0;
+    final api = _api((request) async {
+      if (request.url.path == '/api/ernaehrung/foto') {
+        fotoAufrufe++;
+        if (fotoAufrufe == 1) {
+          return http.Response(
+            jsonEncode({
+              'meldung': 'Vision-Modell antwortete mit 503. Bitte versuche es später erneut.',
+            }),
+            502,
+          );
+        }
+        return _fotoAntwort();
+      }
+      return http.Response('{}', 404);
+    });
+    addTearDown(api.dispose);
+    final picker = _FakeImagePicker();
+    await _pumpen(
+      tester,
+      _NavHost(
+        ziel: () => HinzufuegenScreen(
+          weg: 'foto',
+          mahlzeit: 'abendessen',
+          datum: DateTime.utc(2026, 12, 27),
+          imagePicker: picker,
+        ),
+      ),
+      db,
+      api,
+      settle: false,
+    );
+    await tester.tap(find.text('Erfassung öffnen'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump();
+
+    expect(find.textContaining('antwortete mit 503'), findsOneWidget);
+    expect(find.byKey(const Key('foto_erneut_versuchen')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('foto_erneut_versuchen')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump();
+
+    expect(fotoAufrufe, 2);
+    expect(
+      find.text('Ofengemüse mit Kartoffeln und Kräuterquark'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+    await _aufraeumen(tester);
+  });
+
+  testWidgets(
+    'Scanner: Dauerhaft verweigerte Berechtigung zeigt Einstellungen-Button',
+    (tester) async {
+      final db = AppDb(NativeDatabase.memory());
+      addTearDown(db.close);
+      final api = _api((request) async => http.Response('{}', 200));
+      addTearDown(api.dispose);
+      final controller = _FakeScannerController()..fehler = true;
+      addTearDown(() {
+        if (!controller.disposed) controller.dispose();
+      });
+      var einstellungenGeoeffnet = false;
+      await _pumpen(
+        tester,
+        HinzufuegenScreen(
+          weg: 'scan',
+          mahlzeit: 'snack',
+          scannerController: controller,
+          kameraBerechtigungStatus: () async =>
+              PermissionStatus.permanentlyDenied,
+          appEinstellungenOeffnen: () async {
+            einstellungenGeoeffnet = true;
+            return true;
+          },
+        ),
+        db,
+        api,
+        settle: false,
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.textContaining('Kamera-Berechtigung fehlt'), findsOneWidget);
+      expect(find.text('App-Einstellungen öffnen'), findsOneWidget);
+
+      await tester.tap(find.text('App-Einstellungen öffnen'));
+      await tester.pump();
+      expect(einstellungenGeoeffnet, isTrue);
       expect(tester.takeException(), isNull);
       await _aufraeumen(tester);
     },

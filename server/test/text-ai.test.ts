@@ -243,3 +243,44 @@ test('Rezept-Endpunkt ladet Barcode und Foto und reicht sie als Daten an die KI'
     },
   });
 });
+
+test('Text-KI: Beschreibung ohne Mengen liefert Schaetzung mit Flag statt Nullwerten', async () => {
+  let anfrageBody = '';
+  const service = erstelleTextKiService(kiKonfig, async (_input, init) => {
+    anfrageBody = String(init?.body ?? '');
+    return kiAntwort({
+      lebensmittel: [
+        entwurf({
+          name: 'Spaghetti Bolognese',
+          gramm: 380,
+          kcal: 640,
+          eiweiss: 28,
+          kohlenhydrate: 78,
+          fett: 22,
+          konfidenz: 0.45,
+          mengeGeschaetzt: true,
+        }),
+      ],
+      hinweis: 'Menge geschaetzt.',
+    });
+  });
+  const ergebnis = await service.ernaehrungText('Spaghetti Bolognese');
+  const items = ergebnis.lebensmittel as Array<Record<string, unknown>>;
+  assert.equal(items.length, 1);
+  assert.equal(items[0]?.mengeGeschaetzt, true);
+  assert.equal(items[0]?.gramm, 380);
+  assert.equal(items[0]?.kcal, 640);
+  // Die Anweisung an das Modell muss die Portions-Schaetzung verlangen.
+  assert.match(anfrageBody, /mengeGeschaetzt=true/);
+  assert.match(anfrageBody, /typische Portion/);
+});
+
+test('Text-KI: Antwort ohne mengeGeschaetzt bleibt gueltig (Flag optional)', async () => {
+  const service = erstelleTextKiService(kiKonfig, async () =>
+    kiAntwort({ lebensmittel: [entwurf()], hinweis: null }),
+  );
+  const ergebnis = await service.ernaehrungText('Haferflocken mit Milch');
+  const items = ergebnis.lebensmittel as Array<Record<string, unknown>>;
+  assert.equal(items.length, 1);
+  assert.equal(items[0]?.kcal, 180);
+});

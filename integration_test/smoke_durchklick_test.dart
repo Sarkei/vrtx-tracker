@@ -31,6 +31,8 @@ import 'package:vrtx_tracker/ui/cardio/tracking_screen.dart';
 import 'package:vrtx_tracker/ui/einstellungen/einstellungen_screen.dart';
 import 'package:vrtx_tracker/ui/ernaehrung/ernaehrung_screen.dart';
 import 'package:vrtx_tracker/ui/ernaehrung/hinzufuegen_screen.dart';
+import 'package:vrtx_tracker/ui/gesundheit/garmin_panel.dart';
+import 'package:vrtx_tracker/ui/gesundheit/gesundheit_screen.dart';
 import 'package:vrtx_tracker/ui/onboarding/onboarding_screen.dart';
 import 'package:vrtx_tracker/ui/shell.dart';
 import 'package:vrtx_tracker/ui/training/training_hub_screen.dart';
@@ -497,4 +499,242 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 100));
   });
+
+  testWidgets(
+    'Konto-Modus: Text-KI-Schaetzung, Garmin-Status, Health-Connect-Karte',
+    (tester) async {
+      tester.platformDispatcher.localeTestValue = const Locale('de');
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+      SharedPreferences.setMockInitialValues({
+        'settings_version': 2,
+        'auth_mode': 'passwort',
+        'onboarding_completed': true,
+        'onboarding_version': 1,
+        'display_name': 'Smoke Test',
+        'server_url': 'https://vrtx.test',
+        'garmin_verbunden': true,
+        'gewicht_kg': 80.0,
+        'groesse_cm': 180.0,
+        'alter': 30,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getString('auth_mode') != 'passwort' ||
+          prefs.getString('server_url') != 'https://vrtx.test') {
+        await prefs.clear();
+        await prefs.setInt('settings_version', 2);
+        await prefs.setString('auth_mode', 'passwort');
+        await prefs.setBool('onboarding_completed', true);
+        await prefs.setInt('onboarding_version', 1);
+        await prefs.setString('display_name', 'Smoke Test');
+        await prefs.setString('server_url', 'https://vrtx.test');
+        await prefs.setBool('garmin_verbunden', true);
+        await prefs.setDouble('gewicht_kg', 80.0);
+        await prefs.setDouble('groesse_cm', 180.0);
+        await prefs.setInt('alter', 30);
+      }
+      mockSecureStorage({'vrtx_jwt': 'smoke-token'});
+
+      final db = AppDb(NativeDatabase.memory());
+      addTearDown(db.close);
+      final api = ApiClient(
+        client: MockClient((request) async {
+          if (request.url.path == '/api/ernaehrung/text') {
+            return http.Response(
+              jsonEncode({
+                'lebensmittel': [
+                  {
+                    'name': 'Spaghetti Bolognese',
+                    'gramm': 380,
+                    'kcal': 640,
+                    'eiweiss': 28,
+                    'kohlenhydrate': 78,
+                    'fett': 22,
+                    'quelle': 'ki-text',
+                    'konfidenz': 0.45,
+                    'geschaetzt': true,
+                    'mengeGeschaetzt': true,
+                  },
+                ],
+                'hinweis': null,
+              }),
+              200,
+            );
+          }
+          if (request.url.path == '/api/garmin/status') {
+            return http.Response(
+              jsonEncode({
+                'verbunden': true,
+                'datenBis': '2027-01-01',
+                'letzteAktualisierung': '2027-01-01T10:00:00.000Z',
+                'letzterSync': '2027-01-01T10:00:00.000Z',
+                'letzterErfolg': '2027-01-01T10:00:00.000Z',
+                'bericht': <dynamic>[],
+                'syncFehler': null,
+              }),
+              200,
+            );
+          }
+          return http.Response(jsonEncode(<String, dynamic>{}), 200);
+        }),
+      );
+      addTearDown(api.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            dbProvider.overrideWithValue(db),
+            apiClientProvider.overrideWithValue(api),
+          ],
+          child: const VrtxApp(sprachVorgabe: Locale('de')),
+        ),
+      );
+      await _warteBis(
+        tester,
+        () => find.byType(AppShell).evaluate().isNotEmpty,
+        meldung: 'AppShell im Text-KI-Szenario nicht erreicht.',
+      );
+      try {
+        await binding.convertFlutterSurfaceToImage();
+      } catch (_) {
+        // Oberflaeche wurde in einem frueheren Szenario bereits umgestellt.
+      }
+
+      // --- Station f: Ernaehrung -> Mahlzeit beschreiben (P3) -------------
+      await _tabTippen(
+        tester,
+        ['Ernährung', 'Essen', 'Food', 'Nutrition'],
+        meldung: 'Tab „Ernährung“ im Text-KI-Szenario nicht gefunden.',
+      );
+      await _warteBis(
+        tester,
+        () => find.byType(ErnaehrungScreen).evaluate().isNotEmpty,
+        meldung: 'ErnaehrungScreen im Text-KI-Szenario nicht sichtbar.',
+      );
+      await _tippe(
+        tester,
+        find.byTooltip('Frühstück hinzufügen'),
+        meldung: 'Hinzufügen-Button (Text-KI-Szenario) nicht da.',
+      );
+      await _warteBis(
+        tester,
+        () =>
+            find
+                .byKey(const Key('erfassen_mahlzeit_sheet'))
+                .evaluate()
+                .isNotEmpty,
+        meldung: 'Erfassen-BottomSheet (Text-KI-Szenario) blieb aus.',
+      );
+      await _tippe(
+        tester,
+        find.text('Mahlzeit als Text beschreiben'),
+        meldung: 'Eintrag „Mahlzeit als Text beschreiben“ nicht da.',
+      );
+      await _warteBis(
+        tester,
+        () =>
+            find
+                .byKey(const Key('ernaehrung_text_eingabe'))
+                .evaluate()
+                .isNotEmpty,
+        meldung: 'Text-Eingabefeld der Text-KI nicht gefunden.',
+      );
+      await _gibTextEin(
+        tester,
+        find.byKey(const Key('ernaehrung_text_eingabe')),
+        'Spaghetti Bolognese und ein gemischter Salat',
+        meldung: 'Text-Eingabe fuer die Mahlzeit-Beschreibung fehlgeschlagen.',
+      );
+      await _tippe(
+        tester,
+        find.widgetWithText(FilledButton, 'Entwürfe erstellen'),
+        meldung: 'Button „Entwürfe erstellen“ nicht gefunden.',
+      );
+      await _warteBis(
+        tester,
+        () => find.text('Menge geschätzt').evaluate().isNotEmpty,
+        meldung:
+            'Schaetz-Markierung am Text-KI-Ergebnis fehlt (P3-Erwartung).',
+      );
+      expect(find.text('Spaghetti Bolognese'), findsOneWidget);
+      expect(find.textContaining('640 kcal'), findsOneWidget);
+      await _foto(binding, tester, '09-text-ki-schaetzung');
+      print('SMOKE_STATION_OK=text-ki-schaetzung');
+      await _tippe(
+        tester,
+        find.byType(BackButton),
+        meldung: 'Zurück-Button des Text-KI-Screens nicht gefunden.',
+      );
+      await _warteBis(
+        tester,
+        () => find.byType(HinzufuegenScreen).evaluate().isEmpty,
+        meldung: 'HinzufuegenScreen (Text) ließ sich nicht schließen.',
+      );
+
+      // --- Station g: Gesundheit -> Garmin-Status-Panel (P4) --------------
+      await _tabTippen(
+        tester,
+        ['Gesundheit'],
+        meldung: 'Tab „Gesundheit“ nicht gefunden.',
+      );
+      await _warteBis(
+        tester,
+        () => find.byType(GesundheitScreen).evaluate().isNotEmpty,
+        meldung: 'GesundheitScreen nicht sichtbar.',
+      );
+      for (var i = 0;
+          i < 6 &&
+              find.byType(GarminStatusPanel).evaluate().isEmpty;
+          i++) {
+        await tester.drag(
+          find.byType(GesundheitScreen),
+          const Offset(0, -400),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(
+        find.byType(GarminStatusPanel),
+        findsOneWidget,
+        reason: 'Garmin-Status-Panel im Gesundheit-Screen nicht sichtbar.',
+      );
+      await tester.ensureVisible(find.byType(GarminStatusPanel));
+      await tester.pump(const Duration(milliseconds: 200));
+      await _foto(binding, tester, '10-garmin-status');
+      print('SMOKE_STATION_OK=garmin-status');
+
+      // --- Station h: Einstellungen -> Health-Connect-Karte (P5) ----------
+      await _tippe(
+        tester,
+        find.byKey(const Key('einstellungen_action')),
+        meldung: 'Einstellungen-Button (HC-Szenario) nicht da.',
+      );
+      await _warteBis(
+        tester,
+        () => find.byType(EinstellungenScreen).evaluate().isNotEmpty,
+        meldung: 'EinstellungenScreen (HC-Szenario) nicht geöffnet.',
+      );
+      await _tippe(
+        tester,
+        find.byKey(const Key('einstellungen_gruppe_garmin')),
+        meldung: 'Einstellungs-Gruppe „garmin“ nicht gefunden.',
+      );
+      await _warteBis(
+        tester,
+        () =>
+            find
+                .byKey(const Key('settings_health_connect_karte'))
+                .evaluate()
+                .isNotEmpty,
+        meldung: 'Health-Connect-Karte in den Einstellungen fehlt.',
+      );
+      await tester.ensureVisible(
+        find.byKey(const Key('settings_health_connect_karte')),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      await _foto(binding, tester, '11-einstellungen-health-connect');
+      print('SMOKE_STATION_OK=health-connect-karte');
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 100));
+    },
+  );
 }

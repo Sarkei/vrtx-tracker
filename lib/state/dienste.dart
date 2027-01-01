@@ -52,6 +52,13 @@ Future<GarminSyncErgebnis?> garminSynchronisieren(
         await garminReiheUebernehmen(ref);
       } catch (_) {
         // Die Reihe ist eine Ergänzung; der Sync selbst bleibt erfolgreich.
+        // Der Fehler wird aber sichtbar gemacht statt still geschluckt —
+        // sonst wirkt es für den Nutzer wie „Garmin lädt keine Historie"
+        // (Geräte-Test 2027-01-01).
+        if (ref.read(garminFehlerProvider) == null) {
+          ref.read(garminFehlerProvider.notifier).state =
+              'Der gespeicherte Garmin-Verlauf konnte nicht in die App übernommen werden. Bitte später erneut synchronisieren.';
+        }
       }
     }
     // Health Connect läuft beim Gesundheits-Sync mit und füllt nur
@@ -203,13 +210,37 @@ Future<void> appDiensteStarten(WidgetRef ref) async {
     try {
       await garminReiheUebernehmen(ref);
     } catch (_) {
-      // Der vorhandene Serverbestand wird beim nächsten manuellen Laden
-      // erneut übernommen; lokale Daten bleiben in jedem Fall nutzbar.
+      // Sichtbar machen statt still schlucken (s. o.); der Serverbestand
+      // wird beim nächsten Start/manuellem Laden erneut übernommen.
+      if (ref.read(garminFehlerProvider) == null) {
+        ref.read(garminFehlerProvider.notifier).state =
+            'Der gespeicherte Garmin-Verlauf konnte nicht in die App übernommen werden. Bitte später erneut synchronisieren.';
+      }
     }
     try {
       await garminSynchronisieren(ref, reiheLaden: false);
     } catch (_) {
       // Gesperrte oder abgelaufene Garmin-Sessions stören lokale Daten nicht.
+      // garminSynchronisieren hat den Grund bereits in garminFehlerProvider
+      // abgelegt, wo ihn die Gesundheits-Ansicht anzeigt.
+    }
+    // Einmaliger automatischer Historie-Backfill: Bisher lud die App die
+    // Garmin-Historie nur über den manuellen Knopf im Gesundheits-Screen;
+    // ohne ihn blieben Verlauf und Diagramme leer, obwohl der Server die
+    // Tage längst hatte (Geräte-Test 2027-01-01). Der Lauf ist idempotent
+    // (der Server überspringt frische Tage) und setzt am Ende das Flag
+    // garminHistorieGeladen, läuft also pro Installation genau einmal.
+    final aktuell = ref.read(einstellungenProvider);
+    if (aktuell.garminVerbunden && !aktuell.garminHistorieGeladen) {
+      try {
+        final fehler = await garminHistorieLaden(ref);
+        if (fehler != null && ref.read(garminFehlerProvider) == null) {
+          ref.read(garminFehlerProvider.notifier).state = fehler;
+        }
+      } catch (_) {
+        // Backfill ist ein Hintergrund-Komfort; Fehler zeigt der nächste
+        // manuelle Lauf im Gesundheits-Screen mit Fortschrittsmeldung.
+      }
     }
   }
 }

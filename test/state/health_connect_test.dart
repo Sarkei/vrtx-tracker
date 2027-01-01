@@ -29,6 +29,12 @@ class FakeHealthConnectQuelle implements HealthConnectQuelle {
   Future<bool> verfuegbar() async => verfuegbarWert;
 
   @override
+  Future<HealthConnectSdkZustand> sdkZustand() async =>
+      verfuegbarWert
+          ? HealthConnectSdkZustand.verfuegbar
+          : HealthConnectSdkZustand.appFehlt;
+
+  @override
   Future<bool> berechtigungVorhanden() async => berechtigtWert;
 
   @override
