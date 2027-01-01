@@ -1,7 +1,7 @@
 name: vrtx_tracker
 description: VRTX Tracker. Fitness, Training, GPS-Cardio, Ernährung und Gesundheit mit optionaler Garmin-Anbindung.
 publish_to: 'none'
-version: 2.1.0+210
+version: 2.2.0+220
 
 environment:
   sdk: ^3.14.0
