@@ -5,6 +5,31 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
 
 ## [Unreleased]
 
+## [2.3.2] - 01.01.2027
+
+### Behoben
+- Foto-Analyse (P1): Server protokolliert Upstream-Fehler der Vision-KI und
+  wiederholt transiente Fehler (429/5xx) einmal; in der App kann eine
+  fehlgeschlagene Analyse ohne neue Aufnahme erneut versucht werden.
+- Barcode/Kamera (P2): Kamera-Berechtigungs-Flow und neue Entwurfs-Karten
+  mit Inline-Mengen-Korrektur im Ernährungs-Bereich.
+- Text-KI (P3): Portionen werden bei fehlenden Mengenangaben geschätzt
+  (mit Kennzeichnung) statt Nullwerte zu liefern.
+- Garmin (P4): Automatischer Historie-Backfill beim Start; Sync- und
+  Reihen-Fehler werden sichtbar angezeigt statt still zu scheitern.
+- Health Connect (P5): MainActivity auf FlutterFragmentActivity umgestellt
+  (Berechtigungs-Dialog war unerreichbar); SDK-Status wird differenziert
+  angezeigt.
+
+### Hinzugefügt
+- PRUEFUNG.md: verbindliche Funktions-Prüfliste als Gate vor jedem
+  Push/Release.
+- Server-Live-Smoke durchläuft die Kernrouten real (Auth, Konto, Sync,
+  Ernährung mit KI-Stub, Garmin, Strava).
+- Android-Smoketest: Szenario 3 für Text-KI-Schätzung, Garmin-Status und
+  Health-Connect-Karte.
+
+
 ## [2.3.1] - 01.01.2027
 
 ### Behoben
