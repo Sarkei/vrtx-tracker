@@ -61,6 +61,10 @@ Future<void> diaryEntryLoeschen(
   WidgetRef ref,
   DiaryEntry eintrag,
 ) async {
+  // Messenger VOR der async-Lücke sichern: Nach dem Soft-Delete baut der
+  // Stream den Screen neu auf; ein erst danach per context gesuchter
+  // Messenger kann ins Leere laufen und die Undo-SnackBar ginge verloren.
+  final messenger = ScaffoldMessenger.of(context);
   final db = ref.read(dbProvider);
   final jetzt = clock.now();
   await db.transaction(() async {
@@ -76,8 +80,7 @@ Future<void> diaryEntryLoeschen(
     await db.tombstone('diary', eintrag.clientId);
   });
   unawaited(pushUngesichert(ref));
-  if (!context.mounted) return;
-  ScaffoldMessenger.of(context).showSnackBar(
+  messenger.showSnackBar(
     SnackBar(
       content: Text('„${eintrag.name}“ gelöscht.'),
       duration: const Duration(seconds: 5),
