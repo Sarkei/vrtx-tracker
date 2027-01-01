@@ -416,6 +416,41 @@ Datum: 31.12.2026.
   Umgebung), nur statisch gegen Pull-Format, Drift-Tabellen und
   Bestandsmuster geprüft.
 
+## Undo-SnackBar an zentralen Lösch-Stellen (C4/F15, App, 01.01.2027)
+
+- Umgestellt (reines Soft-Delete, Dialog entfällt, SnackBar mit
+  „Rückgängig", 5 s): Tagebuch-Eintrag löschen
+  (`diaryEntryLoeschen`/`diaryEntryWiederherstellen` in
+  `lib/ui/ernaehrung/ernaehrung_editor.dart`), Cardio-Plan löschen
+  (`_planAktionen`/`_planWiederherstellen` in
+  `lib/ui/cardio/cardio_screen.dart`) und Verletzung beenden
+  (`VerletzungsKarte._beendenMitUndo`, Undo neu als SnackBar ergänzt).
+  Undo-Muster überall gleich: deletedAt=null, updatedAt=jetzt,
+  synced=false; bei Entitäten mit Tombstone wird dieser per neuem
+  Helfer `AppDb.tombstoneEntfernen` (lib/data/db.dart) entfernt, danach
+  Push wie beim Löschen. Wiederherstellen-Funktionen:
+  `verletzungWiederherstellen` und `supplementWiederherstellen` in
+  `lib/state/app_state.dart`. Die bisher wirkungslose
+  „Wiederherstellen"-Schaltfläche im Supplement-Dialog (rief erneut
+  `supplementLoeschen` auf) nutzt jetzt `supplementWiederherstellen`
+  (zusätzlich aktiv=true, weil das Löschen aktiv=false setzt).
+- Bewusst nicht umgestellt: Mahlzeiten-, Tages- und
+  Trainingsvorlagen (Items werden beim Löschen hart per Drift-Delete
+  entfernt, kein reines Soft-Delete), Trainingsplan löschen (Plan,
+  Tage und Übungen hart gelöscht), Einheit verwerfen in Session- und
+  Guided-Session-Screen (Soft-Delete, aber der Screen wird geschlossen
+  und endedAt mitgesetzt – kein sinnvoller Undo-Kontext), Route
+  löschen (Server-Delete-Pfad, laut Vorgabe unverändert), Konto
+  löschen (C2, bleibt zweistufig), Supplement löschen im Modal-Dialog
+  (SnackBar dort nicht zuverlässig sichtbar; Wiederherstellen läuft
+  über die Dialog-Schaltfläche).
+- Test angepasst: `test/widget/ernaehrung_v2_test.dart` erwartet jetzt
+  kein Dialog mehr, prüft Soft-Delete + Tombstone und danach die
+  Wiederherstellung per „Rückgängig" (deletedAt=null, Tombstone weg).
+- Nicht kompiliert und nicht ausgeführt (kein Flutter-SDK in dieser
+  Umgebung), nur statisch gegen Drift-Tabellen und Bestandsmuster
+  geprüft.
+
 ## Auth-Lebenszyklus (F6, Server, 01.01.2027)
 
 - Refresh-Tokens in `server/src/refresh-tokens.ts`: Login/Register (alle

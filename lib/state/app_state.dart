@@ -1060,6 +1060,28 @@ Future<void> supplementLoeschen(WidgetRef ref, Supplement supplement) async {
   await db.tombstone('supplement', supplement.clientId);
 }
 
+/// Kehrt [supplementLoeschen] um (Undo, F15): Eintrag wird wieder aktiv,
+/// der Tombstone entfällt und der Stand wird als unsynchronisiert markiert.
+Future<void> supplementWiederherstellen(
+  WidgetRef ref,
+  Supplement supplement,
+) async {
+  final db = ref.read(dbProvider);
+  await db.transaction(() async {
+    await (db.update(
+      db.supplements,
+    )..where((t) => t.id.equals(supplement.id))).write(
+      SupplementsCompanion(
+        deletedAt: const Value(null),
+        aktiv: const Value(true),
+        synced: const Value(false),
+        updatedAt: Value(clock.now()),
+      ),
+    );
+    await db.tombstoneEntfernen('supplement', supplement.clientId);
+  });
+}
+
 Future<void> supplementLogSetzen(
   WidgetRef ref, {
   required Supplement supplement,
@@ -1191,6 +1213,27 @@ Future<void> verletzungLoeschen(WidgetRef ref, Verletzung verletzung) async {
     ),
   );
   await db.tombstone('verletzung', verletzung.clientId);
+}
+
+/// Kehrt [verletzungLoeschen] um (Undo, F15): Eintrag wird wieder aktiv,
+/// der Tombstone entfällt und der Stand wird als unsynchronisiert markiert.
+Future<void> verletzungWiederherstellen(
+  WidgetRef ref,
+  Verletzung verletzung,
+) async {
+  final db = ref.read(dbProvider);
+  await db.transaction(() async {
+    await (db.update(
+      db.verletzungen,
+    )..where((t) => t.id.equals(verletzung.id))).write(
+      VerletzungenCompanion(
+        deletedAt: const Value(null),
+        synced: const Value(false),
+        updatedAt: Value(clock.now()),
+      ),
+    );
+    await db.tombstoneEntfernen('verletzung', verletzung.clientId);
+  });
 }
 
 /* -------------------------------------------------------- Muskelkarte */

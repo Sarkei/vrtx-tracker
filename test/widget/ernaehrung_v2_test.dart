@@ -131,13 +131,9 @@ void main() {
       );
       await tester.tap(loeschen);
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(VrtxAlertDialog),
-          matching: find.widgetWithText(FilledButton, 'Löschen'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      // F15: Kein Bestätigungsdialog mehr – der Eintrag wird direkt per
+      // Soft-Delete gelöscht und per SnackBar-Undo wiederherstellbar.
+      expect(find.byType(VrtxAlertDialog), findsNothing);
       expect(
         (await db.select(db.diaryEntries).getSingle()).deletedAt,
         isNotNull,
@@ -146,6 +142,15 @@ void main() {
         (await db.select(db.syncTombstones).getSingle()).entityType,
         'diary',
       );
+      expect(find.text('Rückgängig'), findsOneWidget);
+
+      await tester.tap(find.text('Rückgängig'));
+      await tester.pumpAndSettle();
+      expect(
+        (await db.select(db.diaryEntries).getSingle()).deletedAt,
+        isNull,
+      );
+      expect(await db.select(db.syncTombstones).get(), isEmpty);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();

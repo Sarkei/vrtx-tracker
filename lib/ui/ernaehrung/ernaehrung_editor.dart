@@ -53,29 +53,13 @@ Future<void> diaryEntryBearbeiten(
   }
 }
 
+/// Löscht den Eintrag direkt per Soft-Delete und bietet statt eines
+/// Bestätigungsdialogs eine SnackBar mit „Rückgängig" an (F15).
 Future<void> diaryEntryLoeschen(
   BuildContext context,
   WidgetRef ref,
   DiaryEntry eintrag,
 ) async {
-  final bestaetigt = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => VrtxAlertDialog(
-      title: const Text('Eintrag löschen?'),
-      content: Text('„${eintrag.name}“ wird aus dem Tagebuch entfernt.'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('Abbrechen'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('Löschen'),
-        ),
-      ],
-    ),
-  );
-  if (bestaetigt != true || !context.mounted) return;
   final db = ref.read(dbProvider);
   final jetzt = clock.now();
   await db.transaction(() async {
@@ -89,6 +73,41 @@ Future<void> diaryEntryLoeschen(
       ),
     );
     await db.tombstone('diary', eintrag.clientId);
+  });
+  unawaited(pushUngesichert(ref));
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text('„${eintrag.name}“ gelöscht.'),
+      duration: const Duration(seconds: 5),
+      action: SnackBarAction(
+        label: 'Rückgängig',
+        onPressed: () => unawaited(diaryEntryWiederherstellen(ref, eintrag)),
+      ),
+    ),
+  );
+}
+
+/// Kehrt [diaryEntryLoeschen] um (Undo, F15): deletedAt wird zurückgesetzt,
+/// der Tombstone entfernt und der Stand als unsynchronisiert markiert, damit
+/// der Eintrag beim nächsten Push wieder als normaler Eintrag hochgeht.
+Future<void> diaryEntryWiederherstellen(
+  WidgetRef ref,
+  DiaryEntry eintrag,
+) async {
+  final db = ref.read(dbProvider);
+  final jetzt = clock.now();
+  await db.transaction(() async {
+    await (db.update(
+      db.diaryEntries,
+    )..where((t) => t.id.equals(eintrag.id))).write(
+      DiaryEntriesCompanion(
+        deletedAt: const Value(null),
+        updatedAt: Value(jetzt),
+        synced: const Value(false),
+      ),
+    );
+    await db.tombstoneEntfernen('diary', eintrag.clientId);
   });
   unawaited(pushUngesichert(ref));
 }

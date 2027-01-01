@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
@@ -53,26 +55,8 @@ Future<void> _planAktionen(
     return;
   }
   if (aktion != 'delete') return;
-  final bestaetigt = await showDialog<bool>(
-    context: context,
-    builder: (context) => VrtxAlertDialog(
-      title: const Text('Cardio-Plan löschen?'),
-      content: Text(
-        '„${plan.name}“ wird als gelöscht markiert und synchronisiert. Aufgezeichnete Aktivitäten bleiben erhalten.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Abbrechen'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Plan löschen'),
-        ),
-      ],
-    ),
-  );
-  if (bestaetigt != true) return;
+  // F15: Direkt per Soft-Delete löschen, statt Bestätigungsdialog eine
+  // SnackBar mit „Rückgängig" zeigen.
   try {
     final db = ref.read(dbProvider);
     await (db.update(db.cardioPlans)..where((t) => t.id.equals(plan.id))).write(
@@ -89,7 +73,34 @@ Future<void> _planAktionen(
         const SnackBar(content: Text('Der Plan konnte nicht gelöscht werden.')),
       );
     }
+    return;
   }
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text('„${plan.name}“ gelöscht.'),
+      duration: const Duration(seconds: 5),
+      action: SnackBarAction(
+        label: 'Rückgängig',
+        onPressed: () => unawaited(_planWiederherstellen(ref, plan)),
+      ),
+    ),
+  );
+}
+
+/// Kehrt das Soft-Delete eines Cardio-Plans um (Undo, F15): deletedAt wird
+/// zurückgesetzt und der Stand als unsynchronisiert markiert, damit der Plan
+/// beim nächsten Push wieder als normaler Plan hochgeht.
+Future<void> _planWiederherstellen(WidgetRef ref, CardioPlan plan) async {
+  final db = ref.read(dbProvider);
+  await (db.update(db.cardioPlans)..where((t) => t.id.equals(plan.id))).write(
+    CardioPlansCompanion(
+      deletedAt: const Value(null),
+      updatedAt: Value(clock.now()),
+      synced: const Value(false),
+    ),
+  );
+  unawaited(pushUngesichert(ref));
 }
 
 class CardioScreen extends ConsumerWidget {

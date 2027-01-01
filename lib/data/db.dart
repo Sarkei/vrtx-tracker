@@ -918,6 +918,16 @@ class AppDb extends _$AppDb {
     );
   }
 
+  /// Entfernt einen Tombstone wieder (Undo eines Soft-Delete, F15). Die
+  /// zugehörige Zeile stellt der Aufrufer selbst wieder her
+  /// (deletedAt=null, updatedAt=jetzt, synced=false).
+  Future<void> tombstoneEntfernen(String entityType, String entityId) async {
+    await (delete(syncTombstones)..where(
+          (t) => t.entityType.equals(entityType) & t.entityId.equals(entityId),
+        ))
+        .go();
+  }
+
   static String ymdString(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 }
