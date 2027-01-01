@@ -62,7 +62,7 @@ Future<void> _pump(
 
 Future<void> _bild(WidgetTester tester, Finder finder, String name) async {
   expect(tester.takeException(), isNull);
-  await expectLater(finder, matchesGoldenFile('goldens/' + name + '.png'));
+  await expectLater(finder, matchesGoldenFile('goldens/$name.png'));
 }
 
 Future<void> _ende(WidgetTester tester, ApiClient api) async {
@@ -89,7 +89,7 @@ Future<void> _dialogEnde(WidgetTester tester, String name) async {
   expect(scroll, findsOneWidget);
   await tester.drag(scroll, const Offset(0, -5000));
   await tester.pumpAndSettle();
-  await _bild(tester, find.byType(Dialog), name + '_ende');
+  await _bild(tester, find.byType(Dialog), '${name}_ende');
 }
 
 Future<int> _planMitTag(AppDb db) async {
@@ -128,9 +128,9 @@ void main() {
   for (final breite in _breiten) {
     for (final dunkel in [false, true]) {
       final theme = dunkel ? 'dunkel' : 'hell';
-      final suffix = breite.toString() + '_' + theme;
+      final suffix = '${breite}_$theme';
 
-      testWidgets('training_template_editor_' + suffix, (tester) async {
+      testWidgets('training_template_editor_$suffix', (tester) async {
         final db = _db();
         addTearDown(db.close);
         final api = mockApi([], <http.Request>[]);
@@ -154,17 +154,17 @@ void main() {
         await _bild(
           tester,
           find.byType(Scaffold).first,
-          'training_template_editor_' + suffix,
+          'training_template_editor_$suffix',
         );
         await tester.tap(find.widgetWithText(FilledButton, 'Übung'));
         await tester.pumpAndSettle();
-        final name = 'training_dialog_template_uebung_' + suffix;
+        final name = 'training_dialog_template_uebung_$suffix';
         await _bild(tester, find.byType(Dialog), name);
         await _dialogEnde(tester, name);
         await _ende(tester, api);
       });
 
-      testWidgets('training_plan_editor_dialoge_' + suffix, (tester) async {
+      testWidgets('training_plan_editor_dialoge_$suffix', (tester) async {
         final db = _db();
         addTearDown(db.close);
         final api = mockApi([], <http.Request>[]);
@@ -180,14 +180,14 @@ void main() {
         await _bild(
           tester,
           find.byType(Scaffold).first,
-          'training_plan_editor_' + suffix,
+          'training_plan_editor_$suffix',
         );
         await tester.tap(find.byTooltip('Tag benennen'));
         await tester.pumpAndSettle();
         await _bild(
           tester,
           find.byType(Dialog),
-          'training_dialog_tag_benennen_' + suffix,
+          'training_dialog_tag_benennen_$suffix',
         );
         await _schliessen(tester);
         final uebung = find.text('Übung hinzufügen');
@@ -197,7 +197,7 @@ void main() {
         await _bild(
           tester,
           find.byType(Dialog),
-          'training_dialog_plan_uebung_' + suffix,
+          'training_dialog_plan_uebung_$suffix',
         );
         await _schliessen(tester);
         final tag = find.text('Wochentag hinzufügen');
@@ -207,12 +207,12 @@ void main() {
         await _bild(
           tester,
           find.byType(Dialog),
-          'training_dialog_wochentag_' + suffix,
+          'training_dialog_wochentag_$suffix',
         );
         await _ende(tester, api);
       });
 
-      testWidgets('training_verletzung_dialog_' + suffix, (tester) async {
+      testWidgets('training_verletzung_dialog_$suffix', (tester) async {
         await withClock(Clock.fixed(DateTime.utc(2026, 12, 29, 9)), () async {
           final db = _db();
           addTearDown(db.close);
@@ -230,13 +230,13 @@ void main() {
           await _bild(
             tester,
             find.byType(Dialog),
-            'training_dialog_verletzung_' + suffix,
+            'training_dialog_verletzung_$suffix',
           );
           await _ende(tester, api);
         });
       });
 
-      testWidgets('training_legacy_plan_dialoge_' + suffix, (tester) async {
+      testWidgets('training_legacy_plan_dialoge_$suffix', (tester) async {
         final db = _db();
         addTearDown(db.close);
         final api = mockApi([], <http.Request>[]);
@@ -247,7 +247,7 @@ void main() {
         await _bild(
           tester,
           find.byType(Dialog),
-          'training_dialog_neuer_plan_' + suffix,
+          'training_dialog_neuer_plan_$suffix',
         );
         await _schliessen(tester);
         await tester.tap(find.byType(PopupMenuButton<String>).first);
@@ -257,7 +257,7 @@ void main() {
         await _bild(
           tester,
           find.byType(Dialog),
-          'training_dialog_plan_loeschen_' + suffix,
+          'training_dialog_plan_loeschen_$suffix',
         );
         await _ende(tester, api);
       });

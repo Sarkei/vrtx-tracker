@@ -74,7 +74,7 @@ Future<void> _warteAuf(WidgetTester tester, Finder finder) async {
 
 Future<void> _bild(WidgetTester tester, Finder finder, String name) async {
   expect(tester.takeException(), isNull);
-  await expectLater(finder, matchesGoldenFile('goldens/' + name + '.png'));
+  await expectLater(finder, matchesGoldenFile('goldens/$name.png'));
 }
 
 Future<void> _ende(WidgetTester tester, ApiClient api) async {
@@ -143,12 +143,7 @@ void main() {
       for (final dunkel in [false, true]) {
         final theme = dunkel ? 'dunkel' : 'hell';
         testWidgets(
-          'training_hub_dialog_' +
-              variante +
-              '_' +
-              breite.toString() +
-              '_' +
-              theme,
+          'training_hub_dialog_${variante}_${breite}_$theme',
           (tester) async {
             await withClock(
               Clock.fixed(DateTime.utc(2026, 12, 27, 9)),
@@ -184,12 +179,7 @@ void main() {
                 await _bild(
                   tester,
                   find.byType(Dialog),
-                  'training_hub_dialog_' +
-                      variante +
-                      '_' +
-                      breite.toString() +
-                      '_' +
-                      theme,
+                  'training_hub_dialog_${variante}_${breite}_$theme',
                 );
                 await _ende(tester, api);
               },
@@ -211,12 +201,7 @@ void main() {
       for (final dunkel in [false, true]) {
         final theme = dunkel ? 'dunkel' : 'hell';
         testWidgets(
-          'training_session_dialog_' +
-              variante +
-              '_' +
-              breite.toString() +
-              '_' +
-              theme,
+          'training_session_dialog_${variante}_${breite}_$theme',
           (tester) async {
             await withClock(
               Clock.fixed(DateTime.utc(2026, 12, 27, 9)),
@@ -239,17 +224,12 @@ void main() {
                   find.widgetWithText(FilledButton, 'Einheit abschließen'),
                 );
                 final basis =
-                    'training_session_dialog_' +
-                    variante +
-                    '_' +
-                    breite.toString() +
-                    '_' +
-                    theme;
+                    'training_session_dialog_${variante}_${breite}_$theme';
                 if (variante == 'details') {
                   await _bild(
                     tester,
                     find.byType(Scaffold).first,
-                    'training_session_' + breite.toString() + '_' + theme,
+                    'training_session_${breite}_$theme',
                   );
                   final details = find.text('Details').first;
                   await tester.ensureVisible(details);
@@ -285,10 +265,7 @@ void main() {
                   await _bild(
                     tester,
                     find.byType(Dialog),
-                    'training_session_dialog_empfehlung_' +
-                        breite.toString() +
-                        '_' +
-                        theme,
+                    'training_session_dialog_empfehlung_${breite}_$theme',
                   );
                 }
                 await _ende(tester, api);

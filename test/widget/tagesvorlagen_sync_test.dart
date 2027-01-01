@@ -50,7 +50,7 @@ Future<DiaryEntry> _eintrag(AppDb db, String name) async {
       .into(db.diaryEntries)
       .insert(
         DiaryEntriesCompanion.insert(
-          clientId: 'diary-${name}',
+          clientId: 'diary-$name',
           tagYmd: '2026-12-28',
           mahlzeit: 'fruehstueck',
           name: name,

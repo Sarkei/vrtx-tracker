@@ -504,7 +504,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
         await api.stravaTrennen();
         ref.invalidate(stravaStatusProvider);
       },
-      erfolg: AppLocalizations.of(context).stravaGetrennt,
+      erfolg: l10n.stravaGetrennt,
     );
   }
 

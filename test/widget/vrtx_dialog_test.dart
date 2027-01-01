@@ -178,7 +178,7 @@ void main() {
           theme: vrtxThemeLight(VrtxAkzent.gruen),
           home: Scaffold(
             body: Padding(
-              padding: EdgeInsets.all(16),
+              padding: const EdgeInsets.all(16),
               child: VrtxStatusBand(
                 art: VrtxStatusArt.fehler,
                 text: 'Die Synchronisation wurde unterbrochen. Lokale Änderungen bleiben erhalten.',

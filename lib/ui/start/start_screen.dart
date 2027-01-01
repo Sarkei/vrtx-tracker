@@ -683,7 +683,7 @@ class _TagesformKarte extends StatelessWidget {
             ),
             const SizedBox(width: 16),
             Text(
-              form == null ? 'Keine Daten' : form.round().toString() + ' / 100',
+              form == null ? 'Keine Daten' : '${form.round()} / 100',
               style: Theme.of(context).textTheme.headlineMedium
                   ?.copyWith(color: Theme.of(context).colorScheme.primary),
             ),

@@ -160,10 +160,11 @@ class _ReadinessScreenState extends ConsumerState<ReadinessScreen> {
         );
       }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _status = 'Die Tagesform konnte nicht gespeichert werden. Bitte versuche es erneut.',
         );
+      }
     } finally {
       if (mounted) setState(() => _arbeit = false);
     }
@@ -193,10 +194,11 @@ class _ReadinessScreenState extends ConsumerState<ReadinessScreen> {
         );
       }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _status = 'Die Entscheidung konnte nicht gespeichert werden.',
         );
+      }
     } finally {
       if (mounted) setState(() => _arbeit = false);
     }

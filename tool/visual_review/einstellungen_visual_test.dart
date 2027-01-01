@@ -54,7 +54,7 @@ void main() {
   for (final breite in _breiten) {
     for (final dunkel in [false, true]) {
       final theme = dunkel ? 'dunkel' : 'hell';
-      testWidgets('einstellungen_gruppen_' + breite.toString() + '_' + theme, (
+      testWidgets('einstellungen_gruppen_${breite}_$theme', (
         tester,
       ) async {
         final db = AppDb(
@@ -99,13 +99,7 @@ void main() {
           await expectLater(
             detail,
             matchesGoldenFile(
-              'goldens/einstellungen_gruppe_' +
-                  gruppe +
-                  '_' +
-                  breite.toString() +
-                  '_' +
-                  theme +
-                  '.png',
+              'goldens/einstellungen_gruppe_${gruppe}_${breite}_$theme.png',
             ),
           );
 
@@ -121,13 +115,7 @@ void main() {
             await expectLater(
               detail,
               matchesGoldenFile(
-                'goldens/einstellungen_gruppe_' +
-                    gruppe +
-                    '_' +
-                    breite.toString() +
-                    '_' +
-                    theme +
-                    '_ende.png',
+                'goldens/einstellungen_gruppe_${gruppe}_${breite}_${theme}_ende.png',
               ),
             );
           }
