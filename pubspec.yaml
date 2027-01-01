@@ -13,7 +13,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   intl: any
-  flutter_riverpod: ^2.5.1
+  flutter_riverpod: ^3.5.0
   drift: ^2.36.0
   sqlite3_flutter_libs: ^0.5.24
   path_provider: ^2.1.4
