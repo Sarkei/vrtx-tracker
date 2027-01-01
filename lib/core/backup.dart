@@ -15,11 +15,18 @@
 /// Server-Konto-Export (`format: "vrtx-konto-export"`, Version 1) trägt
 /// dieselbe `daten`-Struktur und wird beim Import ebenfalls akzeptiert.
 ///
-/// Nicht Teil des Backups (wie beim Server-Pull/-Export): Trainingspläne
-/// (WorkoutPlans/PlanDays/PlanExercises), die Übungsbibliothek
-/// (Exercises), die App-Einstellungen und Garmin-Aktivitäten (keine
-/// lokale Tabelle). Es werden keine Zugangsdaten oder Tokens exportiert —
-/// die lokalen Tabellen enthalten keine.
+/// Seit Format-Version 2 (Paket 2.3) enthält das lokale Backup zusätzlich
+/// Trainingspläne (WorkoutPlans/PlanDays/PlanExercises), die
+/// Übungsbibliothek (Exercises) und die App-Einstellungen
+/// (Einstellungen-Tabelle, ohne sensible Schlüssel). Diese drei Gruppen
+/// spielt ein eigener Import-Pfad in `lib/state/backup_sync.dart` additiv
+/// ein; der Server-Pull kennt sie nicht. Der Import akzeptiert Version 1
+/// UND 2 — bestehende v1-Backups und der Server-Konto-Export (v1) bleiben
+/// einspielbar. Garmin-Aktivitäten sind nicht enthalten (keine lokale
+/// Tabelle). Zugangsdaten oder Tokens werden nie exportiert: Die
+/// Einstellungen-Tabelle wird beim Export und Import um Schlüssel mit
+/// Token-/Passwort-/Secret-Bezug bereinigt (siehe
+/// [einstellungIstSensibel]).
 ///
 /// Bewusst ohne DB- und Flutter-Abhängigkeiten (außer den reinen
 /// Route-Modellen für die Polyline-Dekodierung), damit das Modul wie die
@@ -37,8 +44,26 @@ const String backupFormat = 'vrtx-backup';
 /// identisch zum Backup, deshalb akzeptiert der Import auch dieses Format.
 const String kontoExportFormat = 'vrtx-konto-export';
 
-/// Aktuell unterstützte Backup-Version.
-const int backupVersion = 1;
+/// Aktuelle Backup-Version, die neue Exporte schreiben (v2 ergänzt
+/// Trainingspläne, Übungsbibliothek und Einstellungen).
+const int backupVersion = 2;
+
+/// Älteste Backup-Version, die der Import noch akzeptiert.
+const int backupMinVersion = 1;
+
+/// Ob ein Einstellungen-Schlüssel sensibel ist (Zugangsdaten, Tokens,
+/// Secrets) und deshalb weder exportiert noch importiert wird.
+bool einstellungIstSensibel(String schluessel) {
+  final klein = schluessel.toLowerCase();
+  return klein.contains('token') ||
+      klein.contains('passwort') ||
+      klein.contains('password') ||
+      klein.contains('secret') ||
+      klein.contains('jwt') ||
+      klein.contains('credential') ||
+      klein.contains('api_key') ||
+      klein.contains('apikey');
+}
 
 /// Fehler bei ungültigem Backup-Inhalt. Die [meldung] ist für die Anzeige
 /// an den Nutzer formuliert; beim Auftreten wurde nichts geschrieben.
@@ -118,10 +143,12 @@ BackupInhalt backupParsen(String text) {
     );
   }
   final version = decoded['version'];
-  if (version is! num || version.toInt() != backupVersion) {
+  if (version is! num ||
+      version.toInt() < backupMinVersion ||
+      version.toInt() > backupVersion) {
     throw BackupFormatException(
       'Nicht unterstützte Backup-Version (${version ?? 'fehlt'}). '
-      'Diese App versteht Version $backupVersion.',
+      'Diese App versteht die Versionen $backupMinVersion bis $backupVersion.',
     );
   }
   final daten = decoded['daten'];
@@ -140,7 +167,7 @@ BackupInhalt backupParsen(String text) {
   final exportiertAmRoh = decoded['exportiertAm'];
   return BackupInhalt(
     format: format as String,
-    version: backupVersion,
+    version: version.toInt(),
     exportiertAm: exportiertAmRoh is String
         ? DateTime.tryParse(exportiertAmRoh)
         : null,

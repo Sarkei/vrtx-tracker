@@ -882,6 +882,95 @@ Datum: 31.12.2026.
   dev_dependency, `pubspec.lock` bleibt unverändert. Der Test ersetzt
   keinen physischen Gerätetest und keine echte Server-/Kamera-Prüfung.
 
+## Phase 2 (Pakete 2.2–2.5, Branch feature/phase2, 01.01.2027)
+
+Umgesetzt auf dem Stand von GitHub-main e05596e (Release 2.2.0 + Strava
+PR #17 + Smoketest PR #18). Kein Versions-Bump, kein Release, kein
+NAS-Deploy in dieser Phase — das macht die Koordination nach der
+Merge-Kontrolle (Ziel: v2.3.0).
+
+### Paket 2.2: Health Connect (C9)
+
+- `health`-Plugin 14.0.0 in pubspec/Lockdatei; Android-Overlay mit den
+  Health-Connect-Lese-Permissions (Schritte, Schlaf, Herzfrequenz,
+  Ruhepuls, Gewicht), `<queries>` auf Health Connect,
+  Rationale-Intent-Filter an der MainActivity und
+  ViewPermissionUsageActivity-Alias.
+- Plugin hinter der Abstraktion `HealthConnectQuelle`
+  (`lib/data/health_connect.dart`) gekapselt; Aggregation und
+  Merge-Regel als reine Logik in `lib/core/health_connect.dart`:
+  Garmin bleibt führend, Health Connect füllt nur Felder, die für den
+  Tag NULL sind; Provenienz (gefüllte Felder + Zeitstempel) steht je Tag
+  in `HealthDays.syncStatusJson` unter `healthConnect`. Gewicht geht nur
+  in KoerperLogs-Tage ohne Gewicht (Wasser bleibt erhalten).
+- Sync-Dienst (`lib/state/health_connect.dart`) läuft beim
+  Gesundheits-Sync und beim App-Start mit; dazu Eintrag in den
+  Einstellungen (Gruppe „Garmin und Datenquellen") mit Status,
+  Berechtigungs-Anfrage und „Jetzt synchronisieren". Ohne Berechtigung
+  oder ohne Health Connect auf dem Gerät: stiller No-op.
+- **Nicht gerätegetestet:** Weder Emulator- noch Hardware-Lauf mit
+  echtem Health Connect; verifiziert sind nur Unit-/Widget-Tests mit
+  Fake-Quelle (Aggregation, Merge, Dienst, Einstellungen-Karte).
+
+### Paket 2.3: Export/Backup vervollständigen
+
+- `share_plus` 13.3.1; neuer Teilen-Dienst (`lib/services/teilen.dart`).
+  Lokales Backup, Server-Konto-Export und beide GPX-Exporte (Aktivität
+  und Route) teilen jetzt primär als Datei über das System-Menü; die
+  Zwischenablage bleibt Fallback.
+- Backup-Format Version 2: zusätzlich Trainingspläne
+  (WorkoutPlans/PlanDays/PlanExercises), Übungsbibliothek (Exercises)
+  und Einstellungen-Tabelle. Import akzeptiert Version 1 UND 2
+  (Bestands-Backups und Server-Konto-Export v1 bleiben einspielbar);
+  die Zusatzgruppen spielt ein eigener additiver Pfad in
+  `backup_sync.dart` ein (F7-artig: strikt neueres `updated_at`
+  gewinnt, lokale Löschungen bleiben, Plan-Kindzeilen werden bei
+  Übernahme ersetzt, Übungs-Verweise lösen über die Backup-IDs auf).
+- Sensible Einstellungen-Schlüssel (Token/Passwort/Secret/JWT/
+  Credential/Api-Key) werden weder exportiert noch importiert.
+  Hinweis: Die Einstellungen-Tabelle der lokalen DB führt keine
+  Zeitstempel; ihr Import ist deshalb schlüssel-additiv.
+
+### Paket 2.4: GPS-Draft-Persistenz (F8a) + Push-Batching (F10-Rest)
+
+- Neue Drift-Tabelle `tracking_drafts`, App-Schema 7 → 8 (additiv,
+  Migration getestet). Der Tracking-Screen schreibt den laufenden
+  Stand gedrosselt fort (alle 10 s oder 20 Punkte, zusätzlich bei
+  Pause und beim Schließen) und bietet einen offenen Draft beim
+  Öffnen per Dialog zum Wiederherstellen (Pausenmodus; die
+  wiederhergestellten Punkte bilden ein geschlossenes Segment) oder
+  Verwerfen an. Reguläres Speichern/Verwerfen löscht den Draft.
+- Push-Batching: **Befund ohne Code-Änderung.** Alle Push-Pfade in
+  `app_state.dart` (jetzt `push_sync.dart`) senden bereits genau einen
+  Batch-Request pro Entitätsgruppe mit allen unsynchronisierten
+  Zeilen als Liste/Map; die verbleibenden Schleifen schreiben nur
+  lokale `synced`-Flags. Ein zusätzlicher Batch-Pfad würde die
+  Semantik nicht verbessern und wurde nicht erzwungen. Serverseitig
+  war keine Änderung nötig.
+
+### Paket 2.5: app_state.dart-Split (C11) + i18n
+
+- `lib/state/app_state.dart` von 1464 auf 222 Zeilen geschnitten, in
+  drei Schnitten mit je eigenem Commit und Gate (Analyze 0/0 + Tests):
+  `koerper_state.dart` (Supplements, Umfänge, Verletzungen,
+  Muskelkarte, Momentum), `push_sync.dart` (gesamter Push-Sync),
+  `training_state.dart` (Pläne, Sessions, Last/PR, Bibliothek,
+  Vorlagen). `app_state.dart` re-exportiert alle drei Dateien; keine
+  öffentliche API geändert, kein Verhaltensumbau.
+- i18n: ARB-Bestand von 43 auf 75 Keys (de+en). Neu migriert:
+  Health-Connect-Karte (Paket 2.2, 9 Keys) sowie vollständig die
+  Karten Gewichtsverlauf, Trainingslast und PR-Historie (23 Keys).
+  Geschätzt bleiben damit ~465 von ~540 Strings hartkodiert; der
+  nächste sinnvolle Block sind die übrigen Statistik-/Gesundheits-
+  Karten und die WerteVerlauf-Karte.
+
+### Verifikation Phase 2 (lokal)
+
+- Flutter 3.50.4/Dart 3.14.4 (CI-Version): `flutter analyze
+  --no-fatal-infos` 0 Errors/0 Warnings; `flutter test` vollständig
+  grün (Endstand siehe PR). Server unverändert (kein Server-Code in
+  Phase 2 angefasst), `npm test`/`tsc` daher ohne Befund übernommen.
+
 ## Umgesetzt
 
 - Zentraler Einstieg mit Garmin-Login und MFA sowie VRTX-Registrierung,

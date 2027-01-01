@@ -15,6 +15,7 @@ import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/settings.dart';
 import '../../services/routing_dienst.dart';
+import '../../services/teilen.dart';
 import '../common.dart';
 import '../common/daten_frische.dart';
 import 'tracking_screen.dart';
@@ -27,9 +28,8 @@ class RouteDetailScreen extends ConsumerWidget {
 
   String get _typ => zeile.profil == 'wandern' ? 'wandern' : 'radfahren';
 
-  /// GPX-Export (C3): Der GPX-Text geht wie die übrigen Exporte im
-  /// Projekt in die Zwischenablage (kein share_plus im Projekt); der
-  /// Nutzer fügt ihn in eine Datei mit Endung .gpx ein.
+  /// GPX-Export (C3). Paket 2.3: Primär als Datei über das Teilen-Menü;
+  /// die Zwischenablage bleibt der Fallback.
   Future<void> _gpxKopieren(BuildContext context, CardioRoute route) async {
     final gpx = gpxAusPunkten(
       name: route.name,
@@ -38,6 +38,22 @@ class RouteDetailScreen extends ConsumerWidget {
           GpxPunkt(punkt.latitude, punkt.longitude),
       ],
     );
+    final geteilt = await dateiTeilen(
+      inhalt: gpx,
+      dateiname: gpxDateiname(route.name),
+      mimeTyp: 'application/gpx+xml',
+      betreff: 'VRTX GPX-Export',
+    );
+    if (geteilt) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('GPX zum Teilen geöffnet. Speichere die Datei, um sie zu verwenden.'),
+          ),
+        );
+      }
+      return;
+    }
     await Clipboard.setData(ClipboardData(text: gpx));
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

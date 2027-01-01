@@ -15,6 +15,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:clock/clock.dart';
 
 import '../../core/calc.dart';
+import '../../core/gps_draft.dart';
 import '../../core/gps_quality.dart';
 import '../../core/navigation.dart';
 import '../../core/route_models.dart';
@@ -23,6 +24,7 @@ import '../../services/sprachausgabe.dart';
 import '../../data/db.dart' hide CardioRoute;
 import '../../state/app_state.dart';
 import '../../state/settings.dart';
+import '../../state/tracking_draft.dart';
 
 /// GPS-Tracking: Live-Position über geolocator, Strecke und Pace laufend
 /// berechnet, Karte mit bisheriger Route. Der Android-Vordergrunddienst
@@ -66,6 +68,15 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
   String? _gpsFehler;
   double _distanzM = 0.0;
   int _segmentDistanzPunkte = 0;
+
+  // GPS-Draft-Persistenz (F8a): Zeitpunkt/Punktestand des letzten
+  // gespeicherten Drafts für die Drossel (alle 10 s oder 20 Punkte).
+  DateTime? _letzterDraftZeit;
+  int _letzterDraftPunkte = 0;
+
+  /// True, sobald die Aufzeichnung regulär gespeichert oder ausdrücklich
+  /// verworfen wurde — dann darf dispose keinen Draft mehr anlegen.
+  bool _draftErledigt = false;
 
   List<int> get _segmentGrenzen {
     final grenzen = <int>{
@@ -116,15 +127,127 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
         }),
       );
     }
+    // Offenen Draft einer früheren (z. B. abgestürzten) Aufzeichnung
+    // desselben Typs anbieten (F8a).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_draftPruefen());
+    });
   }
 
   @override
   void dispose() {
+    // Läuft eine Aufzeichnung, bleibt ihr Stand als Draft erhalten,
+    // damit sie beim nächsten Öffnen angeboten wird (F8a).
+    if (!_draftErledigt && _gestartet != null && _punkte.isNotEmpty) {
+      unawaited(_draftSpeichern());
+    }
     _abo?.cancel();
     _uhr?.cancel();
     _kartenController.dispose();
     unawaited(_sprachausgabe.dispose());
     super.dispose();
+  }
+
+  /* ---------------------------------------------------- GPS-Draft (F8a) */
+
+  GpsDraft _aktuellerDraft() => GpsDraft(
+    typ: widget.typ,
+    startedAt: _gestartet ?? clock.now(),
+    punkte: List.of(_punkte),
+    segmentStarts: _segmentStarts.toList(),
+    distanzM: _distanzM,
+    pausiertSek: _pausiertSek,
+    routeClientId: widget.route?.clientId,
+  );
+
+  Future<void> _draftSpeichern() async {
+    if (_gestartet == null) return;
+    _letzterDraftZeit = clock.now();
+    _letzterDraftPunkte = _punkte.length;
+    try {
+      await trackingDraftSpeichern(ref.read(dbProvider), _aktuellerDraft());
+    } catch (_) {
+      // Der Draft ist eine Wiederherstellungs-Hilfe; ein Fehler hier darf
+      // die laufende Aufzeichnung nicht stören.
+    }
+  }
+
+  /// Gedrosseltes Fortschreiben: alle 10 Sekunden oder alle 20 Punkte.
+  void _draftVielleichtSpeichern() {
+    if (_gestartet == null || _punkte.isEmpty) return;
+    final jetzt = clock.now();
+    final faelligZeit =
+        _letzterDraftZeit == null ||
+        jetzt.difference(_letzterDraftZeit!) >= const Duration(seconds: 10);
+    final faelligPunkte = _punkte.length - _letzterDraftPunkte >= 20;
+    if (faelligZeit || faelligPunkte) {
+      unawaited(_draftSpeichern());
+    }
+  }
+
+  Future<void> _draftPruefen() async {
+    if (!mounted || _gestartet != null) return;
+    final db = ref.read(dbProvider);
+    final draft = await trackingDraftLesen(db);
+    if (!mounted || draft == null) return;
+    if (draft.typ != widget.typ) {
+      // Der Draft gehört zu einer anderen Sportart und bleibt liegen,
+      // bis deren Tracking geöffnet wird.
+      return;
+    }
+    if (!draft.hatPunkte) {
+      await trackingDraftLoeschen(db);
+      return;
+    }
+    final wiederherstellen = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => VrtxAlertDialog(
+        title: const Text('Aufzeichnung wiederherstellen?'),
+        content: Text(
+          'Es gibt eine nicht gespeicherte Aufzeichnung vom '
+          '${draft.startedAt.day}.${draft.startedAt.month}.${draft.startedAt.year} '
+          'mit ${draft.punkte.length} GPS-Punkten. Wiederherstellen setzt '
+          'sie im Pausenmodus fort; Verwerfen löscht sie endgültig.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Verwerfen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Wiederherstellen'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    // In beiden Fällen ist der Draft entschieden: Beim Wiederherstellen
+    // lebt der Stand im Speicher weiter und wird periodisch neu
+    // gespeichert, beim Verwerfen ist er weg.
+    await trackingDraftLoeschen(db);
+    if (wiederherstellen != true) return;
+    setState(() {
+      _gestartet = draft.startedAt;
+      _punkte.addAll(draft.punkte);
+      _segmentStarts
+        ..clear()
+        ..addAll(draft.segmentStarts)
+        // Wiederhergestellte Punkte bilden ein geschlossenes Segment;
+        // neue Punkte starten ein frisches Segment am Ende.
+        ..add(_punkte.length);
+      _segmentBeginIndex = _punkte.length;
+      _segmentDistanzPunkte = 0;
+      _distanzM = draft.distanzM;
+      _pausiertSek = draft.pausiertSek;
+      _pausiertSeit = clock.now();
+      _laeuft = false;
+      _letzterDraftPunkte = _punkte.length;
+      _letzterDraftZeit = clock.now();
+    });
+    _uhr = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
   Future<void> _start() async {
@@ -183,6 +306,7 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
       _pausiertSeit = clock.now();
       _laeuft = false;
     });
+    unawaited(_draftSpeichern());
   }
 
   void _positionsAboStarten() {
@@ -264,6 +388,7 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
         _gpsFehler = null;
       });
       if (ansage != null) unawaited(_sprachausgabe.ansagen(ansage));
+      _draftVielleichtSpeichern();
       if (_punkte.isNotEmpty) {
         final letzte = _punkte.last;
         _kartenController.move(
@@ -328,6 +453,9 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
             routeClientId: Value(widget.route?.clientId),
           ),
         );
+    // Die Aufzeichnung ist jetzt regulär gespeichert: Draft löschen.
+    _draftErledigt = true;
+    await trackingDraftLoeschen(db);
     await pushUngesichert(ref);
     if (mounted) Navigator.of(context).pop(true);
   }
@@ -575,6 +703,9 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
     if (aktion == _BeendenAktion.speichern) {
       await _speichernUndBeenden();
     } else {
+      // Ausdrücklich verworfen: Auch den Draft löschen (F8a).
+      _draftErledigt = true;
+      await trackingDraftLoeschen(ref.read(dbProvider));
       // Der Dialog-Route muss zuerst vollständig aus dem Navigator entfernt
       // werden. Sonst kann ein sofortiges pop die falsche Route treffen.
       WidgetsBinding.instance.addPostFrameCallback((_) {

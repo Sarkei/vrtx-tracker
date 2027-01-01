@@ -458,6 +458,24 @@ class Einstellungen extends Table {
   Set<Column> get primaryKey => {schluessel};
 }
 
+/// Entwurf einer laufenden GPS-Aufzeichnung (Paket 2.4, F8a). Es gibt
+/// höchstens einen offenen Draft: Er wird periodisch aus dem
+/// Tracking-Screen fortgeschrieben und beim normalen Speichern/Verwerfen
+/// gelöscht. Punkte und Segment-Starts liegen als JSON-Text vor
+/// (Serialisierung in `lib/core/gps_draft.dart`).
+class TrackingDrafts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get typ => text()();
+  DateTimeColumn get startedAt => dateTime()();
+  TextColumn get punkteJson => text()();
+  TextColumn get segmentStartsJson =>
+      text().withDefault(const Constant('[]'))();
+  RealColumn get distanzM => real().withDefault(const Constant(0))();
+  IntColumn get pausiertSek => integer().withDefault(const Constant(0))();
+  TextColumn get routeClientId => text().nullable()();
+  DateTimeColumn get updatedAt => dateTime()();
+}
+
 @DriftDatabase(
   tables: [
     WorkoutPlans,
@@ -486,6 +504,7 @@ class Einstellungen extends Table {
     KoerperUmfange,
     Verletzungen,
     Einstellungen,
+    TrackingDrafts,
   ],
 )
 class AppDb extends _$AppDb {
@@ -510,7 +529,7 @@ class AppDb extends _$AppDb {
   }
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   /// F10: Leistungs-Indizes ausschließlich per SQL, ohne
   /// Drift-Annotationen, damit kein Generator-Lauf (db.g.dart) nötig
@@ -711,6 +730,10 @@ class AppDb extends _$AppDb {
         // zuletzt, damit die Spalten aus den älteren Schritten
         // (u. a. workout_sessions.deleted_at ab Schema 2) existieren.
         await _leistungsIndizesAnlegen();
+      }
+      if (from < 8) {
+        // F8a (Paket 2.4): GPS-Draft-Tabelle, rein additiv.
+        await m.createTable(trackingDrafts);
       }
     },
     beforeOpen: (details) async => customStatement('PRAGMA foreign_keys = ON'),

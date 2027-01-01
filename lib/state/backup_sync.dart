@@ -1,10 +1,11 @@
 import 'dart:convert';
 
 import 'package:clock/clock.dart';
-import 'package:drift/drift.dart' show OrderingTerm;
+import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/backup.dart';
+import '../core/sync_pull.dart';
 import '../data/db.dart';
 import 'app_state.dart';
 import 'pull_sync.dart';
@@ -15,18 +16,22 @@ import 'settings.dart';
 /// Der Export bildet alle lokalen Tabellen, die auch der Server-Pull
 /// kennt, auf exakt das `daten`-Format von `server/src/pull-export.ts`
 /// ab (Gruppen-Schlüssel und snake_case-Feldnamen der Server-Spalten).
-/// Der Import spielt die Daten deshalb über denselben Pfad ein wie ein
-/// Server-Pull ([pullDatenEinspielen]) — inklusive der F7-Konfliktregel:
-/// Ein älteres Backup überschreibt neuere lokale Daten nicht, lokale
-/// Löschungen bleiben bestehen. Reine Format-Logik (Validierung, Zählen,
-/// GPX) liegt in `lib/core/backup.dart`.
+/// Der Import spielt diese Gruppen deshalb über denselben Pfad ein wie
+/// ein Server-Pull ([pullDatenEinspielen]) — inklusive der
+/// F7-Konfliktregel: Ein älteres Backup überschreibt neuere lokale Daten
+/// nicht, lokale Löschungen bleiben bestehen. Reine Format-Logik
+/// (Validierung, Zählen, GPX) liegt in `lib/core/backup.dart`.
 ///
-/// Bewusste Grenzen (wie beim Server-Pull/-Export): Trainingspläne,
-/// Übungsbibliothek und App-Einstellungen sind nicht enthalten;
-/// Garmin-Aktivitäten haben keine lokale Tabelle. IDs im Backup sind die
-/// lokalen Datenbank-IDs; sie sind nur innerhalb eines Backups konsistent
-/// (Lebensmittel-Verweise von Tagebuch/Items und Supplement-Logs lösen
-/// über sie auf, genau wie beim Pull über die Server-IDs).
+/// Format-Version 2 (Paket 2.3) ergänzt drei Gruppen, die der Server-Pull
+/// nicht kennt: `trainingsplaene` (WorkoutPlans + PlanDays +
+/// PlanExercises), `uebungsbibliothek` (Exercises) und `einstellungen`
+/// (Einstellungen-Tabelle ohne sensible Schlüssel). Sie spielt
+/// [backupZusatzgruppenEinspielen] additiv ein — mit derselben
+/// F7-artigen Konfliktregel über `updated_at`, wo die Tabelle eines
+/// führt. IDs im Backup sind die lokalen Datenbank-IDs; sie sind nur
+/// innerhalb eines Backups konsistent (Lebensmittel-Verweise von
+/// Tagebuch/Items, Supplement-Logs und Plan-Übungs-Verweise lösen über
+/// sie auf, genau wie beim Pull über die Server-IDs).
 
 String? _iso(DateTime? zeit) => zeit?.toIso8601String();
 
@@ -60,7 +65,16 @@ Future<PullErgebnis> backupImportieren(WidgetRef ref, String jsonText) async {
   final inhalt = backupParsen(jsonText);
   final db = ref.read(dbProvider);
   final e = ref.read(einstellungenProvider);
-  final ergebnis = await pullDatenEinspielen(db, e.userId, inhalt.daten);
+  final pull = await pullDatenEinspielen(db, e.userId, inhalt.daten);
+  // Zusatzgruppen der Format-Version 2 (in v1-Backups und im
+  // Server-Konto-Export fehlen sie — dann ist das ein No-op).
+  final zusatz = await backupZusatzgruppenEinspielen(db, inhalt.daten);
+  final ergebnis = PullErgebnis(
+    uebernommen: pull.uebernommen + zusatz.uebernommen,
+    uebersprungen: pull.uebersprungen + zusatz.uebersprungen,
+    loeschungen: pull.loeschungen + zusatz.loeschungen,
+    serverZeit: pull.serverZeit,
+  );
   ref.read(syncStatusProvider.notifier).state =
       'Backup-Wiederherstellung: ${ergebnis.zusammenfassung}';
   return ergebnis;
@@ -84,6 +98,9 @@ Future<Map<String, dynamic>> _backupDatenSammeln(AppDb db) async {
   final readiness = await db.select(db.readinessChecks).get();
   final gesundheit = await db.select(db.healthDays).get();
   final tombstones = await db.select(db.syncTombstones).get();
+  final plaene = await db.select(db.workoutPlans).get();
+  final bibliothek = await db.select(db.exercises).get();
+  final einstellungenDb = await db.select(db.einstellungen).get();
 
   final sessionZeilen = <Map<String, dynamic>>[];
   for (final s in sessions) {
@@ -212,6 +229,56 @@ Future<Map<String, dynamic>> _backupDatenSammeln(AppDb db) async {
             'sort_index': i.sortIndex,
           },
       ],
+    });
+  }
+
+  final planZeilen = <Map<String, dynamic>>[];
+  for (final plan in plaene) {
+    final tage =
+        await (db.select(db.planDays)
+              ..where((t) => t.planId.equals(plan.id))
+              ..orderBy([(t) => OrderingTerm.asc(t.sortIndex)]))
+            .get();
+    final tageZeilen = <Map<String, dynamic>>[];
+    for (final tag in tage) {
+      final uebungen =
+          await (db.select(db.planExercises)
+                ..where((t) => t.dayId.equals(tag.id))
+                ..orderBy([(t) => OrderingTerm.asc(t.sortIndex)]))
+              .get();
+      tageZeilen.add({
+        'weekday': tag.weekday,
+        'sort_index': tag.sortIndex,
+        'label': tag.label,
+        'uebungen': [
+          for (final u in uebungen)
+            {
+              'exercise_id': u.exerciseId,
+              'name': u.name,
+              'sort_index': u.sortIndex,
+              'sets': u.sets,
+              'reps': u.reps,
+              'reps_min': u.repsMin,
+              'reps_max': u.repsMax,
+              'weight_kg': u.weightKg,
+              'rpe': u.rpe,
+              'rest_sec': u.restSec,
+              'notizen': u.notizen,
+              'alternative_gruppe': u.alternativeGruppe,
+            },
+        ],
+      });
+    }
+    planZeilen.add({
+      'client_id': plan.clientId,
+      'name': plan.name,
+      'notizen': plan.notizen,
+      'ziel': plan.ziel,
+      'adaptive': plan.adaptive,
+      'created_at': _iso(plan.createdAt),
+      'updated_at': _iso(plan.updatedAt),
+      'deleted_at': _iso(plan.deletedAt),
+      'tage': tageZeilen,
     });
   }
 
@@ -496,5 +563,266 @@ Future<Map<String, dynamic>> _backupDatenSammeln(AppDb db) async {
           'deleted_at': _iso(t.deletedAt),
         },
     ],
+    // Zusatzgruppen der Format-Version 2 (Paket 2.3). Die IDs sind die
+    // lokalen Datenbank-IDs des Export-Geräts und lösen nur innerhalb
+    // dieses Backups auf (Plan-Übungen → Übungsbibliothek).
+    'trainingsplaene': planZeilen,
+    'uebungsbibliothek': [
+      for (final u in bibliothek)
+        {
+          'id': u.id,
+          'client_id': u.clientId,
+          'name': u.name,
+          'muscle_group': u.muscleGroup,
+          'equipment': u.equipment,
+          'instructions': u.instructions,
+          'alternatives_json': _jsonWert(u.alternativesJson),
+          'is_custom': u.isCustom,
+          'updated_at': _iso(u.updatedAt),
+        },
+    ],
+    // Sensible Schlüssel (Token/Passwort/Secret …) werden nie exportiert.
+    'einstellungen': [
+      for (final e in einstellungenDb)
+        if (!einstellungIstSensibel(e.schluessel))
+          {'schluessel': e.schluessel, 'wert': e.wert},
+    ],
   };
+}
+
+/* ------------------------------------------- Zusatzgruppen (Version 2) */
+
+int? _zi(Object? v) =>
+    v == null ? null : (v is int ? v : num.tryParse('$v')?.toInt());
+double? _zd(Object? v) =>
+    v == null ? null : (v is num ? v.toDouble() : num.tryParse('$v')?.toDouble());
+String? _zt(Object? v) => v?.toString();
+bool? _zb(Object? v) => v is bool ? v : null;
+DateTime? _zZeit(Object? v) => v is String ? DateTime.tryParse(v) : null;
+
+List<Map<String, dynamic>> _zListe(Object? wert) {
+  if (wert is! List) return const [];
+  return [
+    for (final e in wert)
+      if (e is Map) Map<String, dynamic>.from(e),
+  ];
+}
+
+String? _zJsonText(Object? wert) {
+  if (wert == null) return null;
+  if (wert is String) return wert;
+  return jsonEncode(wert);
+}
+
+/// Spielt die Zusatzgruppen der Backup-Version 2 additiv ein
+/// (Übungsbibliothek, Trainingspläne, Einstellungen). Konfliktverhalten
+/// analog F7: Eine eingehende Zeile gewinnt nur, wenn ihr `updated_at`
+/// strikt neuer ist als der lokale Stand; lokale Löschungen bleiben
+/// bestehen. Einstellungen haben keinen Zeitstempel und werden additiv
+/// per Schlüssel übernommen (sensible Schlüssel ausgenommen). Fehlende
+/// Gruppen (v1-Backup, Konto-Export) sind ein No-op.
+Future<PullErgebnis> backupZusatzgruppenEinspielen(
+  AppDb db,
+  Map<String, dynamic> daten,
+) async {
+  var uebernommen = 0;
+  var uebersprungen = 0;
+  var loeschungen = 0;
+
+  // 1) Übungsbibliothek: Abgleich über client_id, ersatzweise Name.
+  //    Liefert die Zuordnung Backup-ID → lokale ID für Plan-Übungen.
+  final uebungIds = <int, int>{};
+  for (final z in _zListe(daten['uebungsbibliothek'])) {
+    final name = _zt(z['name']);
+    final muskel = _zt(z['muscle_group']);
+    final geraet = _zt(z['equipment']);
+    if (name == null || muskel == null || geraet == null) {
+      uebersprungen++;
+      continue;
+    }
+    final clientId = _zt(z['client_id']);
+    Exercise? bestand;
+    if (clientId != null) {
+      bestand =
+          await (db.select(db.exercises)
+                ..where((t) => t.clientId.equals(clientId)))
+              .getSingleOrNull();
+    }
+    bestand ??=
+        await (db.select(db.exercises)..where((t) => t.name.equals(name)))
+            .getSingleOrNull();
+    final eingehend = _zZeit(z['updated_at']);
+    if (bestand != null &&
+        eingehend != null &&
+        !eingehend.isAfter(bestand.updatedAt)) {
+      // Lokaler Stand ist neuer oder gleich alt: nicht überschreiben.
+      uebersprungen++;
+      final backupId = _zi(z['id']);
+      if (backupId != null) uebungIds[backupId] = bestand.id;
+      continue;
+    }
+    final eintrag = ExercisesCompanion.insert(
+      clientId: Value(clientId),
+      name: name,
+      muscleGroup: muskel,
+      equipment: geraet,
+      instructions: Value(_zt(z['instructions'])),
+      alternativesJson: Value(_zJsonText(z['alternatives_json'])),
+      isCustom: Value(_zb(z['is_custom']) ?? false),
+      updatedAt: Value(eingehend ?? clock.now()),
+    );
+    final int id;
+    if (bestand == null) {
+      id = await db.into(db.exercises).insert(eintrag);
+    } else {
+      await (db.update(
+        db.exercises,
+      )..where((t) => t.id.equals(bestand!.id))).write(eintrag);
+      id = bestand.id;
+    }
+    final backupId = _zi(z['id']);
+    if (backupId != null) uebungIds[backupId] = id;
+    uebernommen++;
+  }
+
+  // 2) Trainingspläne mit Tagen und Übungen: Abgleich über client_id,
+  //    Kindzeilen werden bei Übernahme vollständig ersetzt (wie die
+  //    Sätze einer Session beim Pull).
+  for (final z in _zListe(daten['trainingsplaene'])) {
+    final name = _zt(z['name']);
+    if (name == null) {
+      uebersprungen++;
+      continue;
+    }
+    final clientId = _zt(z['client_id']);
+    WorkoutPlan? bestand;
+    if (clientId != null) {
+      bestand =
+          await (db.select(db.workoutPlans)
+                ..where((t) => t.clientId.equals(clientId)))
+              .getSingleOrNull();
+    }
+    final eingehend = _zZeit(z['updated_at']) ?? _zZeit(z['created_at']);
+    final geloeschtAm = _zZeit(z['deleted_at']);
+    if (bestand == null && geloeschtAm != null) {
+      // Gelöschter Plan ohne lokalen Bestand: nichts anzulegen.
+      uebersprungen++;
+      continue;
+    }
+    if (bestand != null) {
+      final entscheidung = entscheideSyncKonflikt(
+        eingehend: eingehend,
+        bestandUpdated: bestand.updatedAt ?? bestand.createdAt,
+        bestandDeleted: bestand.deletedAt,
+      );
+      if (entscheidung != SyncKonfliktErgebnis.speichern) {
+        uebersprungen++;
+        continue;
+      }
+    }
+    final eintrag = WorkoutPlansCompanion.insert(
+      clientId: Value(clientId),
+      name: name,
+      notizen: Value(_zt(z['notizen'])),
+      ziel: Value(_zt(z['ziel'])),
+      adaptive: Value(_zb(z['adaptive']) ?? true),
+      createdAt: Value(_zZeit(z['created_at']) ?? clock.now()),
+      updatedAt: Value(eingehend),
+      deletedAt: Value(geloeschtAm),
+      synced: const Value(false),
+    );
+    final int planId;
+    if (bestand == null) {
+      planId = await db.into(db.workoutPlans).insert(eintrag);
+    } else {
+      await (db.update(
+        db.workoutPlans,
+      )..where((t) => t.id.equals(bestand!.id))).write(eintrag);
+      planId = bestand.id;
+      final alteTage = await (db.select(
+        db.planDays,
+      )..where((t) => t.planId.equals(planId))).get();
+      for (final tag in alteTage) {
+        await (db.delete(
+          db.planExercises,
+        )..where((t) => t.dayId.equals(tag.id))).go();
+      }
+      await (db.delete(
+        db.planDays,
+      )..where((t) => t.planId.equals(planId))).go();
+    }
+    if (geloeschtAm != null) {
+      loeschungen++;
+      continue;
+    }
+    for (final tagZeile in _zListe(z['tage'])) {
+      final wochentag = _zi(tagZeile['weekday']);
+      if (wochentag == null) continue;
+      final tagId = await db
+          .into(db.planDays)
+          .insert(
+            PlanDaysCompanion.insert(
+              planId: planId,
+              weekday: wochentag,
+              sortIndex: Value(_zi(tagZeile['sort_index']) ?? 0),
+              label: Value(_zt(tagZeile['label'])),
+            ),
+          );
+      for (final u in _zListe(tagZeile['uebungen'])) {
+        final uName = _zt(u['name']);
+        if (uName == null) continue;
+        final backupUebungId = _zi(u['exercise_id']);
+        await db
+            .into(db.planExercises)
+            .insert(
+              PlanExercisesCompanion.insert(
+                dayId: tagId,
+                exerciseId: Value(
+                  backupUebungId == null
+                      ? null
+                      : uebungIds[backupUebungId],
+                ),
+                name: uName,
+                sortIndex: _zi(u['sort_index']) ?? 0,
+                sets: Value(_zi(u['sets']) ?? 3),
+                reps: Value(_zi(u['reps']) ?? 10),
+                repsMin: Value(_zi(u['reps_min'])),
+                repsMax: Value(_zi(u['reps_max'])),
+                weightKg: Value(_zd(u['weight_kg'])),
+                rpe: Value(_zd(u['rpe'])),
+                restSec: Value(_zi(u['rest_sec']) ?? 90),
+                notizen: Value(_zt(u['notizen'])),
+                alternativeGruppe: Value(_zt(u['alternative_gruppe'])),
+              ),
+            );
+      }
+    }
+    uebernommen++;
+  }
+
+  // 3) Einstellungen: additiv per Schlüssel, sensible Schlüssel nie.
+  for (final z in _zListe(daten['einstellungen'])) {
+    final schluessel = _zt(z['schluessel']);
+    final wert = _zt(z['wert']);
+    if (schluessel == null || wert == null) {
+      uebersprungen++;
+      continue;
+    }
+    if (einstellungIstSensibel(schluessel)) {
+      uebersprungen++;
+      continue;
+    }
+    await db
+        .into(db.einstellungen)
+        .insertOnConflictUpdate(
+          EinstellungenCompanion.insert(schluessel: schluessel, wert: wert),
+        );
+    uebernommen++;
+  }
+
+  return PullErgebnis(
+    uebernommen: uebernommen,
+    uebersprungen: uebersprungen,
+    loeschungen: loeschungen,
+  );
 }

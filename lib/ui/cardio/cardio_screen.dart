@@ -12,6 +12,7 @@ import '../../core/util.dart';
 import '../../data/api.dart';
 import '../../data/db.dart';
 import '../../l10n/app_localizations.dart';
+import '../../services/teilen.dart';
 import '../../state/app_state.dart';
 import '../../state/schema21_providers.dart';
 import '../../state/settings.dart';
@@ -361,17 +362,33 @@ class _DetailScreen extends ConsumerWidget {
 
   const _DetailScreen(this.aktivitaet);
 
-  /// GPX-Export (C3) aus dem aufgezeichneten Track der Aktivität; der
-  /// GPX-Text geht wie die übrigen Exporte in die Zwischenablage.
+  /// GPX-Export (C3) aus dem aufgezeichneten Track der Aktivität.
+  /// Paket 2.3: Primär als Datei über das Teilen-Menü; die
+  /// Zwischenablage bleibt der Fallback.
   Future<void> _gpxKopieren(BuildContext context) async {
     final punkte = punkteAusTrack(aktivitaet.trackJson);
     if (punkte.length < 2) return;
     final name =
         '${cardioTypNamen[aktivitaet.typ] ?? aktivitaet.typ} '
         '${aktivitaet.startedAt.day}.${aktivitaet.startedAt.month}.${aktivitaet.startedAt.year}';
-    await Clipboard.setData(
-      ClipboardData(text: gpxAusPunkten(name: name, punkte: punkte)),
+    final gpx = gpxAusPunkten(name: name, punkte: punkte);
+    final geteilt = await dateiTeilen(
+      inhalt: gpx,
+      dateiname: gpxDateiname(name),
+      mimeTyp: 'application/gpx+xml',
+      betreff: 'VRTX GPX-Export',
     );
+    if (geteilt) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('GPX zum Teilen geöffnet. Speichere die Datei, um sie zu verwenden.'),
+          ),
+        );
+      }
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: gpx));
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
