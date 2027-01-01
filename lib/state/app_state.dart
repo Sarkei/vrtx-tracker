@@ -1445,3 +1445,20 @@ final writebackStatusProvider = FutureProvider<Map<String, dynamic>>((
     return {};
   }
 });
+
+/* ------------------------------------------------------------- Strava */
+
+// Paket 2: Strava-Status für die Einstellungen-Karte und die
+// Upload-Aktionen. Fehler und „nicht bereit" ergeben eine leere Map —
+// die UI blendet die Strava-Elemente dann aus (dormant).
+final stravaStatusProvider = FutureProvider<Map<String, dynamic>>((
+  ref,
+) async {
+  final api = ref.watch(apiClientProvider);
+  if (!api.bereit) return {};
+  try {
+    return await api.stravaStatus();
+  } catch (_) {
+    return {};
+  }
+});

@@ -9,7 +9,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/backup.dart';
 import '../../core/calc.dart';
 import '../../core/util.dart';
+import '../../data/api.dart';
 import '../../data/db.dart';
+import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/schema21_providers.dart';
 import '../../state/settings.dart';
@@ -381,6 +383,27 @@ class _DetailScreen extends ConsumerWidget {
     }
   }
 
+  /// Paket 2: Upload zu Strava (serverseitig aus dem gespeicherten
+  /// Track). Nur sichtbar, wenn Strava verbunden ist.
+  Future<void> _stravaHochladen(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final api = ref.read(apiClientProvider);
+    try {
+      await api.stravaUpload(aktivitaet.clientId);
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.stravaUploadErfolg)));
+      }
+    } on ApiException catch (fehler) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${l10n.stravaUploadFehler}: ${fehler.meldung}')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dauer = aktivitaet.dauerS;
@@ -388,6 +411,8 @@ class _DetailScreen extends ConsumerWidget {
     final sekKm = paceSekProKm(dauerSek: dauer, distanzM: distanz);
     final konto = ref.watch(einstellungenProvider).authModus.istKonto;
     final hatTrack = punkteAusTrack(aktivitaet.trackJson).length >= 2;
+    final stravaVerbunden =
+        ref.watch(stravaStatusProvider).valueOrNull?['verbunden'] == true;
 
     return Scaffold(
       key: const Key('cardio_detail_page'),
@@ -400,6 +425,13 @@ class _DetailScreen extends ConsumerWidget {
             onPressed: hatTrack ? () => _gpxKopieren(context) : null,
             icon: const Icon(Icons.file_download_outlined),
           ),
+          if (stravaVerbunden)
+            IconButton(
+              key: const Key('cardio_strava_upload'),
+              tooltip: AppLocalizations.of(context).stravaHochladen,
+              onPressed: () => _stravaHochladen(context, ref),
+              icon: const Icon(Icons.cloud_upload_outlined),
+            ),
         ],
       ),
       body: SafeArea(

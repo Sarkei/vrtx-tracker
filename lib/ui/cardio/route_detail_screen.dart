@@ -9,8 +9,11 @@ import 'package:latlong2/latlong.dart';
 import '../../core/backup.dart';
 import '../../core/route_models.dart';
 import '../../core/util.dart';
+import '../../data/api.dart';
 import '../../data/db.dart' as db;
+import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
+import '../../state/settings.dart';
 import '../../services/routing_dienst.dart';
 import '../common.dart';
 import '../common/daten_frische.dart';
@@ -44,6 +47,27 @@ class RouteDetailScreen extends ConsumerWidget {
           ),
         ),
       );
+    }
+  }
+
+  /// Paket 2: Upload zu Strava (serverseitig aus dem gespeicherten
+  /// Shape). Nur sichtbar, wenn Strava verbunden ist.
+  Future<void> _stravaHochladen(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final api = ref.read(apiClientProvider);
+    try {
+      await api.stravaUpload(zeile.clientId);
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.stravaUploadErfolg)));
+      }
+    } on ApiException catch (fehler) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${l10n.stravaUploadFehler}: ${fehler.meldung}')),
+        );
+      }
     }
   }
 
@@ -87,6 +111,8 @@ class RouteDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final route = routeAusDb(zeile);
     final scheme = Theme.of(context).colorScheme;
+    final stravaVerbunden =
+        ref.watch(stravaStatusProvider).valueOrNull?['verbunden'] == true;
     return Scaffold(
       key: const Key('route_detail_page'),
       appBar: AppBar(
@@ -100,6 +126,13 @@ class RouteDetailScreen extends ConsumerWidget {
                 : null,
             icon: const Icon(Icons.file_download_outlined),
           ),
+          if (stravaVerbunden)
+            IconButton(
+              key: const Key('route_strava_upload'),
+              tooltip: AppLocalizations.of(context).stravaHochladen,
+              onPressed: () => _stravaHochladen(context, ref),
+              icon: const Icon(Icons.cloud_upload_outlined),
+            ),
           IconButton(
             key: const Key('route_delete'),
             tooltip: 'Route löschen',
