@@ -225,7 +225,7 @@ void main() {
 
       expect(anfragen[0].method, 'POST');
       expect(anfragen[0].url.path, '/api/auth/passwort');
-      expect(anfragen[0].headers['Authorization'], 'Bearer <redacted>');
+      expect(anfragen[0].headers['Authorization'], 'Bearer jwt-test');
       expect(jsonDecode(anfragen[0].body), {
         'passwort': 'neues-passwort',
         'aktuellesPasswort': 'altes-passwort',
@@ -285,7 +285,7 @@ void main() {
     final export = await client.kontoExport();
     expect(anfrage.method, 'GET');
     expect(anfrage.url.path, '/api/konto/export');
-    expect(anfrage.headers['Authorization'], 'Bearer <redacted>');
+    expect(anfrage.headers['Authorization'], 'Bearer jwt-test');
     expect(export.dateiname, 'vrtx-export-2027-01-01.json');
     expect(export.inhalt, exportJson);
     expect(kontoExportDateiname(null), 'vrtx-export.json');
@@ -306,7 +306,7 @@ void main() {
     await client.kontoLoeschen('mein-passwort');
     expect(anfrage.method, 'DELETE');
     expect(anfrage.url.path, '/api/konto');
-    expect(anfrage.headers['Authorization'], 'Bearer <redacted>');
+    expect(anfrage.headers['Authorization'], 'Bearer jwt-test');
     expect(jsonDecode(anfrage.body), {'passwort': 'mein-passwort'});
     client.dispose();
   });
