@@ -43,6 +43,7 @@ import { starteHintergrundZeitplan } from './timer.js';
 import { registriereSyncV2 } from './sync-v2.js';
 import { pruefeSyncKonflikt } from './sync-konflikt.js';
 import { registriereSync21 } from './sync-21.js';
+import { registrierePullUndExport } from './pull-export.js';
 import { registriereRouting } from './routing.js';
 import {
   registriereErnaehrungKi,
@@ -1004,6 +1005,8 @@ export function erstelleApp(
   registriereSync21({ app, db, auth, schreibLimit });
 
   registriereSyncV2({ app, db, auth, schreibLimit });
+
+  registrierePullUndExport({ app, db, auth });
 
   registriereRouting({
     app,

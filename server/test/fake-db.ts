@@ -4,6 +4,20 @@ export interface FakeZeile {
   [spalte: string]: unknown;
 }
 
+/** F4: Wertet den Zeit-Ausdruck des Pulls (Spalte oder COALESCE(...)) aus. */
+function zeitAusdruckMs(zeile: FakeZeile, ausdruck: string): number | null {
+  const spalten = ausdruck.startsWith('COALESCE(')
+    ? ausdruck.slice('COALESCE('.length, -1).split(',').map((s) => s.trim())
+    : [ausdruck.trim()];
+  for (const spalte of spalten) {
+    const wert = zeile[spalte];
+    if (wert == null) continue;
+    const ms = wert instanceof Date ? wert.getTime() : Date.parse(String(wert));
+    return Number.isFinite(ms) ? ms : null;
+  }
+  return null;
+}
+
 function duplicate(): never {
   const error = new Error('duplicate key') as Error & { code?: string };
   error.code = '23505';
@@ -19,6 +33,10 @@ export class FakeDb implements DbClient {
   /** F7-Tombstones: Schlüssel `userId|entityType|entityId`, Wert deleted_at. */
   syncTombstones = new Map<string, unknown>();
   garminTage: FakeZeile[] = [];
+  /** F4: generische Tabellenzeilen für Pull/Export, Schlüssel Tabellenname. */
+  tabellen = new Map<string, FakeZeile[]>();
+  /** F4: Garmin-Token-Aktualisierungszeit je User (nur Zeit, nie Tokeninhalt). */
+  garminTokenAktualisiert = new Map<number, unknown>();
   queries: Array<{ text: string; params: unknown[] }> = [];
   failure: ((sql: string) => boolean) | null = null;
   connects = 0;
@@ -160,6 +178,57 @@ export class FakeDb implements DbClient {
     }
     if (sql.startsWith('SELECT to_char(datum') && sql.includes('FROM garmin_tage')) {
       const rows = this.garminTage.map((row) => ({ ...row }));
+      return { rows, rowCount: rows.length };
+    }
+    if (sql.startsWith('SELECT user_id, aktualisiert FROM garmin_tokens')) {
+      const userId = Number(params[0]);
+      const vorhanden = this.tokens.has(userId);
+      return {
+        rows: vorhanden
+          ? [{ user_id: userId, aktualisiert: this.garminTokenAktualisiert.get(userId) ?? null }]
+          : [],
+        rowCount: vorhanden ? 1 : 0,
+      };
+    }
+    const pullTreffer = sql.match(
+      /^SELECT \* FROM (\w+) WHERE user_id = \$1 AND \(\$2::timestamptz IS NULL OR (.+) > \$2\)$/,
+    );
+    if (pullTreffer) {
+      const tabelle = pullTreffer[1]!;
+      const seitMs = params[1] == null ? null : Date.parse(String(params[1]));
+      if (tabelle === 'sync_tombstones') {
+        const rows: FakeZeile[] = [];
+        for (const [schluessel, deletedAt] of this.syncTombstones) {
+          const [userIdText, entityType, ...rest] = schluessel.split('|');
+          if (Number(userIdText) !== Number(params[0])) continue;
+          const ms = deletedAt instanceof Date
+            ? deletedAt.getTime()
+            : Date.parse(String(deletedAt));
+          if (seitMs != null && !(Number.isFinite(ms) && ms > seitMs)) continue;
+          rows.push({
+            user_id: Number(userIdText),
+            entity_type: entityType,
+            entity_id: rest.join('|'),
+            deleted_at: deletedAt,
+          });
+        }
+        return { rows, rowCount: rows.length };
+      }
+      const rows = (this.tabellen.get(tabelle) ?? [])
+        .filter((zeile) => Number(zeile.user_id) === Number(params[0]))
+        .filter((zeile) => {
+          if (seitMs == null) return true;
+          const ms = zeitAusdruckMs(zeile, pullTreffer[2]!);
+          return ms != null && ms > seitMs;
+        })
+        .map((zeile) => ({ ...zeile }));
+      return { rows, rowCount: rows.length };
+    }
+    const kindTreffer = sql.match(/^SELECT \* FROM (\w+) WHERE (\w+) = \$1$/);
+    if (kindTreffer) {
+      const rows = (this.tabellen.get(kindTreffer[1]!) ?? [])
+        .filter((zeile) => zeile[kindTreffer[2]!] === params[0])
+        .map((zeile) => ({ ...zeile }));
       return { rows, rowCount: rows.length };
     }
     if (sql.startsWith('INSERT INTO garmin_sync_status')) {

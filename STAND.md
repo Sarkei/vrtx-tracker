@@ -231,6 +231,46 @@ Datum: 31.12.2026.
   gegen die Fake-DB: älterer Push verliert, Tombstone gewinnt, neuerer
   Push gewinnt, neuerer Push nach Delete gewinnt).
 
+## Sync-Pull und Konto-Export (F4, Server, 01.01.2027)
+
+- Neu in `server/src/pull-export.ts`, registriert in `server.ts`
+  (`registrierePullUndExport`), Auth per JWT wie alle Sync-Routen, nur
+  eigene Daten (`user_id` aus dem Token). Keine neue Migration — genutzt
+  werden die vorhandenen Zeitspalten und `sync_tombstones` (Schema 3/6).
+- `GET /api/sync/pull?seit=<ISO-Zeitstempel>`: Ohne `seit` vollständiger
+  Stand, mit `seit` nur Datensätze mit Änderungszeitpunkt strikt danach
+  (je Tabelle `updated_at`, ersatzweise `created_at` bzw.
+  `aktualisiert`). Ungültiges `seit` → 400. Antwort:
+  `{status, serverZeit, seit, angefragtSeit, daten}` — `serverZeit` und
+  `seit` sind identisch (Serverzeit, vor den Abfragen fixiert) und dienen
+  als `seit`-Wert des nächsten Pulls. `daten` ist nach Entitätstypen
+  gruppiert wie im Push: `sessions` (mit `saetze`), `cardio`, `tagebuch`,
+  `lebensmittel`, `trainingsvorlagen` (mit `uebungen`),
+  `mahlzeitenvorlagen`/`tagesvorlagen` (mit `items`), `supplements`,
+  `supplementLogs`, `koerper`, `koerperUmfaenge`, `verletzungen`,
+  `cardioPlaene`, `cardioRouten`, `readinessChecks`, `garminTage`,
+  `garminSchlaf`, `garminAktivitaeten` und `tombstones`. Gelöschte
+  Datensätze werden nicht herausgefiltert (`deleted_at` bleibt sichtbar),
+  Tombstones (`user_id`, `entity_type`, `entity_id`, `deleted_at`) liegen
+  als eigene Gruppe bei.
+- `GET /api/konto/export`: Vollständiger JSON-Export des eigenen Kontos
+  als Download (`Content-Disposition: attachment;
+  filename="vrtx-export-<JJJJ-MM-TT>.json"`, Content-Type
+  `application/json`). Format:
+  `{format: "vrtx-konto-export", version: 1, exportiertAm, konto, daten}`
+  mit denselben `daten`-Gruppen wie der Pull (ungefiltert) plus
+  `garminSyncStatus` und `garminWriteJobs`. `konto` enthält die
+  Stammdaten ohne `passwort_hash`; von den Garmin-Tokens wird nur
+  `garminVerbunden` (bool) und `garminTokensAktualisiert` vermerkt —
+  Tokens werden in keiner Form exportiert (`tokens_enc` wird zusätzlich
+  defensiv aus allen Zeilen entfernt).
+- Tests: `server/test/pull-export.test.ts` gegen die Fake-DB
+  (`tabellen`-Store in `test/fake-db.ts`): Pull nur eigene Daten,
+  `seit`-Filter, Deletes/Tombstones enthalten, Kindzeilen verschachtelt,
+  Export ohne Passwort-Hash/Garmin-Token mit Download-Headern, beide
+  Endpunkte ohne/ mit ungültigem Token → 401. Offen: die Client-Hälfte
+  (Pull-Verarbeitung/Export-UI in der App) ist nicht Teil von F4-Server.
+
 ## Umgesetzt
 
 - Zentraler Einstieg mit Garmin-Login und MFA sowie VRTX-Registrierung,
