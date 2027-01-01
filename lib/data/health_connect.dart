@@ -13,10 +13,22 @@ import '../core/health_connect.dart';
 /// „nicht verfügbar / keine Berechtigung / keine Werte" gemeldet, nie als
 /// Ausnahme — ohne Health Connect auf dem Gerät ist der Sync ein stiller
 /// No-op.
+/// Differenzierter SDK-Zustand, damit die App dem Nutzer zeigen kann,
+/// WAS nicht geht (App fehlt / Update nötig) statt nur „nicht verfügbar".
+enum HealthConnectSdkZustand {
+  verfuegbar,
+  appFehlt,
+  updateNoetig,
+  unbekannt,
+}
+
 abstract class HealthConnectQuelle {
   /// Health Connect ist auf diesem Gerät grundsätzlich nutzbar
   /// (Android + SDK verfügbar).
   Future<bool> verfuegbar();
+
+  /// Genauer SDK-Zustand für die Status-Anzeige in den Einstellungen.
+  Future<HealthConnectSdkZustand> sdkZustand();
 
   /// Die Lese-Berechtigungen für die VRTX-Datentypen sind erteilt.
   Future<bool> berechtigungVorhanden();
@@ -81,6 +93,28 @@ class PluginHealthConnectQuelle implements HealthConnectQuelle {
       return status == HealthConnectSdkStatus.sdkAvailable;
     } catch (_) {
       return false;
+    }
+  }
+
+  @override
+  Future<HealthConnectSdkZustand> sdkZustand() async {
+    if (!Platform.isAndroid) {
+      return HealthConnectSdkZustand.appFehlt;
+    }
+    try {
+      await _vorbereiten();
+      final status = await _health.getHealthConnectSdkStatus();
+      return switch (status) {
+        HealthConnectSdkStatus.sdkAvailable =>
+          HealthConnectSdkZustand.verfuegbar,
+        HealthConnectSdkStatus.sdkUnavailableProviderUpdateRequired =>
+          HealthConnectSdkZustand.updateNoetig,
+        HealthConnectSdkStatus.sdkUnavailable =>
+          HealthConnectSdkZustand.appFehlt,
+        _ => HealthConnectSdkZustand.unbekannt,
+      };
+    } catch (_) {
+      return HealthConnectSdkZustand.unbekannt;
     }
   }
 

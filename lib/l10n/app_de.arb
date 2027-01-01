@@ -2055,5 +2055,6 @@
   "ernaehrungMengeGrammLabel": "Menge (g)",
   "ernaehrungMakroEiweiss": "Eiweiß",
   "ernaehrungMakroKohlenhydrate": "Kohlenhydrate",
-  "ernaehrungMakroFett": "Fett"
+  "ernaehrungMakroFett": "Fett",
+  "healthConnectUpdateNoetig": "Health Connect braucht ein Update. Bitte aktualisiere die Health-Connect-App bzw. das System über den Play Store und versuche es danach erneut."
 }

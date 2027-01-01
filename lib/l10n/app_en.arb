@@ -1936,5 +1936,6 @@
   "ernaehrungMengeGrammLabel": "Amount (g)",
   "ernaehrungMakroEiweiss": "Protein",
   "ernaehrungMakroKohlenhydrate": "Carbs",
-  "ernaehrungMakroFett": "Fat"
+  "ernaehrungMakroFett": "Fat",
+  "healthConnectUpdateNoetig": "Health Connect needs an update. Please update the Health Connect app or the system via the Play Store and try again afterwards."
 }
