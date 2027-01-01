@@ -55,3 +55,41 @@ jobs:
 
       - name: Selftests
         run: npm test
+
+  postgres-checks:
+    # Echte Postgres-Checks: Die Fake-DB-Tests sehen keine SQL-Fehler wie
+    # falsche Spalten-/Platzhalterzahlen (F2/F5). Migration und die
+    # schreibenden Endpunkte laufen deshalb gegen einen echten Server.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: vrtx_schema5_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d vrtx_schema5_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      VRTX_TEST_PG_URL: postgres://postgres:postgres@127.0.0.1:5432/vrtx_schema5_test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Abhängigkeiten
+        run: npm ci
+
+      - name: Postgres-Checks (Migration und Schreib-Endpunkte)
+        run: npm run test:postgres

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Client, Pool } from 'pg';
-import { inTransaktion, migration } from '../src/db.ts';
+import { inTransaktion, migration, SCHEMA_VERSION } from '../src/db.ts';
 import { garminAktivitaetenLaden } from '../src/garmin-aktivitaeten.ts';
 
 const url = process.env.VRTX_TEST_PG_URL;
@@ -66,7 +66,7 @@ try {
   const version = await client.query(
     "SELECT wert FROM meta WHERE schluessel = 'schema_version'",
   );
-  assert.equal(version.rows[0]?.wert, '5');
+  assert.equal(version.rows[0]?.wert, String(SCHEMA_VERSION));
   const neueTabellen = await client.query(
     "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('tages_vorlagen','tages_vorlagen_items') ORDER BY table_name",
   );
@@ -129,7 +129,7 @@ try {
     await pool.end();
   }
 
-  console.log(JSON.stringify({ datenbank: dbName.rows[0].name, vorher, nachher, schemaVersion: 5, neueTabellen: neueTabellen.rows.map((row) => row.table_name), aktivitaetenFenster: aktiveFenster.aktivitaeten.length }));
+  console.log(JSON.stringify({ datenbank: dbName.rows[0].name, vorher, nachher, schemaVersion: SCHEMA_VERSION, neueTabellen: neueTabellen.rows.map((row) => row.table_name), aktivitaetenFenster: aktiveFenster.aktivitaeten.length }));
 } finally {
   await client.end();
 }

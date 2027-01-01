@@ -12,7 +12,8 @@
     "test": "node --import tsx --test test/*.test.ts",
     "build": "esbuild src/server.ts --bundle --packages=external --platform=node --format=esm --outfile=dist/server.js",
     "start": "node dist/server.js",
-    "smoke": "node --import tsx --test test/smoke.test.ts"
+    "smoke": "node --import tsx --test test/smoke.test.ts",
+    "test:postgres": "node --import tsx test/migration-postgres.check.ts && node --import tsx test/schreib-endpunkte-postgres.check.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
