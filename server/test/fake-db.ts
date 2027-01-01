@@ -274,6 +274,73 @@ export class FakeDb implements DbClient {
         .map((zeile) => ({ ...zeile }));
       return { rows, rowCount: rows.length };
     }
+    // Paket 5 (Konto-Löschung): Nutzerzeile selbst entfernen.
+    if (sql.startsWith('DELETE FROM users WHERE id = $1')) {
+      const vorhanden = this.users.delete(Number(params[0]));
+      return { rows: [], rowCount: vorhanden ? 1 : 0 };
+    }
+    // Paket 5: Kindtabelle über die Eltern-IDs des Nutzers leeren.
+    const kindLoesch = sql.match(
+      /^DELETE FROM (\w+) WHERE (\w+) IN \(SELECT id FROM (\w+) WHERE user_id = \$1\)$/,
+    );
+    if (kindLoesch) {
+      const [, tabelle, fk, eltern] = kindLoesch;
+      const elternIds = new Set(
+        (this.tabellen.get(eltern!) ?? [])
+          .filter((zeile) => Number(zeile.user_id) === Number(params[0]))
+          .map((zeile) => zeile.id),
+      );
+      const zeilen = this.tabellen.get(tabelle!) ?? [];
+      const bleibt = zeilen.filter((zeile) => !elternIds.has(zeile[fk!]));
+      this.tabellen.set(tabelle!, bleibt);
+      return { rows: [], rowCount: zeilen.length - bleibt.length };
+    }
+    // Paket 5: Nutzertabelle per user_id leeren (eigene Speicher je Tabelle).
+    const userLoesch = sql.match(/^DELETE FROM (\w+) WHERE user_id = \$1$/);
+    if (userLoesch) {
+      const tabelle = userLoesch[1]!;
+      const userId = Number(params[0]);
+      if (tabelle === 'refresh_tokens') {
+        let n = 0;
+        for (const [hash, zeile] of this.refreshTokens) {
+          if (zeile.user_id === userId) {
+            this.refreshTokens.delete(hash);
+            n += 1;
+          }
+        }
+        return { rows: [], rowCount: n };
+      }
+      if (tabelle === 'garmin_tokens') {
+        const vorhanden = this.tokens.delete(userId);
+        this.garminTokenAktualisiert.delete(userId);
+        return { rows: [], rowCount: vorhanden ? 1 : 0 };
+      }
+      if (tabelle === 'sync_tombstones') {
+        let n = 0;
+        for (const schluessel of [...this.syncTombstones.keys()]) {
+          if (schluessel.startsWith(`${userId}|`)) {
+            this.syncTombstones.delete(schluessel);
+            n += 1;
+          }
+        }
+        return { rows: [], rowCount: n };
+      }
+      if (tabelle === 'garmin_tage') {
+        const vorher = this.garminTage.length;
+        this.garminTage = this.garminTage.filter(
+          (zeile) => Number(zeile.user_id) !== userId,
+        );
+        return { rows: [], rowCount: vorher - this.garminTage.length };
+      }
+      const zeilen = this.tabellen.get(tabelle) ?? [];
+      const bleibt = zeilen.filter((zeile) => Number(zeile.user_id) !== userId);
+      this.tabellen.set(tabelle, bleibt);
+      for (const schluessel of [...this.syncBestand.keys()]) {
+        const [tab, uid] = schluessel.split('|');
+        if (tab === tabelle && Number(uid) === userId) this.syncBestand.delete(schluessel);
+      }
+      return { rows: [], rowCount: zeilen.length - bleibt.length };
+    }
     if (sql.startsWith('INSERT INTO garmin_sync_status')) {
       return { rows: [], rowCount: 1 };
     }

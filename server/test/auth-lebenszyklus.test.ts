@@ -165,6 +165,7 @@ test('F6 Token-Version: Passwortwechsel entwertet alte Access- und Refresh-Token
 
     const wechsel = await anfrage(basis, 'POST', '/api/auth/passwort', {
       passwort: 'neues-sicheres-passwort',
+      aktuellesPasswort: 'sicheres-passwort',
     }, login.token);
     assert.equal(wechsel.status, 200);
     assert.ok(wechsel.daten.token);

@@ -319,6 +319,54 @@ Datum: 31.12.2026.
   Alt-verschlüsseltem Wert, Garmin-Store mit ENCRYPTION_KEY,
   Config-Mindestlänge) plus neuer Migrationsfall 6 → 7.
 
+## Konto-Lebenszyklus (Paket 5, Server, 01.01.2027)
+
+- Konto löschen: `DELETE /api/konto` (auth.ts, Gegenstück zum Export
+  `GET /api/konto/export` aus F4). Auth per JWT plus Passwort-
+  Bestätigung im Body (`{passwort}`) sind Pflicht: fehlendes Passwort
+  → 400, falsches → 401, jeweils ohne jede Löschung. Konten ohne
+  eigenes Passwort (reiner Garmin-Login) können sich nicht bestätigen
+  (→ 401) und müssen zuerst über `POST /api/auth/passwort` ein
+  VRTX-Passwort setzen. Bei Erfolg löscht `kontoDatenLoeschen` in
+  einer Transaktion alle nutzerbezogenen Daten: Kindtabellen ohne
+  eigene `user_id` (Sätze, Vorlagen-Übungen/-Items) zuerst, danach
+  alle `user_id`-Tabellen (u. a. Sessions, Ernährung, Vorlagen,
+  Körper, Garmin-Tokens und Garmin-Daten, Refresh-Tokens,
+  Tombstones) und zuletzt die Nutzerzeile. Alle FKs in db.ts tragen
+  zusätzlich ON DELETE CASCADE; die explizite Liste bleibt die
+  geprüfte Wahrheit. Danach ist kein Login mehr möglich und alte
+  Access-/Refresh-Tokens sind ungültig.
+- Passwort ändern gehärtet: `POST /api/auth/passwort` prüfte bisher
+  das alte Passwort nicht — ein gestohlenes Access-Token hätte zur
+  Kontoübernahme gereicht. Jetzt ist bei Konten mit gesetztem
+  Passwort das Feld `aktuellesPasswort` Pflicht und wird per bcrypt
+  geprüft (falsch/fehlend → 401, Hash und Token-Version bleiben
+  unverändert). Konten ohne Passwort (reiner Garmin-Login) setzen
+  weiterhin ihr erstes Passwort ohne Alt-Prüfung. Token-Version-
+  Erhöhung und Refresh-Widerruf (F6) bleiben unverändert. Die App
+  (`lib/data/api.dart`, `passwortSetzen`) sendet `aktuellesPasswort`
+  noch nicht mit — App-seitiger Folgeschritt, bis dahin schlägt ein
+  Passwortwechsel in der App für Passwort-Konten mit 401 fehl statt
+  still unsicher zu gelingen.
+- Passwort-Reset: bewusst NICHT umgesetzt. Der Server hat keinen
+  Mailversand, also gibt es keinen sicheren Kanal für ein
+  Reset-Token; ein Endpunkt ohne Token-Prüfung wäre ein offenes
+  Kontoübernahme-Loch und wurde nicht gebaut. Bis ein Mailversand
+  existiert, ist ein Reset nur per direktem DB-/Admin-Zugriff auf
+  dem NAS möglich: neuen bcrypt-Hash in `users.passwort_hash`
+  setzen und `users.token_version` erhöhen (entwertet alle
+  Access-Tokens); Refresh-Tokens zusätzlich in `refresh_tokens`
+  auf `widerrufen = true` setzen.
+- Tests: `server/test/konto-lebenszyklus.test.ts` (Löschung ohne
+  Auth/falschem/fehlendem Passwort löscht nichts; korrekte Löschung
+  entfernt Nutzerzeile, Datentabelle, Kindzeilen, Garmin-Tokens,
+  Refresh-Tokens und Tombstones und lässt fremde Nutzerdaten
+  unberührt; Login und alte Tokens danach 401; Alt-Passwort-Pflicht
+  beim Wechsel inkl. Nachweis, dass bei Ablehnung nichts wechselt).
+  Fake-DB um die Lösch-SQL-Muster erweitert. F6-Test zum
+  Passwortwechsel sendet jetzt das aktuelle Passwort mit
+  (Assertionen unverändert).
+
 ## Umgesetzt
 
 - Zentraler Einstieg mit Garmin-Login und MFA sowie VRTX-Registrierung,

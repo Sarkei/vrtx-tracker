@@ -2,7 +2,7 @@ import type { Express, NextFunction, Request, RequestHandler, Response } from 'e
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import type { Konfig } from './config.js';
-import type { DbClient } from './db.js';
+import { inTransaktion, type DbClient } from './db.js';
 import { jwtSign } from './jwt.js';
 import {
   refreshTokenAusstellen,
@@ -55,6 +55,71 @@ export async function tokenVersionErhoehen(db: DbClient, userId: number): Promis
   );
   const version = r.rows[0]?.token_version;
   return typeof version === 'number' ? version : 0;
+}
+
+/**
+ * Paket 5 (Konto-Löschung): Kindtabellen ohne eigene `user_id`-Spalte.
+ * Sie hängen per FK mit ON DELETE CASCADE an einer Nutzertabelle
+ * (siehe db.ts) und werden vor ihren Eltern explizit geleert.
+ */
+const KONTO_KINDTABELLEN: Array<{ tabelle: string; fk: string; eltern: string }> = [
+  { tabelle: 'trainings_saetze', fk: 'sess_id', eltern: 'trainings_sess' },
+  { tabelle: 'training_vorlagen_uebungen', fk: 'vorlage_id', eltern: 'training_vorlagen' },
+  { tabelle: 'mahlzeiten_vorlagen_items', fk: 'vorlage_id', eltern: 'mahlzeiten_vorlagen' },
+  { tabelle: 'tages_vorlagen_items', fk: 'vorlage_id', eltern: 'tages_vorlagen' },
+];
+
+/**
+ * Paket 5: Alle Tabellen mit `user_id`-Spalte (Schema in db.ts, jede mit
+ * ON DELETE CASCADE auf users). Die explizite Liste statt reiner
+ * Cascade-Verlass: Die Löschung ist so in einer Transaktion prüfbar und
+ * bleibt vollständig, falls je eine Tabelle ohne Cascade dazukommt.
+ * Die Nutzerzeile selbst wird zuletzt gelöscht.
+ */
+const KONTO_NUTZERTABELLEN: string[] = [
+  'refresh_tokens',
+  'garmin_tokens',
+  'garmin_tage',
+  'garmin_schlaf',
+  'garmin_aktivitaeten',
+  'garmin_sync_status',
+  'garmin_write_jobs',
+  'eigene_lebensmittel',
+  'tagebuch',
+  'trainings_sess',
+  'cardio_aktivitaeten',
+  'koerper',
+  'koerper_umfaenge',
+  'training_vorlagen',
+  'mahlzeiten_vorlagen',
+  'tages_vorlagen',
+  'supplements',
+  'supplement_logs',
+  'verletzungen',
+  'cardio_plaene',
+  'cardio_routen',
+  'readiness_checks',
+  'sync_tombstones',
+];
+
+/**
+ * Löscht sämtliche Daten eines Nutzers inklusive der Nutzerzeile.
+ * Muss innerhalb einer Transaktion aufgerufen werden (siehe
+ * DELETE /api/konto): Entweder verschwindet alles oder nichts.
+ * Die Tabellennamen sind feste Konstanten dieses Moduls, keine Eingabe.
+ */
+export async function kontoDatenLoeschen(db: DbClient, userId: number): Promise<void> {
+  for (const kind of KONTO_KINDTABELLEN) {
+    await db.query(
+      `DELETE FROM ${kind.tabelle}
+       WHERE ${kind.fk} IN (SELECT id FROM ${kind.eltern} WHERE user_id = $1)`,
+      [userId],
+    );
+  }
+  for (const tabelle of KONTO_NUTZERTABELLEN) {
+    await db.query(`DELETE FROM ${tabelle} WHERE user_id = $1`, [userId]);
+  }
+  await db.query('DELETE FROM users WHERE id = $1', [userId]);
 }
 
 function senden(res: Response, status: number, daten: unknown): void {
@@ -466,10 +531,33 @@ export function registriereAuthUndProfil({
   }));
 
   app.post('/api/auth/passwort', auth, authLimit, asyncRoute(async (req, res) => {
-    const geparst = z.object({ passwort: z.string().min(8).max(200) }).safeParse(req.body);
+    const geparst = z.object({
+      passwort: z.string().min(8).max(200),
+      aktuellesPasswort: z.string().min(1).max(200).optional(),
+    }).safeParse(req.body);
     if (!geparst.success) {
       fehler(res, 'Das neue Passwort benötigt mindestens acht Zeichen.');
       return;
+    }
+    // Paket 5: Hat das Konto bereits ein Passwort, ist dessen Kenntnis
+    // Pflicht — ein gestohlenes Access-Token allein darf keinen
+    // Passwortwechsel (und damit eine Kontoübernahme) ermöglichen.
+    // Falsches oder fehlendes aktuelles Passwort → 401, nichts ändert
+    // sich (Hash und Token-Version bleiben). Nur Konten ohne Passwort
+    // (reiner Garmin-Login) setzen hier ihr erstes Passwort ohne Prüfung.
+    const bisher = await userNachId(db, req.userId ?? 0);
+    if (!bisher) {
+      fehler(res, 'Benutzerkonto nicht gefunden.', 404);
+      return;
+    }
+    if (bisher.passwort_hash) {
+      const aktuellOk = geparst.data.aktuellesPasswort
+        ? await bcrypt.compare(geparst.data.aktuellesPasswort, bisher.passwort_hash)
+        : false;
+      if (!aktuellOk) {
+        fehler(res, 'Das aktuelle Passwort ist falsch.', 401);
+        return;
+      }
     }
     const hash = await bcrypt.hash(geparst.data.passwort, 10);
     await db.query(
@@ -491,5 +579,41 @@ export function registriereAuthUndProfil({
     }
     const antwort = await authAntwort(db, konfig, user);
     senden(res, 200, antwort.daten);
+  }));
+
+  // Paket 5: Konto endgültig löschen (Gegenstück zu GET /api/konto/export
+  // in pull-export.ts). Die Passwort-Bestätigung im Body ist Pflicht:
+  // Ein gestohlenes Access-Token allein darf kein Konto löschen.
+  // Fehlendes Passwort → 400, falsches → 401, in beiden Fällen wird
+  // nichts gelöscht. Konten ohne eigenes Passwort (reiner Garmin-Login)
+  // können sich nicht bestätigen → 401; sie müssen zuerst über
+  // POST /api/auth/passwort ein VRTX-Passwort setzen.
+  // Nach Erfolg sind Login unmöglich und alle alten Tokens ungültig
+  // (Nutzerzeile weg → Auth-Middleware und Refresh finden nichts mehr).
+  app.delete('/api/konto', auth, authLimit, asyncRoute(async (req, res) => {
+    const geparst = z.object({
+      passwort: z.string().min(1).max(200),
+    }).safeParse(req.body);
+    if (!geparst.success) {
+      fehler(res, 'Zur Konto-Löschung ist die Passwort-Bestätigung nötig.');
+      return;
+    }
+    const user = await userNachId(db, req.userId ?? 0);
+    if (!user) {
+      fehler(res, 'Benutzerkonto nicht gefunden.', 404);
+      return;
+    }
+    const ok = user.passwort_hash
+      ? await bcrypt.compare(geparst.data.passwort, user.passwort_hash)
+      : false;
+    if (!ok) {
+      fehler(res, 'Passwort ist falsch. Das Konto wurde nicht gelöscht.', 401);
+      return;
+    }
+    const userId = user.id;
+    await inTransaktion(db, async (tx) => {
+      await kontoDatenLoeschen(tx, userId);
+    });
+    senden(res, 200, { status: 'ok' });
   }));
 }
