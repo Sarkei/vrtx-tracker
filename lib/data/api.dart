@@ -226,6 +226,18 @@ class ApiClient {
   Future<Map<String, dynamic>> garminAbmelden() =>
       _anfrage('POST', '/api/garmin/abmelden');
 
+  // Paket 2: Strava-Anbindung. Der Server meldet ohne konfigurierte
+  // Strava-Credentials konfiguriert=false (dormant); der Upload läuft
+  // serverseitig aus dem gespeicherten Track bzw. der Route.
+  Future<Map<String, dynamic>> stravaStatus() =>
+      _anfrage('GET', '/api/strava/status');
+  Future<Map<String, dynamic>> stravaAuthUrl() =>
+      _anfrage('GET', '/api/strava/auth-url');
+  Future<Map<String, dynamic>> stravaTrennen() =>
+      _anfrage('POST', '/api/strava/trennen');
+  Future<Map<String, dynamic>> stravaUpload(String clientId) =>
+      _anfrage('POST', '/api/strava/upload', body: {'clientId': clientId});
+
   Future<Map<String, dynamic>> profilLaden() => _anfrage('GET', '/api/auth/me');
   Future<Map<String, dynamic>> profilSpeichern(Map<String, dynamic> profil) =>
       _anfrage('PUT', '/api/profile', body: profil);
