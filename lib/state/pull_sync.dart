@@ -1253,7 +1253,8 @@ Future<void> _pullGarmin(
 
 Future<bool> _loescheLokal({
   required DateTime zeit,
-  required Future<({DateTime? updatedAt, DateTime? deletedAt})?> lade,
+  required Future<({DateTime? updatedAt, DateTime? deletedAt})?> Function()
+      lade,
   required Future<void> Function(DateTime zeit) schreibe,
 }) async {
   final bestand = await lade();
