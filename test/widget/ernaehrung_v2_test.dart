@@ -161,6 +161,14 @@ void main() {
 
       await tester.tap(find.text('Rückgängig'));
       await tester.pumpAndSettle();
+      // Das Wiederherstellen läuft asynchron (Drift-Isolate) weiter:
+      // per Pump-Schleife warten, bis deletedAt zurückgesetzt ist.
+      var wiederhergestellt = false;
+      for (var i = 0; i < 50 && !wiederhergestellt; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        wiederhergestellt =
+            (await db.select(db.diaryEntries).getSingle()).deletedAt == null;
+      }
       expect(
         (await db.select(db.diaryEntries).getSingle()).deletedAt,
         isNull,
