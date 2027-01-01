@@ -146,41 +146,20 @@ void main() {
         (await db.select(db.syncTombstones).getSingle()).entityType,
         'diary',
       );
-      // Die SnackBars haengen an echten Timern (das Loeschen laeuft ueber
-      // die Drift-Isolate in Echtzeit weiter): Fake-Zeit per pump() spult
-      // sie nicht vor — die Bearbeiten-SnackBar (4 s) blockiert sonst die
-      // Warteschlange und die Undo-SnackBar wird nie aktiv. Deshalb hier
-      // ausnahmsweise Echtzeit abwarten (runAsync), bis die erste SnackBar
-      // abgelaufen und die Undo-SnackBar aufgebaut ist.
-      await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(seconds: 5));
-      });
-      // Diagnose: Fake-Uhr und jeweils aktive SnackBar mitprotokollieren.
+      // Vor der Undo-SnackBar stehen zwei andere SnackBars in der
+      // Warteschlange des ScaffoldMessenger („Eintrag hinzugefügt.“ und
+      // „Eintrag aktualisiert.“, je 4 s Standarddauer) — sie wird erst
+      // aktiv, wenn beide abgelaufen sind. Deshalb in 100-ms-Schritten
+      // Fake-Zeit pumpen, bis die Undo-Beschriftung im Baum steht
+      // (Diagnose per CI-Log: sie erscheint nach gut 8 s Fake-Zeit).
       var undoSichtbar = false;
-      for (var i = 0; i < 100 && !undoSichtbar; i++) {
+      for (var i = 0; i < 150 && !undoSichtbar; i++) {
         await tester.pump(const Duration(milliseconds: 100));
         undoSichtbar = find.text('Rückgängig').evaluate().isNotEmpty;
-        if (i % 10 == 0 || undoSichtbar) {
-          final bars = tester
-              .widgetList<SnackBar>(find.byType(SnackBar))
-              .map(
-                (b) =>
-                    '${b.content is Text ? (b.content as Text).data : '?'}/'
-                    '${b.action?.label}',
-              )
-              .join(' | ');
-          // ignore: avoid_print
-          print(
-            'DEBUG-SCHRITT $i uhr=${tester.binding.clock.now()} bars=[$bars]',
-          );
-        }
       }
       expect(find.text('Rückgängig'), findsOneWidget);
 
       await tester.tap(find.text('Rückgängig'));
-      await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(seconds: 1));
-      });
       await tester.pumpAndSettle();
       expect(
         (await db.select(db.diaryEntries).getSingle()).deletedAt,
