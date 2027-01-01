@@ -17,13 +17,13 @@
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
-    "express": "^4.22.3",
+    "express": "^5.3.0",
     "garminconnect-js": "^0.13.0",
     "pg": "^8.20.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@types/express": "^4.17.21",
+    "@types/express": "^5.0.6",
     "@types/node": "^22.10.0",
     "@types/pg": "^8.20.0",
     "esbuild": "^0.25.0",
