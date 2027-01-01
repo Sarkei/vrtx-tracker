@@ -168,14 +168,14 @@ APK, App Bundle sowie portable Windows-ZIP- und Setup-EXE-Pakete werden über
 GitHub Actions für Tags `v*` erzeugt. Selbsthosting und Pflichtvariablen sind in
 `SELFHOSTING.md` beschrieben.
 
-Der aktuelle Release-Stand ist App 2.3.0+230 und Server 2.3.0.
+Der aktuelle Release-Stand ist App 2.3.1+231 und Server 2.3.1.
 Android-APK und App Bundle verwenden denselben dedizierten privaten
 Release-Schlüssel. Über den Downloads-Hub werden APK, Windows-Setup und das
 portable Windows-ZIP angeboten.
 
 ### Android-Installation
 
-1. Die APK aus dem GitHub Release `v2.3.0` auf das Android-Gerät übertragen.
+1. Die APK aus dem GitHub Release `v2.3.1` auf das Android-Gerät übertragen.
 2. Für den verwendeten Browser oder Dateimanager die Installation aus
    unbekannten Quellen einmalig erlauben.
 3. Die APK öffnen und die Installation bestätigen.

@@ -1,1 +1,1 @@
-const String vrtxVersion = '2.3.0';
+const String vrtxVersion = '2.3.1';

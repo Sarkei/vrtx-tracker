@@ -5,6 +5,25 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
 
 ## [Unreleased]
 
+## [2.3.1] - 01.01.2027
+
+### Behoben
+- Android-Release-Builds: Die GitHub-Actions-Workflows (`android.yml`,
+  `android-smoke.yml`) setzen jetzt die von der Health-Connect-Bibliothek
+  geforderten Werte compileSdk 37 und minSdk 26; das Release v2.3.0 war
+  dadurch ohne APK-/AAB-Artefakte geblieben. **Hinweis:** Die App läuft
+  damit ab Android 8.0 (API 26, vorher API 24).
+
+### Geändert
+- i18n-Ausbau auf 954 migrierte Strings (de/en, ARB) — nahezu alle
+  UI-Texte laufen jetzt über die Lokalisierung.
+- Interne Struktur: `common.dart` (783 → 11 Zeilen) und `pull_sync.dart`
+  (1586 → 210 Zeilen) in thematische Dateien aufgeteilt; öffentliche
+  APIs unverändert.
+- Verlauf-Provider (Cardio und Training) laden nur noch die letzten
+  365 Tage (Performance); die PR-Historie bleibt bewusst ungefenstert.
+- Analyzer-Bereinigung: Infos von 242 auf 117 reduziert.
+
 ## [2.3.0] - 01.01.2027
 
 ### Neu
