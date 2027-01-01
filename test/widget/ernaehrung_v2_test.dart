@@ -163,10 +163,11 @@ void main() {
             .toList();
         // ignore: avoid_print
         print('DEBUG-TEXTE: $texte');
-        // ignore: avoid_print
-        print(
-          'DEBUG-SNACKBAR-ANZAHL: ${find.byType(SnackBar).evaluate().length}',
-        );
+        for (final bar in tester.widgetList<SnackBar>(find.byType(SnackBar))) {
+          final inhalt = bar.content is Text ? (bar.content as Text).data : '?';
+          // ignore: avoid_print
+          print('DEBUG-BAR: inhalt=$inhalt aktion=${bar.action?.label}');
+        }
       }
       expect(find.text('Rückgängig'), findsOneWidget);
 
