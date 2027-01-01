@@ -155,13 +155,25 @@ void main() {
       await tester.runAsync(() async {
         await Future<void>.delayed(const Duration(seconds: 5));
       });
-      // Der Timer ist jetzt abgelaufen, aber Aus-/Einblend-Animationen und
-      // der Warteschlangen-Wechsel brauchen Frames: in 100-ms-Schritten
-      // pumpen, bis die Undo-Beschriftung im Baum steht.
+      // Diagnose: Fake-Uhr und jeweils aktive SnackBar mitprotokollieren.
       var undoSichtbar = false;
-      for (var i = 0; i < 30 && !undoSichtbar; i++) {
+      for (var i = 0; i < 100 && !undoSichtbar; i++) {
         await tester.pump(const Duration(milliseconds: 100));
         undoSichtbar = find.text('Rückgängig').evaluate().isNotEmpty;
+        if (i % 10 == 0 || undoSichtbar) {
+          final bars = tester
+              .widgetList<SnackBar>(find.byType(SnackBar))
+              .map(
+                (b) =>
+                    '${b.content is Text ? (b.content as Text).data : '?'}/'
+                    '${b.action?.label}',
+              )
+              .join(' | ');
+          // ignore: avoid_print
+          print(
+            'DEBUG-SCHRITT $i uhr=${tester.binding.clock.now()} bars=[$bars]',
+          );
+        }
       }
       expect(find.text('Rückgängig'), findsOneWidget);
 
