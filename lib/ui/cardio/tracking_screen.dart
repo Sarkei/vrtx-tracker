@@ -48,6 +48,7 @@ class TrackingScreen extends ConsumerStatefulWidget {
 class _TrackingScreenState extends ConsumerState<TrackingScreen> {
   final _punkte = <List<double>>[];
   StreamSubscription<Position>? _abo;
+  LocationSettings? _standortEinstellungen;
   Timer? _uhr;
   DateTime? _gestartet;
   DateTime? _pausiertSeit;
@@ -168,7 +169,26 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
       );
     }
 
-    _abo = Geolocator.getPositionStream(locationSettings: einstellungen).listen((
+    _standortEinstellungen = einstellungen;
+    _positionsAboStarten();
+  }
+
+  void _pause() {
+    // Abo ganz beenden statt nur zu pausieren: Ein pausiertes Abo würde
+    // Positionen puffern und beim Fortsetzen nachliefern – die Strecke der
+    // Pause würde fälschlich mitzählen. Frisches Abo beim Fortsetzen.
+    _abo?.cancel();
+    _abo = null;
+    setState(() {
+      _pausiertSeit = clock.now();
+      _laeuft = false;
+    });
+  }
+
+  void _positionsAboStarten() {
+    _abo = Geolocator.getPositionStream(
+      locationSettings: _standortEinstellungen!,
+    ).listen((
       pos,
     ) {
       if (_pausiertSeit != null) return;
@@ -262,14 +282,6 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
     );
   }
 
-  void _pause() {
-    _abo?.pause();
-    setState(() {
-      _pausiertSeit = clock.now();
-      _laeuft = false;
-    });
-  }
-
   void _fortsetzen() {
     setState(() {
       if (_pausiertSeit != null) {
@@ -285,8 +297,8 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen> {
         }
       }
       _laeuft = true;
-      _abo?.resume();
     });
+    if (_standortEinstellungen != null) _positionsAboStarten();
   }
 
   Future<void> _speichernUndBeenden() async {
