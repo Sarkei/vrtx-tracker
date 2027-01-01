@@ -586,6 +586,60 @@ Datum: 31.12.2026.
   angepasst; der neue Button im Rezepte-Bereich könnte in der CI
   einen Test treffen, der dort exakte Widget-Zahlen erwartet.
 
+## Intervallfasten-Timer (C8, App, 01.01.2027)
+
+- Platzierung: Neue Karte „Intervallfasten“ im Ernährungs-Screen
+  (`lib/ui/ernaehrung/fasten_karte.dart`), direkt unter der
+  SupplementKarte. Begründung: Fasten ist ein Ernährungsthema, der
+  Screen hat mit der SupplementKarte bereits das passende
+  Kartenmuster (VrtxAbschnitt + Card), und der Eingriff bleibt auf
+  Import + zwei Zeilen im Screen beschränkt. Der Gesundheitsbereich
+  zeigt dagegen Körper- und Garmin-Daten; ein lokaler Timer ohne
+  Messwerte passt dort schlechter.
+- Umfang: Zielauswahl als ChoiceChips (16:8, 18:6, 20:4), Start- und
+  Stopp-Schaltfläche, laufende Anzeige mit Startzeit, vergangener
+  Zeit (`dauerText` aus core/util.dart), Zielzeit (mit Tageshinweis
+  „morgen“, wenn das Fasten über Mitternacht läuft),
+  Fortschrittsbalken (Muster aus common.dart: ClipRRect +
+  LinearProgressIndicator) und verbleibender Zeit. Bei Erreichen
+  des Ziels zeigt die Karte einen Hinweis („Ziel erreicht!“); das
+  Fasten läuft danach weiter, bis es beendet wird — vergangene Zeit
+  wächst weiter, Fortschritt bleibt bei 1 gekappt. Zielwechsel bei
+  laufendem Fasten verschiebt die Zielzeit, der Start bleibt.
+- Logik in `lib/core/fasten.dart` (rein, ohne Flutter):
+  `fastenStatus(zustand, jetzt)` leitet aus Startzeitpunkt +
+  Zielstunden + Jetzt Phase (nicht gestartet / läuft /
+  abgeschlossen), Zielzeit, vergangene und verbleibende Zeit sowie
+  den Fortschritt (0..1, gekappt) ab; vergangen + verbleibend ergibt
+  immer die Zieldauer, ein Start in der Zukunft zählt als gerade
+  begonnen. `FastenZustand` (Start + Zielstunden) mit toleranter
+  JSON-Serialisierung; unbekannte Zielstunden fallen auf das
+  Standardziel 16 zurück. Tests: `test/core/fasten_test.dart`
+  (nicht gestartet, laufend, Ziel exakt erreicht, Ziel
+  überschritten mit Fortschritt-Kappung, kurz vor dem Ziel, Start
+  in der Zukunft, Zielauswahl, JSON-Roundtrip und defekte Inhalte).
+- Persistenz-Entscheidung: KEINE neue Drift-Tabelle, kein
+  DB-Schema-Eingriff, kein Sync. Wie bei C7 folgt der Timer dem
+  SharedPreferences-Muster: ein JSON-String unter dem Schlüssel
+  `fasten_v1` (`FastenNotifier` in `lib/state/fasten.dart`, Muster
+  des EinkaufslisteNotifier). Gespeichert werden nur Startzeitpunkt
+  und Zielstunden; alles andere wird beim Anzeigen neu berechnet,
+  deshalb überlebt der Timer einen App-Neustart ohne mitlaufenden
+  Zähler. Folge: gerätelokal, nicht Teil von Sync oder Backup.
+- Anzeige-Takt: `Timer.periodic` im Sekundenabstand (Muster der Uhr
+  im Trainings-Player, session_screen.dart), baut die Karte nur bei
+  laufendem Fasten neu und wird im `dispose` abgeräumt.
+- Nicht kompiliert und nicht ausgeführt (kein Flutter-SDK in dieser
+  Umgebung), nur statisch gegen Provider-, Timer- und Kartenmuster
+  des Bestands geprüft. Bestehende Widget-Tests wurden nicht
+  angepasst; die neue Karte erscheint zusätzlich im Ernährungs-
+  Screen (die vorhandenen Tests scrollen per scrollUntilVisible und
+  entladen den Baum am Ende, der periodische Timer wird per dispose
+  abgeräumt) — ein CI-Lauf muss das bestätigen. Keine neuen
+  Dependencies, keine Benachrichtigung bei Zielerreichung
+  (bewusst: nur Hinweis in der Karte, keine Berechtigungs-/
+  Planungslogik des Benachrichtigungsdienstes angefasst).
+
 ## Auth-Lebenszyklus (F6, Server, 01.01.2027)
 
 - Refresh-Tokens in `server/src/refresh-tokens.ts`: Login/Register (alle

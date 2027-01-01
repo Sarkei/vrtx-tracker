@@ -20,6 +20,7 @@ import '../common/daten_frische.dart';
 import '../einstellungen/einstellungen_action.dart';
 import '../widgets/garmin_verbrauch_info.dart';
 import 'ernaehrung_editor.dart';
+import 'fasten_karte.dart';
 import 'hinzufuegen_screen.dart';
 import 'supplement_karte.dart';
 import 'tagesvorlagen.dart';
@@ -291,6 +292,8 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
             ],
             const SizedBox(height: 16),
             const SupplementKarte(),
+            const SizedBox(height: 16),
+            const FastenKarte(),
             if (syncStatus.isNotEmpty) ...[
               const SizedBox(height: 16),
               Text(syncStatus, style: Theme.of(context).textTheme.bodySmall),
