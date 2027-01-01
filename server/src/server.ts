@@ -45,6 +45,7 @@ import { pruefeSyncKonflikt } from './sync-konflikt.js';
 import { registriereSync21 } from './sync-21.js';
 import { registrierePullUndExport } from './pull-export.js';
 import { registriereRouting } from './routing.js';
+import { registriereStrava } from './strava.js';
 import {
   registriereErnaehrungKi,
   type ErnaehrungKiAbhaengigkeiten,
@@ -138,6 +139,7 @@ export function erstelleApp(
   routingFetch: typeof fetch = fetch,
   kiFetch: typeof fetch = fetch,
   kiAbhaengigkeiten: ErnaehrungKiAbhaengigkeiten = {},
+  stravaFetch: typeof fetch = fetch,
 ): express.Express {
   const app = express();
   app.set('trust proxy', 1);
@@ -1053,6 +1055,15 @@ export function erstelleApp(
       timeoutMs: 20000,
     },
     fetchImpl: routingFetch,
+  });
+
+  registriereStrava({
+    app,
+    konfig,
+    db,
+    auth,
+    schreibLimit,
+    fetchImpl: stravaFetch,
   });
 
   registriereErnaehrungKi({
