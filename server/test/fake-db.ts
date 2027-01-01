@@ -14,6 +14,10 @@ function duplicate(): never {
 export class FakeDb implements DbClient {
   users = new Map<number, FakeZeile>();
   tokens = new Map<number, string>();
+  /** F7-Bestand für Sync-Konfliktprüfungen: Schlüssel `tabelle|userId|clientId`. */
+  syncBestand = new Map<string, FakeZeile>();
+  /** F7-Tombstones: Schlüssel `userId|entityType|entityId`, Wert deleted_at. */
+  syncTombstones = new Map<string, unknown>();
   garminTage: FakeZeile[] = [];
   queries: Array<{ text: string; params: unknown[] }> = [];
   failure: ((sql: string) => boolean) | null = null;
@@ -117,6 +121,30 @@ export class FakeDb implements DbClient {
     if (sql.startsWith('DELETE FROM garmin_tokens')) {
       this.tokens.delete(Number(params[0]));
       return { rows: [], rowCount: 1 };
+    }
+    if (sql.startsWith('SELECT deleted_at FROM sync_tombstones')) {
+      const deletedAt = this.syncTombstones.get(`${params[0]}|${params[1]}|${params[2]}`);
+      return {
+        rows: deletedAt != null ? [{ deleted_at: deletedAt }] : [],
+        rowCount: deletedAt != null ? 1 : 0,
+      };
+    }
+    if (sql.startsWith('INSERT INTO sync_tombstones')) {
+      const schluessel = `${params[0]}|${params[1]}|${params[2]}`;
+      const bisher = this.syncTombstones.get(schluessel);
+      const neuMs = Date.parse(String(params[3]));
+      const altMs = bisher != null ? Date.parse(String(bisher)) : Number.NaN;
+      if (!Number.isFinite(altMs) || neuMs >= altMs) {
+        this.syncTombstones.set(schluessel, params[3]);
+      }
+      return { rows: [], rowCount: 1 };
+    }
+    const bestandTreffer = sql.match(
+      /^SELECT updated_at, deleted_at FROM (\w+) WHERE user_id = \$1 AND client_id = \$2$/,
+    );
+    if (bestandTreffer) {
+      const zeile = this.syncBestand.get(`${bestandTreffer[1]}|${params[0]}|${params[1]}`);
+      return { rows: zeile ? [{ ...zeile }] : [], rowCount: zeile ? 1 : 0 };
     }
     if (sql.startsWith('INSERT INTO trainings_sess')) {
       return { rows: [{ id: 7 }], rowCount: 1 };

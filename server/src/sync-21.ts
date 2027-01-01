@@ -1,6 +1,7 @@
 import express, { type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import { z } from 'zod';
 import { inTransaktion, type DbClient } from './db.js';
+import { pruefeSyncKonflikt } from './sync-konflikt.js';
 
 type AuthRequest = Request & { userId?: number };
 
@@ -88,12 +89,13 @@ async function deleteEntity(
   await db.query(
     `INSERT INTO sync_tombstones (user_id, entity_type, entity_id, deleted_at)
      VALUES ($1,$2,$3,$4)
-     ON CONFLICT (user_id, entity_type, entity_id) DO UPDATE SET deleted_at = EXCLUDED.deleted_at`,
+     ON CONFLICT (user_id, entity_type, entity_id) DO UPDATE SET deleted_at = GREATEST(sync_tombstones.deleted_at, EXCLUDED.deleted_at)`,
     [userId, entityType, eintrag.clientId, eintrag.deletedIso],
   );
   await db.query(
     'UPDATE ' + table + ` SET deleted_at = $3, updated_at = $3
-     WHERE user_id = $1 AND client_id = $2`,
+     WHERE user_id = $1 AND client_id = $2
+       AND (updated_at IS NULL OR updated_at <= $3)`,
     [userId, eintrag.clientId, eintrag.deletedIso],
   );
 }
@@ -118,6 +120,11 @@ export function registriereSync21(args: {
     const ergebnis = await inTransaktion(db, async (tx) => {
       let gespeichert = 0;
       for (const p of geparst.data.plaene) {
+        // F7-Konfliktregel: älterer Push / Tombstone verliert, kein Upsert.
+        if (await pruefeSyncKonflikt(tx, {
+          tabelle: 'cardio_plaene', entityType: 'cardio_plan',
+          userId: req.userId, clientId: p.clientId, updatedIso: p.updatedIso ?? null,
+        }) !== 'speichern') continue;
         await tx.query(
           `INSERT INTO cardio_plaene (
              user_id, client_id, name, typ, tag_ymd, zieldistanz_m, zieldauer_s,
@@ -130,7 +137,8 @@ export function registriereSync21(args: {
              EXCLUDED.name, EXCLUDED.typ, EXCLUDED.tag_ymd, EXCLUDED.zieldistanz_m,
              EXCLUDED.zieldauer_s, EXCLUDED.intensitaet_json, EXCLUDED.status,
              EXCLUDED.quelle, EXCLUDED.readiness_hinweis, EXCLUDED.updated_at, NULL
-           )`,
+           ) WHERE cardio_plaene.updated_at IS NULL
+             OR EXCLUDED.updated_at > cardio_plaene.updated_at`,
           [req.userId, p.clientId, p.name, p.typ, p.tagYmd ?? null,
             p.zieldistanzM ?? null, p.zieldauerS ?? null, jsonParam(p.intensitaetJson),
             p.status ?? 'geplant', p.quelle ?? 'manuell', p.readinessHinweis ?? null,
@@ -160,6 +168,11 @@ export function registriereSync21(args: {
     const ergebnis = await inTransaktion(db, async (tx) => {
       let gespeichert = 0;
       for (const r of geparst.data.routen) {
+        // F7-Konfliktregel: älterer Push / Tombstone verliert, kein Upsert.
+        if (await pruefeSyncKonflikt(tx, {
+          tabelle: 'cardio_routen', entityType: 'cardio_route',
+          userId: req.userId, clientId: r.clientId, updatedIso: r.updatedIso ?? null,
+        }) !== 'speichern') continue;
         await tx.query(
           `INSERT INTO cardio_routen (
              user_id, client_id, name, profil, start_und_ziel_koordinaten,
@@ -175,7 +188,8 @@ export function registriereSync21(args: {
              EXCLUDED.waypoints_json, EXCLUDED.ziel_distanz_m,
              EXCLUDED.tatsaechliche_distanz_m, EXCLUDED.dauer_s, EXCLUDED.shape,
              EXCLUDED.manoever_json, EXCLUDED.attribution, EXCLUDED.updated_at, NULL
-           )`,
+           ) WHERE cardio_routen.updated_at IS NULL
+             OR EXCLUDED.updated_at > cardio_routen.updated_at`,
           [req.userId, r.clientId, r.name, r.profil,
             jsonParam(r.startUndZielKoordinaten), jsonParam(r.waypointsJson),
             r.zielDistanzM ?? null, r.tatsaechlicheDistanzM ?? null, r.dauerS ?? null,
@@ -206,6 +220,11 @@ export function registriereSync21(args: {
     const ergebnis = await inTransaktion(db, async (tx) => {
       let gespeichert = 0;
       for (const c of geparst.data.checks) {
+        // F7-Konfliktregel: älterer Push / Tombstone verliert, kein Upsert.
+        if (await pruefeSyncKonflikt(tx, {
+          tabelle: 'readiness_checks', entityType: 'readiness_check',
+          userId: req.userId, clientId: c.clientId, updatedIso: c.updatedIso ?? null,
+        }) !== 'speichern') continue;
         await tx.query(
           `INSERT INTO readiness_checks (
              user_id, client_id, tag_ymd, schlaf_dauer_s, schlaf_qualitaet,
@@ -221,7 +240,8 @@ export function registriereSync21(args: {
              EXCLUDED.symptome_json, EXCLUDED.stress, EXCLUDED.muskelkater,
              EXCLUDED.score, EXCLUDED.empfehlung, EXCLUDED.erklaerung,
              EXCLUDED.nutzer_entscheidung, EXCLUDED.updated_at, NULL
-           )`,
+           ) WHERE readiness_checks.updated_at IS NULL
+             OR EXCLUDED.updated_at > readiness_checks.updated_at`,
           [req.userId, c.clientId, c.tagYmd, c.schlafDauerS ?? null,
             c.schlafQualitaet ?? null, jsonParam(c.symptomeJson), c.stress ?? null,
             c.muskelkater ?? null, c.score ?? null, c.empfehlung ?? null,

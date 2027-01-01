@@ -41,6 +41,7 @@ import {
 } from './garmin-aktivitaeten.js';
 import { starteHintergrundZeitplan } from './timer.js';
 import { registriereSyncV2 } from './sync-v2.js';
+import { pruefeSyncKonflikt } from './sync-konflikt.js';
 import { registriereSync21 } from './sync-21.js';
 import { registriereRouting } from './routing.js';
 import {
@@ -543,6 +544,11 @@ export function erstelleApp(
     }
     let gespeichert = 0;
     for (const s of geparst.data.sessions) {
+      // F7-Konfliktregel: älterer Push / Tombstone verliert, kein Upsert.
+      if (await pruefeSyncKonflikt(db, {
+        tabelle: 'trainings_sess', entityType: 'session',
+        userId: req.userId, clientId: s.clientId, updatedIso: s.updatedIso ?? null,
+      }) !== 'speichern') continue;
       const r = await db.query(
         `INSERT INTO trainings_sess (
            user_id, client_id, name, plan_tag, start_ts, end_ts, dauer_s, notizen,
@@ -555,7 +561,9 @@ export function erstelleApp(
            EXCLUDED.name, EXCLUDED.plan_tag, EXCLUDED.start_ts, EXCLUDED.end_ts,
            EXCLUDED.dauer_s, EXCLUDED.notizen, EXCLUDED.feedback_json,
            EXCLUDED.updated_at, NULL, EXCLUDED.struktur_json
-         ) RETURNING id`,
+         ) WHERE trainings_sess.updated_at IS NULL
+           OR EXCLUDED.updated_at > trainings_sess.updated_at
+         RETURNING id`,
         [req.userId, s.clientId, s.name, s.planTag ?? null, s.startIso,
           s.endIso ?? null, s.dauerS ?? null, s.notizen ?? null,
           s.feedbackJson ?? null, s.updatedIso ?? null, s.strukturJson ?? null],
@@ -621,6 +629,11 @@ export function erstelleApp(
     }
     let gespeichert = 0;
     for (const a of geparst.data.aktivitaeten) {
+      // F7-Konfliktregel: älterer Push / Tombstone verliert, kein Upsert.
+      if (await pruefeSyncKonflikt(db, {
+        tabelle: 'cardio_aktivitaeten', entityType: 'cardio',
+        userId: req.userId, clientId: a.clientId, updatedIso: a.updatedIso ?? null,
+      }) !== 'speichern') continue;
       await db.query(
         `INSERT INTO cardio_aktivitaeten (
            user_id, client_id, typ, start_ts, dauer_s, distanz_m, kcal, hf_avg, hf_max,
@@ -634,7 +647,8 @@ export function erstelleApp(
            EXCLUDED.kcal, EXCLUDED.hf_avg, EXCLUDED.hf_max, EXCLUDED.notizen,
            EXCLUDED.track, EXCLUDED.updated_at, NULL,
            EXCLUDED.route_client_id, EXCLUDED.garmin_activity_id
-         )`,
+         ) WHERE cardio_aktivitaeten.updated_at IS NULL
+           OR EXCLUDED.updated_at > cardio_aktivitaeten.updated_at`,
         [req.userId, a.clientId, a.typ, a.startIso, a.dauerS, a.distanzM,
           a.kcal ?? null, a.hfAvg ?? null, a.hfMax ?? null, a.notizen ?? null,
           JSON.stringify(a.track), a.updatedIso ?? null,
@@ -689,6 +703,11 @@ export function erstelleApp(
     }
     let gespeichert = 0;
     for (const e of geparst.data.eintraege) {
+      // F7-Konfliktregel: älterer Push / Tombstone verliert, kein Upsert.
+      if (await pruefeSyncKonflikt(db, {
+        tabelle: 'tagebuch', entityType: 'diary',
+        userId: req.userId, clientId: e.clientId, updatedIso: e.updatedIso ?? null,
+      }) !== 'speichern') continue;
       await db.query(
         `INSERT INTO tagebuch (
            user_id, client_id, datum, mahlzeit, name, gramm, kcal, eiweiss,
@@ -708,7 +727,8 @@ export function erstelleApp(
            EXCLUDED.ballaststoffe, EXCLUDED.zucker, EXCLUDED.salz,
            EXCLUDED.updated_at, NULL, EXCLUDED.rezept_client_id, EXCLUDED.quelle,
            EXCLUDED.ki_konfidenz, EXCLUDED.ki_hinweis
-         )`,
+         ) WHERE tagebuch.updated_at IS NULL
+           OR EXCLUDED.updated_at > tagebuch.updated_at`,
         [req.userId, e.clientId, e.datum, e.mahlzeit, e.name, e.gramm ?? null,
           e.kcal, e.eiweiss ?? null, e.kohlenhydrate ?? null, e.fett ?? null,
           e.foodId ?? null, e.portionAmount ?? null, e.portionUnit ?? null,

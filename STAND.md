@@ -204,6 +204,33 @@ Datum: 31.12.2026.
 - Offen bleiben physische Android-/Windows-Tests, die echte Garmin-Abnahme und
   eine formale Kontrast-, Fokus- und Tastaturprüfung.
 
+## Sync-Konfliktregeln (F7, 01.01.2027)
+
+- Zentrale Regel in `server/src/sync-konflikt.ts`, angewandt auf alle
+  client_id-basierten Sync-Upserts (Legacy-Sync in `server.ts`:
+  trainings_sess, cardio_aktivitaeten, tagebuch; `sync-v2.ts`:
+  training_vorlagen, mahlzeiten_vorlagen, tages_vorlagen; `sync-21.ts`:
+  cardio_plaene, cardio_routen, readiness_checks). Keine neue Migration —
+  die vorhandenen Spalten `updated_at`/`deleted_at` und die Tabelle
+  `sync_tombstones` (Schema 3) reichen aus.
+- Ein eingehendes Update gewinnt nur bei strikt neuerem `updated_at` als
+  der Bestand. Abgleich vor dem Upsert (in sync-v2/sync-21 innerhalb der
+  Transaktion); zusätzlich setzt jeder Upsert in Postgres atomar die
+  WHERE-Bedingung `(<tabelle>.updated_at IS NULL OR EXCLUDED.updated_at >
+  <tabelle>.updated_at)` durch.
+- Tombstone-Abgleich: Ein `sync_tombstones`-Eintrag (bzw. ein gesetztes
+  `deleted_at` am Bestand) mit Zeit >= eingehendem `updated_at` gewinnt —
+  der Datensatz bleibt gelöscht, ein alter Push belebt ihn nicht wieder.
+  Erst ein echt neuerer Push (updated_at > Löschzeit) darf wiederbeleben.
+- Löschpfade gehärtet: Tombstone-Upserts behalten per `GREATEST` die
+  späteste Löschzeit, und das Lösch-Update auf der Entität greift nur
+  gegen nicht-neueren Bestand (`updated_at <= deleted_at`).
+- Verlierende Pushes werden komplett übersprungen (kein Upsert, keine
+  Kindzeilen, kein Zähler, keine Garmin-Jobs). Tests:
+  `server/test/sync-konflikt.test.ts` (Entscheidungslogik plus Routen
+  gegen die Fake-DB: älterer Push verliert, Tombstone gewinnt, neuerer
+  Push gewinnt, neuerer Push nach Delete gewinnt).
+
 ## Umgesetzt
 
 - Zentraler Einstieg mit Garmin-Login und MFA sowie VRTX-Registrierung,

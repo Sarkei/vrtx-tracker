@@ -1,6 +1,7 @@
 import express, { type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import { z } from 'zod';
 import { inTransaktion, type DbClient } from './db.js';
+import { pruefeSyncKonflikt } from './sync-konflikt.js';
 
 type AuthRequest = Request & { userId?: number };
 
@@ -136,6 +137,11 @@ export function registriereSyncV2(args: {
     const ergebnis = await inTransaktion(db, async (db) => {
       let gespeichert = 0;
       for (const v of geparst.data.vorlagen) {
+        // F7-Konfliktregel: älterer Push / Tombstone verliert, kein Upsert.
+        if (await pruefeSyncKonflikt(db, {
+          tabelle: 'training_vorlagen', entityType: 'training_template',
+          userId: req.userId, clientId: v.clientId, updatedIso: v.updatedIso ?? null,
+        }) !== 'speichern') continue;
         const r = await db.query(
           `INSERT INTO training_vorlagen (
              user_id, client_id, name, description, focus, estimated_minutes, updated_at, deleted_at
@@ -145,7 +151,9 @@ export function registriereSyncV2(args: {
            ) = (
              EXCLUDED.name, EXCLUDED.description, EXCLUDED.focus, EXCLUDED.estimated_minutes,
              EXCLUDED.updated_at, NULL
-           ) RETURNING id`,
+           ) WHERE training_vorlagen.updated_at IS NULL
+             OR EXCLUDED.updated_at > training_vorlagen.updated_at
+           RETURNING id`,
           [req.userId, v.clientId, v.name, v.description ?? null, v.focus ?? null,
             v.estimatedMinutes, v.updatedIso ?? null],
         );
@@ -183,6 +191,11 @@ export function registriereSyncV2(args: {
     const ergebnis = await inTransaktion(db, async (db) => {
       let gespeichert = 0;
       for (const v of geparst.data.vorlagen) {
+        // F7-Konfliktregel: älterer Push / Tombstone verliert, kein Upsert.
+        if (await pruefeSyncKonflikt(db, {
+          tabelle: 'mahlzeiten_vorlagen', entityType: 'meal_template',
+          userId: req.userId, clientId: v.clientId, updatedIso: v.updatedIso ?? null,
+        }) !== 'speichern') continue;
         const r = await db.query(
           `INSERT INTO mahlzeiten_vorlagen (
              user_id, client_id, name, mahlzeit, updated_at, deleted_at,
@@ -194,6 +207,8 @@ export function registriereSyncV2(args: {
            ) = (EXCLUDED.name, EXCLUDED.mahlzeit, EXCLUDED.updated_at, NULL,
              EXCLUDED.portionen, EXCLUDED.anleitung, EXCLUDED.quelle,
              EXCLUDED.ki_konfidenz, EXCLUDED.ki_hinweis)
+           WHERE mahlzeiten_vorlagen.updated_at IS NULL
+             OR EXCLUDED.updated_at > mahlzeiten_vorlagen.updated_at
            RETURNING id`,
           [req.userId, v.clientId, v.name, v.mahlzeit, v.updatedIso ?? null,
             v.portionen ?? 1, v.anleitung ?? null, v.quelle ?? 'manuell',
@@ -232,6 +247,11 @@ export function registriereSyncV2(args: {
     const ergebnis = await inTransaktion(db, async (db) => {
       let gespeichert = 0;
       for (const v of geparst.data.vorlagen) {
+        // F7-Konfliktregel: älterer Push / Tombstone verliert, kein Upsert.
+        if (await pruefeSyncKonflikt(db, {
+          tabelle: 'tages_vorlagen', entityType: 'day_template',
+          userId: req.userId, clientId: v.clientId, updatedIso: v.updatedIso ?? null,
+        }) !== 'speichern') continue;
         const r = await db.query(
           `INSERT INTO tages_vorlagen (
              user_id, client_id, name, updated_at, deleted_at
@@ -239,6 +259,8 @@ export function registriereSyncV2(args: {
            ON CONFLICT (user_id, client_id) DO UPDATE SET (
              name, updated_at, deleted_at
            ) = (EXCLUDED.name, EXCLUDED.updated_at, NULL)
+           WHERE tages_vorlagen.updated_at IS NULL
+             OR EXCLUDED.updated_at > tages_vorlagen.updated_at
            RETURNING id`,
           [req.userId, v.clientId, v.name, v.updatedIso ?? null],
         );
@@ -264,12 +286,13 @@ export function registriereSyncV2(args: {
         await db.query(
           `INSERT INTO sync_tombstones (user_id, entity_type, entity_id, deleted_at)
            VALUES ($1,'day_template',$2,$3)
-           ON CONFLICT (user_id, entity_type, entity_id) DO UPDATE SET deleted_at = EXCLUDED.deleted_at`,
+           ON CONFLICT (user_id, entity_type, entity_id) DO UPDATE SET deleted_at = GREATEST(sync_tombstones.deleted_at, EXCLUDED.deleted_at)`,
           [req.userId, l.clientId, l.deletedIso],
         );
         await db.query(
           `UPDATE tages_vorlagen SET deleted_at = $3, updated_at = $3
-           WHERE user_id = $1 AND client_id = $2`,
+           WHERE user_id = $1 AND client_id = $2
+             AND (updated_at IS NULL OR updated_at <= $3)`,
           [req.userId, l.clientId, l.deletedIso],
         );
         await db.query(
@@ -297,7 +320,7 @@ export function registriereSyncV2(args: {
         await db.query(
           `INSERT INTO sync_tombstones (user_id, entity_type, entity_id, deleted_at)
            VALUES ($1,$2,$3,$4)
-           ON CONFLICT (user_id, entity_type, entity_id) DO UPDATE SET deleted_at = EXCLUDED.deleted_at`,
+           ON CONFLICT (user_id, entity_type, entity_id) DO UPDATE SET deleted_at = GREATEST(sync_tombstones.deleted_at, EXCLUDED.deleted_at)`,
           [req.userId, l.entityType, l.entityId, l.deletedIso],
         );
         const table = {
@@ -309,7 +332,8 @@ export function registriereSyncV2(args: {
         }[l.entityType];
         await db.query(
           'UPDATE ' + table + ` SET deleted_at = $3, updated_at = $3
-           WHERE user_id = $1 AND client_id = $2`,
+           WHERE user_id = $1 AND client_id = $2
+             AND (updated_at IS NULL OR updated_at <= $3)`,
           [req.userId, l.entityId, l.deletedIso],
         );
         gespeichert += 1;
