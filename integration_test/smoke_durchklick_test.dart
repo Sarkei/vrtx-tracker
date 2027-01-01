@@ -5,6 +5,13 @@
 // bis zum Konto-Bereich. Kein Server und keine Kamera nötig: Es ist keine
 // server_url konfiguriert, der ApiClient ist ein MockClient, der auf jede
 // Anfrage mit {} und Status 200 antwortet.
+//
+// Zwei Szenarien: Der Hauptlauf fährt im Lokal-Modus durch Onboarding und
+// die Tabs. Die Einstellungen-Prüfung läuft in einem zweiten Szenario im
+// Konto-Modus (auth_mode passwort, Onboarding abgeschlossen), weil der
+// Button „Daten wiederherstellen“ (settings_daten_wiederherstellen) nur
+// bei einem Konto existiert – im Lokal-Modus zeigt die Konto-Gruppe
+// stattdessen nur den Hinweis „Nur lokale Nutzung“.
 import 'dart:convert';
 
 import 'package:drift/native.dart';
@@ -345,6 +352,70 @@ void main() {
     // ignore: avoid_print
     print('SMOKE_STATION_OK=cardio-tracking');
 
+    // ignore: avoid_print
+    print('SMOKE_DURCHKICK_OK');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('Einstellungen: Konto-Bereich im Konto-Modus', (tester) async {
+    tester.platformDispatcher.localeTestValue = const Locale('de');
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+    SharedPreferences.setMockInitialValues({
+      'settings_version': 2,
+      'auth_mode': 'passwort',
+      'onboarding_completed': true,
+      'onboarding_version': 1,
+      'display_name': 'Smoke Test',
+      'gewicht_kg': 80.0,
+      'groesse_cm': 180.0,
+      'alter': 30,
+    });
+    // Falls die SharedPreferences-Instanz noch Werte des ersten Szenarios
+    // zwischenspeichert: Preset notfalls direkt über die Instanz schreiben.
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getString('auth_mode') != 'passwort') {
+      await prefs.clear();
+      await prefs.setInt('settings_version', 2);
+      await prefs.setString('auth_mode', 'passwort');
+      await prefs.setBool('onboarding_completed', true);
+      await prefs.setInt('onboarding_version', 1);
+      await prefs.setString('display_name', 'Smoke Test');
+      await prefs.setDouble('gewicht_kg', 80.0);
+      await prefs.setDouble('groesse_cm', 180.0);
+      await prefs.setInt('alter', 30);
+    }
+    mockSecureStorage({});
+
+    final db = AppDb(NativeDatabase.memory());
+    addTearDown(db.close);
+    final api = ApiClient(
+      client: MockClient(
+        (_) async => http.Response(jsonEncode(<String, dynamic>{}), 200),
+      ),
+    );
+    addTearDown(api.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          dbProvider.overrideWithValue(db),
+          apiClientProvider.overrideWithValue(api),
+        ],
+        child: const VrtxApp(),
+      ),
+    );
+    await _warteBis(
+      tester,
+      () => find.byType(AppShell).evaluate().isNotEmpty,
+      meldung: 'AppShell im Konto-Modus-Szenario nicht erreicht.',
+    );
+    try {
+      await binding.convertFlutterSurfaceToImage();
+    } catch (_) {
+      // Oberfläche wurde im ersten Szenario bereits umgestellt.
+    }
+
     // --- Station e: Einstellungen → Gruppe Konto --------------------------
     await _tippe(
       tester,
@@ -386,8 +457,6 @@ void main() {
     // ignore: avoid_print
     print('SMOKE_STATION_OK=einstellungen-konto');
 
-    // ignore: avoid_print
-    print('SMOKE_DURCHKICK_OK');
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 100));
   });

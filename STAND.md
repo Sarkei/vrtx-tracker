@@ -864,9 +864,12 @@ Datum: 31.12.2026.
   Training, Tab Ernährung mit Hinzufügen-Flow der ersten
   Mahlzeit-Sektion (BottomSheet `erfassen_mahlzeit_sheet` →
   „Suchen oder manuell“ → `HinzufuegenScreen`), Training → Cardio →
-  Aktivitäts-Kachel → `TrackingScreen` (nur geöffnet, kein GPS-Fix) und
-  Einstellungen → Gruppe „konto“ bis zum Button
-  `settings_daten_wiederherstellen`. Jede Station wird per Finder
+  Aktivitäts-Kachel → `TrackingScreen` (nur geöffnet, kein GPS-Fix). Die
+  Einstellungen-Prüfung (Gruppe „konto“ bis zum Button
+  `settings_daten_wiederherstellen`) läuft in einem zweiten Szenario im
+  Konto-Modus, weil dieser Button nur bei einem Konto existiert; im
+  Lokal-Modus zeigt die Konto-Gruppe nur einen Lokale-Nutzung-Hinweis.
+  Jede Station wird per Finder
   verifiziert, gewartet wird über Pump-Schleifen statt fester Sleeps.
 - Der Driver `test_driver/integration_test.dart` schreibt acht
   Screenshots (`01-onboarding-start`, `02-start`, `03-training`,
