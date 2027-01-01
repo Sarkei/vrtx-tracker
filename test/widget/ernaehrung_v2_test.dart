@@ -146,6 +146,10 @@ void main() {
         (await db.select(db.syncTombstones).getSingle()).entityType,
         'diary',
       );
+      // Die SnackBar wird erst nach dem asynchronen Löschen eingehängt und
+      // braucht danach einen eigenen Frame, um im Baum zu erscheinen.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Rückgängig'), findsOneWidget);
 
       await tester.tap(find.text('Rückgängig'));
