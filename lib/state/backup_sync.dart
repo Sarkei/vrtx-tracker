@@ -658,7 +658,7 @@ Future<PullErgebnis> backupZusatzgruppenEinspielen(
       // Lokaler Stand ist neuer oder gleich alt: nicht überschreiben.
       uebersprungen++;
       final backupId = _zi(z['id']);
-      if (backupId != null) uebungIds[backupId] = bestand!.id;
+      if (backupId != null) uebungIds[backupId] = bestand.id;
       continue;
     }
     final eintrag = ExercisesCompanion.insert(
@@ -738,7 +738,7 @@ Future<PullErgebnis> backupZusatzgruppenEinspielen(
       await (db.update(
         db.workoutPlans,
       )..where((t) => t.id.equals(bestand!.id))).write(eintrag);
-      planId = bestand!.id;
+      planId = bestand.id;
       final alteTage = await (db.select(
         db.planDays,
       )..where((t) => t.planId.equals(planId))).get();

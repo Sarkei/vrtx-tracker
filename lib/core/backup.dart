@@ -167,7 +167,7 @@ BackupInhalt backupParsen(String text) {
   final exportiertAmRoh = decoded['exportiertAm'];
   return BackupInhalt(
     format: format as String,
-    version: (version as num).toInt(),
+    version: version.toInt(),
     exportiertAm: exportiertAmRoh is String
         ? DateTime.tryParse(exportiertAmRoh)
         : null,
