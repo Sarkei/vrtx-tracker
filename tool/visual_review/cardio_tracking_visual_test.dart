@@ -104,7 +104,7 @@ Future<void> _pump(
 
 Future<void> _bild(WidgetTester tester, Finder finder, String name) async {
   expect(tester.takeException(), isNull);
-  await expectLater(finder, matchesGoldenFile('goldens/' + name + '.png'));
+  await expectLater(finder, matchesGoldenFile('goldens/$name.png'));
 }
 
 Future<void> _ende(WidgetTester tester) async {

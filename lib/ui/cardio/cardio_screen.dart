@@ -57,6 +57,7 @@ Future<void> _planAktionen(
     );
     return;
   }
+  final l10n = AppLocalizations.of(context);
   if (aktion != 'delete') return;
   // F15: Direkt per Soft-Delete löschen, statt Bestätigungsdialog eine
   // SnackBar mit „Rückgängig" zeigen.
@@ -72,19 +73,18 @@ Future<void> _planAktionen(
     await pushUngesichert(ref);
   } catch (_) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Der Plan konnte nicht gelöscht werden.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.cardioPlanLoeschenFehler)));
     }
     return;
   }
   if (!context.mounted) return;
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
-      content: Text('„${plan.name}“ gelöscht.'),
+      content: Text(l10n.cardioPlanGeloescht(plan.name)),
       duration: const Duration(seconds: 5),
       action: SnackBarAction(
-        label: 'Rückgängig',
+        label: l10n.cardioRueckgaengig,
         onPressed: () => unawaited(_planWiederherstellen(ref, plan)),
       ),
     ),
@@ -116,20 +116,21 @@ class CardioScreen extends ConsumerWidget {
     final routen = ref.watch(cardioRoutenProvider);
     final konto = ref.watch(einstellungenProvider).authModus.istKonto;
     final scheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
 
     return Scaffold(
       body: SafeArea(
         child: VrtxPage(
           maxBreite: 900,
           children: [
-            const VrtxSeitenKopf(
-              titel: 'Cardio',
-              beschreibung: 'Starte Laufen, Radfahren oder Wandern. GPS und Verlauf funktionieren ohne Garmin und ohne Konto.',
-              aktion: EinstellungenAction(),
+            VrtxSeitenKopf(
+              titel: l10n.cardioTitel,
+              beschreibung: l10n.cardioStartBeschreibung,
+              aktion: const EinstellungenAction(),
             ),
-            const VrtxAbschnitt(
-              'Neue Einheit',
-              beschreibung: 'Wähle eine Aktivität. Die Aufzeichnung läuft auf diesem Gerät.',
+            VrtxAbschnitt(
+              l10n.cardioNeueEinheit,
+              beschreibung: l10n.cardioNeueEinheitText,
             ),
             LayoutBuilder(
               builder: (context, box) {
@@ -168,8 +169,8 @@ class CardioScreen extends ConsumerWidget {
             const ReadinessZusammenfassung(),
             const SizedBox(height: 24),
             VrtxAbschnitt(
-              'Cardio-Pläne',
-              beschreibung: 'Plane manuell oder lass einen erklärbaren Vorschlag aus deiner Tagesform berechnen.',
+              l10n.cardioPlaene,
+              beschreibung: l10n.cardioPlaeneText,
               trailing: FilledButton.icon(
                 key: const Key('cardio_plan_neu'),
                 onPressed: () => Navigator.of(context).push(
@@ -178,7 +179,7 @@ class CardioScreen extends ConsumerWidget {
                   ),
                 ),
                 icon: const Icon(Icons.add_outlined),
-                label: const Text('Plan erstellen'),
+                label: Text(l10n.cardioPlanErstellen),
               ),
             ),
             plaene.when(
@@ -186,12 +187,10 @@ class CardioScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (liste.isEmpty)
-                    const Card(
+                    Card(
                       child: Padding(
-                        padding: EdgeInsets.all(20),
-                        child: Text(
-                          'Noch kein Cardio-Plan. Du kannst trotzdem oben direkt eine Einheit aufzeichnen.',
-                        ),
+                        padding: const EdgeInsets.all(20),
+                        child: Text(l10n.cardioKeinPlan),
                       ),
                     ),
                   for (final plan in liste) ...[
@@ -204,25 +203,25 @@ class CardioScreen extends ConsumerWidget {
                         ),
                         title: Text(plan.name),
                         subtitle: Text(
-                          '${plan.tagYmd ?? 'Ohne Datum'} · ${plan.zieldistanzM != null ? distanzText(plan.zieldistanzM!) : 'keine Zieldistanz'} · ${plan.zieldauerS != null ? dauerText(plan.zieldauerS!) : 'keine Zieldauer'} · ${plan.status}',
+                          '${plan.tagYmd ?? l10n.cardioOhneDatum} · ${plan.zieldistanzM != null ? distanzText(plan.zieldistanzM!) : l10n.cardioKeineZieldistanz} · ${plan.zieldauerS != null ? dauerText(plan.zieldauerS!) : l10n.cardioKeineZieldauer} · ${plan.status}',
                         ),
                         onTap: () => _planAktionen(context, ref, plan, 'edit'),
                         trailing: PopupMenuButton<String>(
-                          tooltip: 'Planaktionen',
+                          tooltip: l10n.cardioPlanaktionen,
                           onSelected: (aktion) =>
                               _planAktionen(context, ref, plan, aktion),
-                          itemBuilder: (context) => const [
+                          itemBuilder: (context) => [
                             PopupMenuItem(
                               value: 'start',
-                              child: Text('Einheit starten'),
+                              child: Text(l10n.cardioEinheitStarten),
                             ),
                             PopupMenuItem(
                               value: 'edit',
-                              child: Text('Bearbeiten'),
+                              child: Text(l10n.cardioBearbeiten),
                             ),
                             PopupMenuItem(
                               value: 'delete',
-                              child: Text('Löschen'),
+                              child: Text(l10n.cardioLoeschen),
                             ),
                           ],
                         ),
@@ -233,22 +232,22 @@ class CardioScreen extends ConsumerWidget {
                 ],
               ),
               loading: () => const LinearProgressIndicator(minHeight: 4),
-              error: (e, _) => const VrtxStatusBand(
+              error: (e, _) => VrtxStatusBand(
                 art: VrtxStatusArt.fehler,
-                text: 'Cardio-Pläne konnten nicht geladen werden. Die direkte Aufzeichnung bleibt verfügbar.',
+                text: l10n.cardioPlaeneLadefehler,
               ),
             ),
             const SizedBox(height: 24),
             VrtxAbschnitt(
-              'Gespeicherte Routen',
-              beschreibung: 'Berechnete Shape und Manöver bleiben lokal nutzbar. Kartenkacheln benötigen online eine Verbindung.',
+              l10n.cardioRouten,
+              beschreibung: l10n.cardioRoutenText,
               trailing: FilledButton.icon(
                 key: const Key('route_neu'),
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const RouteEditorScreen()),
                 ),
                 icon: const Icon(Icons.route_outlined),
-                label: const Text('Route planen'),
+                label: Text(l10n.cardioRoutePlanen),
               ),
             ),
             routen.when(
@@ -256,12 +255,10 @@ class CardioScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (liste.isEmpty)
-                    const Card(
+                    Card(
                       child: Padding(
-                        padding: EdgeInsets.all(20),
-                        child: Text(
-                          'Noch keine Route gespeichert. Du kannst direkt eine GPS-Einheit starten oder oben eine Route berechnen.',
-                        ),
+                        padding: const EdgeInsets.all(20),
+                        child: Text(l10n.cardioKeineRoute),
                       ),
                     ),
                   for (final route in liste) ...[
@@ -274,7 +271,7 @@ class CardioScreen extends ConsumerWidget {
                         ),
                         title: Text(route.name),
                         subtitle: Text(
-                          '${route.profil} · ${route.tatsaechlicheDistanzM != null ? distanzText(route.tatsaechlicheDistanzM!) : 'Distanz unbekannt'} · ${route.dauerS != null ? dauerText(route.dauerS!) : 'Dauer unbekannt'}',
+                          '${route.profil} · ${route.tatsaechlicheDistanzM != null ? distanzText(route.tatsaechlicheDistanzM!) : l10n.cardioDistanzUnbekannt} · ${route.dauerS != null ? dauerText(route.dauerS!) : l10n.cardioDauerUnbekannt}',
                         ),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
@@ -289,25 +286,24 @@ class CardioScreen extends ConsumerWidget {
                 ],
               ),
               loading: () => const LinearProgressIndicator(minHeight: 4),
-              error: (e, _) => const VrtxStatusBand(
+              error: (e, _) => VrtxStatusBand(
                 art: VrtxStatusArt.fehler,
-                text: 'Gespeicherte Routen konnten nicht geladen werden. Die direkte GPS-Aufzeichnung bleibt verfügbar.',
+                text: l10n.cardioRoutenLadefehler,
               ),
             ),
             const SizedBox(height: 24),
-            const VrtxAbschnitt(
-              'Verlauf',
-              beschreibung:
-                  'Deine aufgezeichneten Einheiten und ihre Speicherposition.',
+            VrtxAbschnitt(
+              l10n.cardioVerlauf,
+              beschreibung: l10n.cardioVerlaufText,
             ),
             verlauf.when(
               data: (liste) => Column(
                 children: [
                   if (liste.isEmpty)
-                    const VrtxLeerZustand(
+                    VrtxLeerZustand(
                       icon: Icons.directions_run_outlined,
-                      titel: 'Noch keine Cardio-Einheit',
-                      text: 'Starte oben eine Aufzeichnung. Nach dem Speichern erscheinen Datum, Distanz, Dauer und Pace hier.',
+                      titel: l10n.cardioKeineEinheitTitel,
+                      text: l10n.cardioKeineEinheitText,
                     ),
                   for (final a in liste) ...[
                     Card(
@@ -322,10 +318,10 @@ class CardioScreen extends ConsumerWidget {
                         ),
                         trailing: Tooltip(
                           message: a.synced
-                              ? 'Mit dem VRTX-Konto synchronisiert'
+                              ? l10n.trainingSynchronisiert
                               : konto
-                              ? 'Synchronisation ausstehend'
-                              : 'Nur auf diesem Gerät gespeichert',
+                              ? l10n.trainingSyncAusstehend
+                              : l10n.cardioNurGeraetGespeichert,
                           child: Icon(
                             a.synced
                                 ? Icons.cloud_done_outlined
@@ -345,9 +341,9 @@ class CardioScreen extends ConsumerWidget {
                 ],
               ),
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => const VrtxStatusBand(
+              error: (e, _) => VrtxStatusBand(
                 art: VrtxStatusArt.fehler,
-                text: 'Der Cardio-Verlauf konnte nicht geladen werden. Bitte öffne den Bereich erneut.',
+                text: l10n.cardioVerlaufLadefehler,
               ),
             ),
           ],
@@ -366,6 +362,7 @@ class _DetailScreen extends ConsumerWidget {
   /// Paket 2.3: Primär als Datei über das Teilen-Menü; die
   /// Zwischenablage bleibt der Fallback.
   Future<void> _gpxKopieren(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
     final punkte = punkteAusTrack(aktivitaet.trackJson);
     if (punkte.length < 2) return;
     final name =
@@ -380,23 +377,15 @@ class _DetailScreen extends ConsumerWidget {
     );
     if (geteilt) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('GPX zum Teilen geöffnet. Speichere die Datei, um sie zu verwenden.'),
-          ),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l10n.cardioGpxGeteilt)));
       }
       return;
     }
     await Clipboard.setData(ClipboardData(text: gpx));
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'GPX in die Zwischenablage kopiert. Füge den Inhalt in eine Datei mit der Endung .gpx ein.',
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.cardioGpxKopiert)));
     }
   }
 
@@ -408,14 +397,15 @@ class _DetailScreen extends ConsumerWidget {
     try {
       await api.stravaUpload(aktivitaet.clientId);
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(l10n.stravaUploadErfolg)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l10n.stravaUploadErfolg)));
       }
     } on ApiException catch (fehler) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${l10n.stravaUploadFehler}: ${fehler.meldung}')),
+          SnackBar(
+            content: Text('${l10n.stravaUploadFehler}: ${fehler.meldung}'),
+          ),
         );
       }
     }
@@ -423,6 +413,7 @@ class _DetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final dauer = aktivitaet.dauerS;
     final distanz = aktivitaet.distanzM;
     final sekKm = paceSekProKm(dauerSek: dauer, distanzM: distanz);
@@ -438,7 +429,7 @@ class _DetailScreen extends ConsumerWidget {
         actions: [
           IconButton(
             key: const Key('cardio_gpx_export'),
-            tooltip: 'Als GPX kopieren',
+            tooltip: l10n.cardioGpxKopierenTooltip,
             onPressed: hatTrack ? () => _gpxKopieren(context) : null,
             icon: const Icon(Icons.file_download_outlined),
           ),
@@ -465,17 +456,20 @@ class _DetailScreen extends ConsumerWidget {
                   children: [
                     SizedBox(
                       width: 140,
-                      child: _Wert('Zeit', dauerText(dauer)),
+                      child: _Wert(l10n.cardioZeit, dauerText(dauer)),
                     ),
                     SizedBox(
                       width: 140,
-                      child: _Wert('Distanz', distanzText(distanz)),
+                      child: _Wert(l10n.cardioDistanz, distanzText(distanz)),
                     ),
-                    SizedBox(width: 140, child: _Wert('Pace', paceText(sekKm))),
+                    SizedBox(
+                      width: 140,
+                      child: _Wert(l10n.cardioPace, paceText(sekKm)),
+                    ),
                     SizedBox(
                       width: 140,
                       child: _Wert(
-                        'kcal',
+                        l10n.cardioKcal,
                         aktivitaet.kcal != null ? '${aktivitaet.kcal}' : '-',
                       ),
                     ),
@@ -486,17 +480,19 @@ class _DetailScreen extends ConsumerWidget {
             const SizedBox(height: 12),
             Card(
               child: ListTile(
-                title: const Text('Gespeichert am'),
+                title: Text(l10n.cardioGespeichertAm),
                 subtitle: Text(
-                  '${aktivitaet.startedAt.day}.${aktivitaet.startedAt.month}.${aktivitaet.startedAt.year}, '
-                  '${aktivitaet.startedAt.hour.toString().padLeft(2, '0')}:${aktivitaet.startedAt.minute.toString().padLeft(2, '0')} Uhr',
+                  l10n.cardioGespeichertAmWert(
+                    '${aktivitaet.startedAt.day}.${aktivitaet.startedAt.month}.${aktivitaet.startedAt.year}',
+                    '${aktivitaet.startedAt.hour.toString().padLeft(2, '0')}:${aktivitaet.startedAt.minute.toString().padLeft(2, '0')}',
+                  ),
                 ),
                 trailing: Tooltip(
                   message: aktivitaet.synced
-                      ? 'Mit dem VRTX-Konto synchronisiert'
+                      ? l10n.trainingSynchronisiert
                       : konto
-                      ? 'Synchronisation ausstehend'
-                      : 'Nur auf diesem Gerät gespeichert',
+                      ? l10n.trainingSyncAusstehend
+                      : l10n.cardioNurGeraetGespeichert,
                   child: Icon(
                     aktivitaet.synced
                         ? Icons.cloud_done_outlined
@@ -544,6 +540,7 @@ class _AktivitaetsKachel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     return InkWell(
       borderRadius: BorderRadius.circular(12),
@@ -578,7 +575,7 @@ class _AktivitaetsKachel extends StatelessWidget {
                         ?.copyWith(fontWeight: FontWeight.w600),
                   ),
                   Text(
-                    'GPS-Aufzeichnung starten',
+                    l10n.cardioGpsStarten,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],

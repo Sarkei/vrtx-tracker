@@ -44,7 +44,7 @@ Future<AppDb> _db({required bool vorlage, required bool lang}) async {
         .into(db.diaryEntries)
         .insert(
           DiaryEntriesCompanion.insert(
-            clientId: 'visual-day-${index}',
+            clientId: 'visual-day-$index',
             foodId: const Value(7),
             tagYmd: '2026-12-27',
             mahlzeit: e.$1,
@@ -129,7 +129,7 @@ void main() {
       'IBMPlexSans-SemiBold.ttf',
       'IBMPlexSans-Bold.ttf',
     ]) {
-      loader.addFont(rootBundle.load('assets/fonts/${datei}'));
+      loader.addFont(rootBundle.load('assets/fonts/$datei'));
     }
     await loader.load();
     final icons = FontLoader('MaterialIcons')
@@ -141,7 +141,7 @@ void main() {
     for (final breite in _breiten) {
       for (final dunkel in [false, true]) {
         final theme = dunkel ? 'dunkel' : 'hell';
-        testWidgets('tagesvorlagen_${zustand}_${breite}_${theme}', (
+        testWidgets('tagesvorlagen_${zustand}_${breite}_$theme', (
           tester,
         ) async {
           await withClock(Clock.fixed(DateTime.utc(2026, 12, 27, 9)), () async {
@@ -161,7 +161,7 @@ void main() {
             await expectLater(
               bereich,
               matchesGoldenFile(
-                'goldens/tagesvorlagen_${zustand}_${breite}_${theme}.png',
+                'goldens/tagesvorlagen_${zustand}_${breite}_$theme.png',
               ),
             );
             expect(anfragen, isEmpty);
@@ -175,7 +175,7 @@ void main() {
   for (final breite in [320, 375]) {
     for (final dunkel in [false, true]) {
       final theme = dunkel ? 'dunkel' : 'hell';
-      testWidgets('tagesvorlagen_save_dialog_${breite}_${theme}', (
+      testWidgets('tagesvorlagen_save_dialog_${breite}_$theme', (
         tester,
       ) async {
         await withClock(Clock.fixed(DateTime.utc(2026, 12, 27, 9)), () async {
@@ -191,7 +191,7 @@ void main() {
           await expectLater(
             find.byType(VrtxAlertDialog),
             matchesGoldenFile(
-              'goldens/tagesvorlagen_save_dialog_${breite}_${theme}.png',
+              'goldens/tagesvorlagen_save_dialog_${breite}_$theme.png',
             ),
           );
           await tester.tap(find.text('Abbrechen'));
@@ -200,7 +200,7 @@ void main() {
         });
       });
 
-      testWidgets('tagesvorlagen_delete_dialog_${breite}_${theme}', (
+      testWidgets('tagesvorlagen_delete_dialog_${breite}_$theme', (
         tester,
       ) async {
         await withClock(Clock.fixed(DateTime.utc(2026, 12, 27, 9)), () async {
@@ -219,7 +219,7 @@ void main() {
           await expectLater(
             find.byType(VrtxAlertDialog),
             matchesGoldenFile(
-              'goldens/tagesvorlagen_delete_dialog_${breite}_${theme}.png',
+              'goldens/tagesvorlagen_delete_dialog_${breite}_$theme.png',
             ),
           );
           await tester.tap(find.text('Abbrechen'));

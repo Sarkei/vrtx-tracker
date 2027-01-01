@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/util.dart';
 import '../../data/garmin.dart';
+import '../../l10n/app_localizations.dart';
 import '../../state/garmin.dart';
 import '../../state/settings.dart';
 import '../common.dart';
@@ -32,22 +33,23 @@ class GarminStatusPanel extends ConsumerWidget {
     final statusAsync = ref.watch(garminStatusProvider);
     final status = statusAsync.valueOrNull;
     final letzterSync = ref.watch(garminLetzterSyncProvider);
+    final l10n = AppLocalizations.of(context);
 
     if (status == null && letzterSync == null) {
       if (statusAsync.hasError) {
-        return const VrtxStatusBand(
+        return VrtxStatusBand(
           art: VrtxStatusArt.info,
-          text: 'Der Garmin-Status konnte nicht geladen werden. Gespeicherte Werte bleiben verfügbar.',
+          text: l10n.garminStatusLadenFehler,
         );
       }
-      return const Card(
+      return Card(
         child: Padding(
-          padding: EdgeInsets.all(16),
+          padding: const EdgeInsets.all(16),
           child: Column(
             children: [
-              LinearProgressIndicator(),
-              SizedBox(height: 12),
-              Text('Garmin-Status wird geladen.'),
+              const LinearProgressIndicator(),
+              const SizedBox(height: 12),
+              Text(l10n.garminStatusWirdGeladen),
             ],
           ),
         ),
@@ -65,11 +67,13 @@ class GarminStatusPanel extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final untertitel = <String>[
       if (status?.letzterSync != null)
-        'Letzter Sync: ${_datumZeit(status!.letzterSync)}',
+        l10n.garminLetzterSyncWert(_datumZeit(status!.letzterSync)),
       if (status?.datenBis != null)
-        'Daten bis ${_datumZeit(status!.datenBis, nurDatum: true)}',
+        l10n.garminDatenBisWert(_datumZeit(status!.datenBis, nurDatum: true)),
       if (fehlerhafte.isNotEmpty)
-        '${fehlerhafte.length} ${fehlerhafte.length == 1 ? 'Endpunktstörung' : 'Endpunktstörungen'}',
+        fehlerhafte.length == 1
+            ? l10n.garminEndpunktstoerungSingular(fehlerhafte.length)
+            : l10n.garminEndpunktstoerungenPlural(fehlerhafte.length),
       if (fehlerhafte.isEmpty &&
           letzterSync == null &&
           status?.syncFehler != null)
@@ -85,48 +89,48 @@ class GarminStatusPanel extends ConsumerWidget {
               : Icons.check_circle_outline,
           color: hatStoerung ? scheme.error : scheme.primary,
         ),
-        title: const Text('Garmin-Status'),
+        title: Text(l10n.garminStatusTitel),
         subtitle: Text(
           untertitel.isEmpty
-              ? 'Verbindungsdetails und Sync-Bericht antippen'
-              : '${untertitel.join(', ')}. Details antippen.',
+              ? l10n.garminVerbindungsdetailsAntippen
+              : l10n.garminDetailsAntippenWert(untertitel.join(', ')),
         ),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => vrtxDetailsAnzeigen(
           context,
-          titel: 'Garmin-Status',
-          untertitel: 'Verbindungsstand und gespeicherte Sync-Berichte. Störungen ersetzen keine vorhandenen Gesundheitswerte.',
+          titel: l10n.garminStatusTitel,
+          untertitel: l10n.garminStatusDetailsBeschreibung,
           eintraege: [
             if (status?.letzterSync != null)
               VrtxDetailEintrag(
-                'Letzter Sync',
+                l10n.garminLetzterSync,
                 _datumZeit(status!.letzterSync),
               ),
             if (status?.letzterErfolg != null)
               VrtxDetailEintrag(
-                'Letzter vollständiger Erfolg',
+                l10n.garminLetzterVollstaendigerErfolg,
                 _datumZeit(status!.letzterErfolg),
               ),
             if (status?.datenBis != null)
               VrtxDetailEintrag(
-                'Datenbestand bis',
+                l10n.garminDatenbestandBis,
                 _datumZeit(status!.datenBis, nurDatum: true),
               ),
             if (status?.letzteAktualisierung != null)
               VrtxDetailEintrag(
-                'Tagesdaten aktualisiert',
+                l10n.garminTagesdatenAktualisiert,
                 _datumZeit(status!.letzteAktualisierung),
               ),
             if (letzterSync == null && status?.syncFehler != null)
-              VrtxDetailEintrag('Sync-Hinweis', status!.syncFehler!),
+              VrtxDetailEintrag(l10n.garminSyncHinweis, status!.syncFehler!),
             VrtxDetailEintrag(
-              'Berichte im aktuellen Stand',
+              l10n.garminBerichteAktuellerStand,
               '${berichte.length}',
             ),
             for (final bericht in fehlerhafte)
               VrtxDetailEintrag(
                 bericht.nameMitDatum,
-                bericht.fehler ?? 'Der Endpunkt war nicht erreichbar.',
+                bericht.fehler ?? l10n.garminEndpunktNichtErreichbar,
               ),
           ],
         ),
@@ -168,8 +172,9 @@ class GarminAktivitaetenPanel extends ConsumerWidget {
     WidgetRef ref,
     GarminAktivitaet aktivitaet,
   ) async {
+    final l10n = AppLocalizations.of(context);
     var aktuell = aktivitaet;
-    var syncText = 'Kein Synchronisationsstatus verfügbar.';
+    var syncText = l10n.garminKeinSyncStatus;
     try {
       final antwort = await ref
           .read(apiClientProvider)
@@ -183,14 +188,14 @@ class GarminAktivitaetenPanel extends ConsumerWidget {
         final letzte = sync['lastSuccess'] ?? sync['lastRun'];
         final zeit = DateTime.tryParse(letzte?.toString() ?? '');
         syncText = zeit == null
-            ? 'Kein erfolgreicher Sync-Zeitpunkt gespeichert.'
-            : 'Letzter Sync: ${_datum(zeit)}';
+            ? l10n.garminKeinErfolgreicherSyncZeitpunkt
+            : l10n.garminLetzterSyncWert(_datum(zeit));
         if (sync['fehler'] != null) {
-          syncText += '. Hinweis: ${sync['fehler']}';
+          syncText += l10n.garminSyncHinweisAnhang('${sync['fehler']}');
         }
       }
     } catch (_) {
-      syncText = 'Detailstatus nicht erreichbar. Es wird der letzte gespeicherte Listenstand gezeigt.';
+      syncText = l10n.garminDetailstatusNichtErreichbar;
     }
     if (!context.mounted) return;
     final werte = [..._basisWerte(aktuell), ...aktuell.detailWerte];
@@ -202,21 +207,18 @@ class GarminAktivitaetenPanel extends ConsumerWidget {
           '${_datum(aktuell.start)}${aktuell.typLabel.isEmpty ? '' : ', ${aktuell.typLabel}'}',
       eintraege: [
         if (werte.isEmpty)
-          const VrtxDetailEintrag(
-            'Details',
-            'Keine zusätzlichen Details gespeichert.',
+          VrtxDetailEintrag(
+            l10n.trainingDetails,
+            l10n.garminKeineZusaetzlichenDetails,
           )
         else
           for (final wert in werte) VrtxDetailEintrag(wert.label, wert.wert),
         VrtxDetailEintrag(
-          'Datenstand',
-          stand == null ? 'Unbekannt' : _datum(stand),
+          l10n.garminDatenstand,
+          stand == null ? l10n.garminUnbekannt : _datum(stand),
         ),
-        VrtxDetailEintrag('Synchronisation', syncText),
-        const VrtxDetailEintrag(
-          'Live-Werte',
-          'Nein. Ausschließlich gespeicherte Garmin-Daten, keine Live-Messung.',
-        ),
+        VrtxDetailEintrag(l10n.garminSynchronisation, syncText),
+        VrtxDetailEintrag(l10n.garminLiveWerte, l10n.garminKeineLiveWerte),
       ],
     );
   }
@@ -228,14 +230,15 @@ class GarminAktivitaetenPanel extends ConsumerWidget {
     if (!einstellungen.authModus.istKonto || !api.bereit) {
       return const SizedBox.shrink();
     }
+    final l10n = AppLocalizations.of(context);
     final aktivitaetenAsync = ref.watch(garminAktivitaetenProvider);
     final aktivitaeten = aktivitaetenAsync.valueOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const VrtxAbschnitt(
-          'Garmin-Aktivitäten',
-          beschreibung: 'Gespeicherte Aktivitäten der letzten 30 Tage. Karte für Details antippen.',
+        VrtxAbschnitt(
+          l10n.garminAktivitaetenTitel,
+          beschreibung: l10n.garminAktivitaetenBeschreibung,
         ),
         if (aktivitaetenAsync.isLoading)
           const Card(
@@ -247,18 +250,16 @@ class GarminAktivitaetenPanel extends ConsumerWidget {
         else if (aktivitaetenAsync.hasError)
           VrtxStatusBand(
             art: VrtxStatusArt.info,
-            text: 'Aktivitäten konnten nicht geladen werden. Vorhandene Tageswerte bleiben sichtbar.',
-            aktionsText: 'Erneut',
+            text: l10n.garminAktivitaetenLadenFehler,
+            aktionsText: l10n.garminErneut,
             onPressed: () => ref.invalidate(garminAktivitaetenProvider),
           )
         else if (aktivitaeten == null || aktivitaeten.isEmpty)
-          const Card(
+          Card(
             child: ListTile(
-              leading: Icon(Icons.insights_outlined),
-              title: Text('Noch keine Garmin-Aktivitäten'),
-              subtitle: Text(
-                'Nach einer Synchronisation erscheinen hier die gespeicherten Aktivitäten.',
-              ),
+              leading: const Icon(Icons.insights_outlined),
+              title: Text(l10n.garminNochKeineAktivitaeten),
+              subtitle: Text(l10n.garminNochKeineAktivitaetenBeschreibung),
             ),
           )
         else
@@ -323,14 +324,15 @@ class GarminAktivitaetenPanel extends ConsumerWidget {
                             aktivitaet.aktualisiert ?? '',
                           ),
                           jetzt: clock.now(),
-                          quelle: 'Garmin Connect, gespeicherter Stand',
-                          fehlendText:
-                              'Kein Sync-Zeitpunkt für diese Aktivität',
+                          quelle: l10n.garminConnectGespeicherterStand,
+                          fehlendText: l10n.garminKeinSyncZeitpunktAktivitaet,
                         ),
                         if (aktivitaet.detailWerte.isNotEmpty) ...[
                           const SizedBox(height: 12),
                           Text(
-                            '${aktivitaet.detailWerte.length} zusätzliche Detailwerte',
+                            l10n.garminZusaetzlicheDetailwerte(
+                              aktivitaet.detailWerte.length,
+                            ),
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],

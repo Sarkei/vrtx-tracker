@@ -46,7 +46,24 @@ final planUebungenProvider = FutureProvider.family<List<PlanExercise>, int>((
   return query.get();
 });
 
+/// Sessions der letzten 365 Tage (F10: Datumsfenster wie bei den übrigen
+/// Verlaufs-Providern, z. B. gesundheitReiheProvider). Alle Konsumenten
+/// kommen damit aus: Die Verlaufs-Listen zeigen nur die jüngsten 10–20
+/// Einträge, Trainingslast und Muskelkarte werten höchstens 365 Tage aus.
+/// Die PR-Historie braucht dagegen den Gesamtbestand und nutzt deshalb
+/// den ungefensterten _sessionsAlleProvider.
 final sessionsVerlaufProvider = StreamProvider<List<WorkoutSession>>((ref) {
+  final db = ref.watch(dbProvider);
+  final von = clock.now().subtract(const Duration(days: 365));
+  final query = db.select(db.workoutSessions)
+    ..where((t) => t.deletedAt.isNull() & t.startedAt.isBiggerOrEqualValue(von))
+    ..orderBy([(t) => OrderingTerm.desc(t.startedAt)]);
+  return query.watch();
+});
+
+/// Alle nicht gelöschten Sessions ohne Datumsfenster — nur für die
+/// PR-Historie (Bestleistungen sind zeitlich unbegrenzt gültig).
+final _sessionsAlleProvider = StreamProvider<List<WorkoutSession>>((ref) {
   final db = ref.watch(dbProvider);
   final query = db.select(db.workoutSessions)
     ..where((t) => t.deletedAt.isNull())
@@ -118,7 +135,7 @@ final trainingslastProvider = StreamProvider.family<TrainingslastDaten, int>((
 final prHistorienProvider = StreamProvider<Map<String, PrHistorie>>((ref) {
   final db = ref.watch(dbProvider);
   final sessions =
-      ref.watch(sessionsVerlaufProvider).valueOrNull ??
+      ref.watch(_sessionsAlleProvider).valueOrNull ??
       const <WorkoutSession>[];
   final sessionNachId = {for (final session in sessions) session.id: session};
   final query = db.select(db.sessionSets);

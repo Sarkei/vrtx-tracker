@@ -161,10 +161,16 @@ final tagebuchProvider = StreamProvider.family<List<DiaryEntry>, String>((
 
 /* ------------------------------------------------------------ Cardio */
 
+/// Cardio-Verlauf der letzten 365 Tage (F10: Datumsfenster wie bei den
+/// übrigen Verlaufs-Providern). Ältere Einheiten bleiben in der Datenbank
+/// und im Sync/Backup erhalten, nur die Verlaufs-Abfrage ist gefenstert.
 final cardioVerlaufProvider = StreamProvider<List<CardioActivity>>((ref) {
   final db = ref.watch(dbProvider);
+  final von = clock.now().subtract(const Duration(days: 365));
   final query = db.select(db.cardioActivities)
-    ..where((t) => t.deletedAt.isNull())
+    ..where(
+      (t) => t.deletedAt.isNull() & t.startedAt.isBiggerOrEqualValue(von),
+    )
     ..orderBy([(t) => OrderingTerm.desc(t.startedAt)]);
   return query.watch();
 });

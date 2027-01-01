@@ -129,7 +129,7 @@ Future<void> _warteAuf(WidgetTester tester, Finder finder) async {
 
 Future<void> _bild(WidgetTester tester, Finder finder, String name) async {
   expect(tester.takeException(), isNull);
-  await expectLater(finder, matchesGoldenFile('goldens/' + name + '.png'));
+  await expectLater(finder, matchesGoldenFile('goldens/$name.png'));
 }
 
 Future<void> _ende(WidgetTester tester) async {
@@ -158,9 +158,9 @@ void main() {
   for (final breite in _breiten) {
     for (final dunkel in [false, true]) {
       final theme = dunkel ? 'dunkel' : 'hell';
-      final suffix = breite.toString() + '_' + theme;
+      final suffix = '${breite}_$theme';
 
-      testWidgets('ernaehrung_foto_laden_erfolg_' + suffix, (tester) async {
+      testWidgets('ernaehrung_foto_laden_erfolg_$suffix', (tester) async {
         final db = AppDb(NativeDatabase.memory());
         addTearDown(db.close);
         final gate = Completer<http.Response>();
@@ -196,7 +196,7 @@ void main() {
         await _bild(
           tester,
           find.byType(Scaffold).first,
-          'ernaehrung_foto_laden_' + suffix,
+          'ernaehrung_foto_laden_$suffix',
         );
 
         gate.complete(
@@ -261,12 +261,12 @@ void main() {
         await _bild(
           tester,
           find.byType(Scaffold).first,
-          'ernaehrung_foto_erfolg_' + suffix,
+          'ernaehrung_foto_erfolg_$suffix',
         );
         await _ende(tester);
       });
 
-      testWidgets('ernaehrung_foto_fehler_' + suffix, (tester) async {
+      testWidgets('ernaehrung_foto_fehler_$suffix', (tester) async {
         final db = AppDb(NativeDatabase.memory());
         addTearDown(db.close);
         final api = _api(
@@ -303,12 +303,12 @@ void main() {
         await _bild(
           tester,
           find.byType(Scaffold).first,
-          'ernaehrung_foto_fehler_' + suffix,
+          'ernaehrung_foto_fehler_$suffix',
         );
         await _ende(tester);
       });
 
-      testWidgets('ernaehrung_foto_abbruch_' + suffix, (tester) async {
+      testWidgets('ernaehrung_foto_abbruch_$suffix', (tester) async {
         final db = AppDb(NativeDatabase.memory());
         addTearDown(db.close);
         final anfragen = <http.Request>[];
@@ -335,7 +335,7 @@ void main() {
         await _bild(
           tester,
           find.byType(Scaffold).first,
-          'ernaehrung_foto_abbruch_' + suffix,
+          'ernaehrung_foto_abbruch_$suffix',
         );
 
         picker.abbrechen = false;
@@ -350,12 +350,12 @@ void main() {
         await _bild(
           tester,
           find.byType(Scaffold).first,
-          'ernaehrung_foto_leer_' + suffix,
+          'ernaehrung_foto_leer_$suffix',
         );
         await _ende(tester);
       });
 
-      testWidgets('ernaehrung_scanner_suche_portion_' + suffix, (tester) async {
+      testWidgets('ernaehrung_scanner_suche_portion_$suffix', (tester) async {
         final db = AppDb(NativeDatabase.memory());
         addTearDown(db.close);
         final gate = Completer<http.Response>();
@@ -386,7 +386,7 @@ void main() {
         await _bild(
           tester,
           find.byType(Scaffold).first,
-          'ernaehrung_scanner_kamera_' + suffix,
+          'ernaehrung_scanner_kamera_$suffix',
         );
 
         final scanner = tester.widget<MobileScanner>(
@@ -412,7 +412,7 @@ void main() {
         await _bild(
           tester,
           find.byType(Scaffold).first,
-          'ernaehrung_scanner_suche_' + suffix,
+          'ernaehrung_scanner_suche_$suffix',
         );
 
         gate.complete(
@@ -437,7 +437,7 @@ void main() {
         await _bild(
           tester,
           find.byType(Dialog),
-          'ernaehrung_scanner_portion_' + suffix,
+          'ernaehrung_scanner_portion_$suffix',
         );
         await tester.tap(find.widgetWithText(TextButton, 'Abbrechen'));
         await tester.pump(const Duration(milliseconds: 350));
@@ -445,7 +445,7 @@ void main() {
         await _ende(tester);
       });
 
-      testWidgets('ernaehrung_scanner_fehler_' + suffix, (tester) async {
+      testWidgets('ernaehrung_scanner_fehler_$suffix', (tester) async {
         final db = AppDb(NativeDatabase.memory());
         addTearDown(db.close);
         final api = _api((request) async => http.Response('{}', 200));
@@ -477,7 +477,7 @@ void main() {
         await _bild(
           tester,
           find.byType(Scaffold).first,
-          'ernaehrung_scanner_fehler_' + suffix,
+          'ernaehrung_scanner_fehler_$suffix',
         );
 
         controller.fehler = false;

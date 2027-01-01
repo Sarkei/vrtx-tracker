@@ -334,7 +334,7 @@ class _RezeptEditorScreenState extends ConsumerState<RezeptEditorScreen> {
       },
     );
     Widget mahlzeitFeld() => DropdownButtonFormField<String>(
-      value: _mahlzeit,
+      initialValue: _mahlzeit,
       decoration: const InputDecoration(labelText: 'Mahlzeit'),
       items: [
         for (final m in mahlzeiten)

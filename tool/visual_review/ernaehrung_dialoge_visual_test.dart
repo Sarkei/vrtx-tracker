@@ -52,7 +52,7 @@ Future<void> _pump(
 
 Future<void> _bild(WidgetTester tester, Finder finder, String name) async {
   expect(tester.takeException(), isNull);
-  await expectLater(finder, matchesGoldenFile('goldens/' + name + '.png'));
+  await expectLater(finder, matchesGoldenFile('goldens/$name.png'));
 }
 
 Future<void> _ende(WidgetTester tester, ApiClient api) async {
@@ -83,7 +83,7 @@ Future<void> _dialogEnde(WidgetTester tester, String name) async {
   expect(scroll, findsOneWidget);
   await tester.drag(scroll, const Offset(0, -5000));
   await tester.pumpAndSettle();
-  await _bild(tester, find.byType(Dialog), name + '_ende');
+  await _bild(tester, find.byType(Dialog), '${name}_ende');
 }
 
 Future<void> _tagessdaten(AppDb db) async {
@@ -146,9 +146,9 @@ void main() {
   for (final breite in [320, 375]) {
     for (final dunkel in [false, true]) {
       final theme = dunkel ? 'dunkel' : 'hell';
-      final suffix = breite.toString() + '_' + theme;
+      final suffix = '${breite}_$theme';
 
-      testWidgets('ernaehrung_editor_dialoge_' + suffix, (tester) async {
+      testWidgets('ernaehrung_editor_dialoge_$suffix', (tester) async {
         await withClock(Clock.fixed(DateTime.utc(2026, 12, 27, 9)), () async {
           final db = _db();
           addTearDown(db.close);
@@ -169,7 +169,7 @@ void main() {
           await tester.ensureVisible(bearbeiten);
           await tester.tap(bearbeiten);
           await tester.pumpAndSettle();
-          var name = 'ernaehrung_dialog_eintrag_bearbeiten_' + suffix;
+          var name = 'ernaehrung_dialog_eintrag_bearbeiten_$suffix';
           await _bild(tester, find.byType(Dialog), name);
           await _dialogEnde(tester, name);
           await _dialogSchliessen(tester);
@@ -181,7 +181,7 @@ void main() {
           await _bild(
             tester,
             find.byType(Dialog),
-            'ernaehrung_dialog_eintrag_loeschen_' + suffix,
+            'ernaehrung_dialog_eintrag_loeschen_$suffix',
           );
           await _dialogSchliessen(tester);
 
@@ -194,7 +194,7 @@ void main() {
           await _bild(
             tester,
             find.byType(Dialog),
-            'ernaehrung_dialog_mahlzeit_vorlage_' + suffix,
+            'ernaehrung_dialog_mahlzeit_vorlage_$suffix',
           );
           await _dialogSchliessen(tester);
 
@@ -205,7 +205,7 @@ void main() {
           await _bild(
             tester,
             find.byType(Dialog),
-            'ernaehrung_dialog_zielmahlzeit_' + suffix,
+            'ernaehrung_dialog_zielmahlzeit_$suffix',
           );
           await _dialogSchliessen(tester);
 
@@ -225,13 +225,13 @@ void main() {
           await _bild(
             tester,
             find.byType(Dialog),
-            'ernaehrung_dialog_vorlage_loeschen_' + suffix,
+            'ernaehrung_dialog_vorlage_loeschen_$suffix',
           );
           await _ende(tester, api);
         });
       });
 
-      testWidgets('ernaehrung_portion_dialog_' + suffix, (tester) async {
+      testWidgets('ernaehrung_portion_dialog_$suffix', (tester) async {
         final db = _db();
         addTearDown(db.close);
         final api = mockApi([], <http.Request>[]);
@@ -261,12 +261,12 @@ void main() {
         await _bild(
           tester,
           find.byType(Dialog),
-          'ernaehrung_dialog_portion_' + suffix,
+          'ernaehrung_dialog_portion_$suffix',
         );
         await _ende(tester, api);
       });
 
-      testWidgets('ernaehrung_manuell_dialog_' + suffix, (tester) async {
+      testWidgets('ernaehrung_manuell_dialog_$suffix', (tester) async {
         final db = _db();
         addTearDown(db.close);
         final api = mockApi([], <http.Request>[]);
@@ -280,13 +280,13 @@ void main() {
         );
         await tester.tap(find.text('Manuell'));
         await tester.pumpAndSettle();
-        final name = 'ernaehrung_dialog_manuell_' + suffix;
+        final name = 'ernaehrung_dialog_manuell_$suffix';
         await _bild(tester, find.byType(Dialog), name);
         await _dialogEnde(tester, name);
         await _ende(tester, api);
       });
 
-      testWidgets('ernaehrung_supplement_dialog_' + suffix, (tester) async {
+      testWidgets('ernaehrung_supplement_dialog_$suffix', (tester) async {
         await withClock(Clock.fixed(DateTime.utc(2026, 12, 27, 9)), () async {
           final db = _db();
           addTearDown(db.close);
@@ -322,14 +322,14 @@ void main() {
           );
           await tester.tap(find.byTooltip('Supplemente verwalten'));
           await tester.pumpAndSettle();
-          final name = 'ernaehrung_dialog_supplemente_' + suffix;
+          final name = 'ernaehrung_dialog_supplemente_$suffix';
           await _bild(tester, find.byType(Dialog), name);
           await _dialogEnde(tester, name);
           await _ende(tester, api);
         });
       });
 
-      testWidgets('ernaehrung_reale_sheets_' + suffix, (tester) async {
+      testWidgets('ernaehrung_reale_sheets_$suffix', (tester) async {
         await withClock(Clock.fixed(DateTime.utc(2026, 12, 29, 9)), () async {
           final db = _db();
           addTearDown(db.close);
@@ -349,7 +349,7 @@ void main() {
           await _bild(
             tester,
             find.byType(VrtxBottomSheet),
-            'ernaehrung_sheet_zentral_' + suffix,
+            'ernaehrung_sheet_zentral_$suffix',
           );
           await tester.tapAt(const Offset(5, 5));
           await tester.pumpAndSettle();
@@ -360,7 +360,7 @@ void main() {
           await _bild(
             tester,
             find.byType(VrtxBottomSheet),
-            'ernaehrung_sheet_mahlzeit_' + suffix,
+            'ernaehrung_sheet_mahlzeit_$suffix',
           );
           await _ende(tester, api);
         });

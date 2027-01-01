@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/util.dart';
 import '../../data/db.dart';
 import '../../data/tagesvorlagen.dart';
+import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../common.dart';
 
@@ -74,10 +75,14 @@ class _TagesvorlagenBereichState extends ConsumerState<TagesvorlagenBereich> {
         if (!mounted) return;
         unawaited(pushUngesichert(ref));
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Tagesvorlage „$name“ gespeichert.')),
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context).ernaehrungTagesvorlageGespeichert(name),
+            ),
+          ),
         );
       },
-      'Die Tagesvorlage konnte nicht gespeichert werden. Deine Tagebucheinträge sind unverändert. Bitte versuche es erneut.',
+      AppLocalizations.of(context).ernaehrungTagesvorlageSpeichernFehler,
       mitDialog: true,
     );
   }
@@ -96,12 +101,15 @@ class _TagesvorlagenBereichState extends ConsumerState<TagesvorlagenBereich> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '„${vorlage.vorlage.name}“ hinzugefügt: $angelegt neue Einträge. Bestehende Einträge blieben unverändert.',
+              AppLocalizations.of(context).ernaehrungTagesvorlageAngewendet(
+                vorlage.vorlage.name,
+                angelegt,
+              ),
             ),
           ),
         );
       },
-      'Die Tagesvorlage konnte nicht angewendet werden. Der Vorgang wurde vollständig zurückgenommen. Bitte versuche es erneut.',
+      AppLocalizations.of(context).ernaehrungTagesvorlageAnwendenFehler,
     );
   }
 
@@ -111,19 +119,21 @@ class _TagesvorlagenBereichState extends ConsumerState<TagesvorlagenBereich> {
         final bestaetigt = await showDialog<bool>(
           context: context,
           builder: (ctx) => VrtxAlertDialog(
-            title: const Text('Tagesvorlage löschen?'),
+            title: Text(AppLocalizations.of(ctx).ernaehrungTagesvorlageLoeschenFrage),
             content: Text(
-              '„${vorlage.vorlage.name}“ wird entfernt. Bereits angewendete Tagebucheinträge bleiben unverändert.',
+              AppLocalizations.of(ctx).ernaehrungTagesvorlageLoeschenText(
+                vorlage.vorlage.name,
+              ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Abbrechen'),
+                child: Text(AppLocalizations.of(ctx).ernaehrungAbbrechen),
               ),
               FilledButton(
                 key: const Key('tagesvorlage_delete_confirm'),
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Löschen'),
+                child: Text(AppLocalizations.of(ctx).ernaehrungLoeschen),
               ),
             ],
           ),
@@ -134,33 +144,34 @@ class _TagesvorlagenBereichState extends ConsumerState<TagesvorlagenBereich> {
         if (!mounted) return;
         unawaited(pushUngesichert(ref));
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Tagesvorlage gelöscht. Tagebucheinträge bleiben erhalten.',
+              AppLocalizations.of(context).ernaehrungTagesvorlageGeloescht,
             ),
           ),
         );
       },
-      'Die Tagesvorlage konnte nicht gelöscht werden. Bitte versuche es erneut.',
+      AppLocalizations.of(context).ernaehrungTagesvorlageLoeschenFehler,
       mitDialog: true,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final vorlagen = ref.watch(tagesvorlagenProvider);
     return Column(
       key: const Key('tagesvorlagen_bereich'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const VrtxAbschnitt(
-          'Tagesvorlagen',
-          beschreibung: 'Alle vier Mahlzeiten speichern. Anwenden ergänzt neue Einträge am ausgewählten Datum und überschreibt nichts.',
+        VrtxAbschnitt(
+          l10n.ernaehrungTagesvorlagen,
+          beschreibung: l10n.ernaehrungTagesvorlagenBeschreibung,
         ),
         if (_arbeit && !_dialogOffen) ...[
-          const VrtxStatusBand(
+          VrtxStatusBand(
             art: VrtxStatusArt.laden,
-            text: 'Tagesvorlagen werden verarbeitet.',
+            text: l10n.ernaehrungTagesvorlagenVerarbeiten,
           ),
           const SizedBox(height: 12),
         ],
@@ -170,9 +181,9 @@ class _TagesvorlagenBereichState extends ConsumerState<TagesvorlagenBereich> {
         ],
         vorlagen.when(
           loading: () => const LinearProgressIndicator(),
-          error: (_, _) => const VrtxStatusBand(
+          error: (_, _) => VrtxStatusBand(
             art: VrtxStatusArt.fehler,
-            text: 'Tagesvorlagen konnten nicht geladen werden. Bitte öffne die Ansicht erneut.',
+            text: l10n.ernaehrungTagesvorlagenNichtGeladen,
           ),
           data: _inhalt,
         ),
@@ -181,16 +192,17 @@ class _TagesvorlagenBereichState extends ConsumerState<TagesvorlagenBereich> {
   }
 
   Widget _inhalt(List<TagesvorlageMitItems> liste) {
+    final l10n = AppLocalizations.of(context);
     if (liste.isEmpty) {
       final speicherbar = widget.eintraege.isNotEmpty && !_arbeit;
       return VrtxLeerZustand(
         key: const Key('tagesvorlagen_leer'),
         icon: Icons.calendar_today_outlined,
-        titel: 'Noch keine Tagesvorlage',
+        titel: l10n.ernaehrungNochKeineTagesvorlage,
         text: widget.eintraege.isEmpty
-            ? 'Füge zuerst Einträge zu mindestens einer Mahlzeit hinzu. Danach kannst du den gesamten Tag als Vorlage speichern.'
-            : 'Speichere die ${widget.eintraege.length} Einträge des ausgewählten Tags mit allen Mahlzeiten, Portionen und Nährwerten.',
-        aktionsText: speicherbar ? 'Tag als Vorlage speichern' : null,
+            ? l10n.ernaehrungTagesvorlageLeerText
+            : l10n.ernaehrungTagesvorlageSpeicherText(widget.eintraege.length),
+        aktionsText: speicherbar ? l10n.ernaehrungTagAlsVorlageSpeichern : null,
         onPressed: speicherbar ? _speichern : null,
       );
     }
@@ -203,15 +215,13 @@ class _TagesvorlagenBereichState extends ConsumerState<TagesvorlagenBereich> {
             key: const Key('tagesvorlage_speichern'),
             onPressed: widget.eintraege.isEmpty || _arbeit ? null : _speichern,
             icon: const Icon(Icons.save_outlined),
-            label: const Text('Aktuellen Tag speichern'),
+            label: Text(l10n.ernaehrungAktuellenTagSpeichern),
           ),
         ),
         if (widget.eintraege.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: Text(
-              'Zum Speichern einer neuen Vorlage werden Einträge am ausgewählten Tag benötigt.',
-            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(l10n.ernaehrungTagesvorlageEintraegeNoetig),
           ),
         const SizedBox(height: 12),
         Card(
@@ -231,6 +241,7 @@ class _TagesvorlagenBereichState extends ConsumerState<TagesvorlagenBereich> {
   }
 
   Widget _vorlagenZeile(TagesvorlageMitItems vorlage) {
+    final l10n = AppLocalizations.of(context);
     final kcal = vorlage.items.fold<double>(0, (summe, i) => summe + i.kcal);
     final mahlzeitLabels = mahlzeiten
         .where((m) => vorlage.items.any((i) => i.mahlzeit == m))
@@ -246,7 +257,7 @@ class _TagesvorlagenBereichState extends ConsumerState<TagesvorlagenBereich> {
         ),
         const SizedBox(height: 4),
         Text(
-          '${vorlage.items.length} Einträge · ${kcal.round()} kcal',
+          l10n.ernaehrungEintraegeKcal(vorlage.items.length, kcal.round()),
           style: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
@@ -263,13 +274,13 @@ class _TagesvorlagenBereichState extends ConsumerState<TagesvorlagenBereich> {
       key: Key('tagesvorlage_anwenden_${vorlage.vorlage.clientId}'),
       onPressed: _arbeit ? null : () => _anwenden(vorlage),
       icon: const Icon(Icons.add_circle_outline),
-      label: const Text('Anwenden'),
+      label: Text(l10n.ernaehrungAnwenden),
     );
     final loeschen = OutlinedButton.icon(
       key: Key('tagesvorlage_loeschen_${vorlage.vorlage.clientId}'),
       onPressed: _arbeit ? null : () => _loeschen(vorlage),
       icon: const Icon(Icons.delete_outline),
-      label: const Text('Löschen'),
+      label: Text(l10n.ernaehrungLoeschen),
     );
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -337,7 +348,7 @@ class _TagesvorlagenNameDialogState extends State<_TagesvorlagenNameDialog> {
   void _speichern() {
     final name = _controller.text.trim();
     if (name.isEmpty) {
-      setState(() => _fehler = 'Bitte gib einen Namen ein.');
+      setState(() => _fehler = AppLocalizations.of(context).ernaehrungBitteNameEingeben);
       return;
     }
     Navigator.pop(context, name);
@@ -346,7 +357,7 @@ class _TagesvorlagenNameDialogState extends State<_TagesvorlagenNameDialog> {
   @override
   Widget build(BuildContext context) {
     return VrtxAlertDialog(
-      title: const Text('Tag als Vorlage speichern'),
+      title: Text(AppLocalizations.of(context).ernaehrungTagAlsVorlageSpeichern),
       content: TextField(
         key: const Key('tagesvorlage_name_field'),
         controller: _controller,
@@ -354,8 +365,8 @@ class _TagesvorlagenNameDialogState extends State<_TagesvorlagenNameDialog> {
         maxLength: 200,
         textCapitalization: TextCapitalization.sentences,
         decoration: InputDecoration(
-          labelText: 'Name der Tagesvorlage',
-          hintText: 'z. B. Trainingsalltag',
+          labelText: AppLocalizations.of(context).ernaehrungNameDerTagesvorlage,
+          hintText: AppLocalizations.of(context).ernaehrungTagesvorlageNameBeispiel,
           errorText: _fehler,
         ),
         onChanged: (_) {
@@ -366,12 +377,12 @@ class _TagesvorlagenNameDialogState extends State<_TagesvorlagenNameDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          child: Text(AppLocalizations.of(context).ernaehrungAbbrechen),
         ),
         FilledButton(
           key: const Key('tagesvorlage_save_confirm'),
           onPressed: _speichern,
-          child: const Text('Speichern'),
+          child: Text(AppLocalizations.of(context).ernaehrungSpeichern),
         ),
       ],
     );

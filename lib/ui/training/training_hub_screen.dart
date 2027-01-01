@@ -61,28 +61,29 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
   }
 
   Future<void> _neuerManuellerPlan(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
     final controller = TextEditingController();
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => VrtxAlertDialog(
-        title: const Text('Neuer manueller Trainingsplan'),
+        title: Text(l10n.trainingNeuerManuellerPlan),
         content: TextField(
           controller: controller,
           autofocus: true,
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(
-            labelText: 'Planname',
-            hintText: 'z. B. Push/Pull/Beine',
+          decoration: InputDecoration(
+            labelText: l10n.trainingPlanname,
+            hintText: l10n.trainingPlanBeispielHinweis,
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Abbrechen'),
+            child: Text(l10n.trainingAbbrechen),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('Anlegen'),
+            child: Text(l10n.trainingAnlegen),
           ),
         ],
       ),
@@ -116,21 +117,20 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
     WidgetRef ref,
     VorlageMitUebungen v,
   ) async {
+    final l10n = AppLocalizations.of(context);
     final bestaetigt = await showDialog<bool>(
       context: context,
       builder: (ctx) => VrtxAlertDialog(
-        title: const Text('Trainingsvorlage löschen?'),
-        content: Text(
-          '„${v.vorlage.name}“ wird entfernt. Absolvierte Einheiten bleiben erhalten.',
-        ),
+        title: Text(l10n.trainingVorlageLoeschenFrage),
+        content: Text(l10n.trainingVorlageLoeschenText(v.vorlage.name)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Abbrechen'),
+            child: Text(l10n.trainingAbbrechen),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Löschen'),
+            child: Text(l10n.trainingLoeschen),
           ),
         ],
       ),
@@ -211,13 +211,13 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
       children: [
         VrtxSeitenKopf(
           titel: l10n.navTraining,
-          beschreibung: 'Trainiere frei, nach Vorlage oder mit einem adaptiven Wochenplan. Deine aktive Einheit bleibt gespeichert.',
+          beschreibung: l10n.trainingHubBeschreibung,
           aktion: const EinstellungenAction(),
         ),
         if (e.urlaubsModus)
-          const VrtxStatusBand(
+          VrtxStatusBand(
             art: VrtxStatusArt.info,
-            text: 'Urlaubsmodus aktiv: Der Trainingsplan pausiert, Erinnerungen sind aus. Alle Daten bleiben erhalten.',
+            text: l10n.trainingUrlaubsmodusAktiv,
           ),
         if (aktiveSession != null)
           Card(
@@ -240,7 +240,7 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        'Aktive Einheit',
+                        l10n.trainingAktiveEinheit,
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
                           color: Theme.of(context).colorScheme.primary,
                         ),
@@ -254,7 +254,12 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Gestartet ${aktiveSession.startedAt.toIso8601String().substring(0, 16).replaceAll('T', ' ')} Uhr. Alle bisher erfassten Sätze sind gespeichert.',
+                    l10n.trainingGestartetText(
+                      aktiveSession.startedAt
+                          .toIso8601String()
+                          .substring(0, 16)
+                          .replaceAll('T', ' '),
+                    ),
                   ),
                   const SizedBox(height: 16),
                   SizedBox(
@@ -283,20 +288,18 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Nächste Einheit',
+                    l10n.trainingNaechsteEinheit,
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Starte direkt ein freies Workout oder wähle weiter unten eine Vorlage oder den Plan für heute.',
-                  ),
+                  Text(l10n.trainingNaechsteEinheitText),
                   const SizedBox(height: 16),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
                       onPressed: () => _open(
                         context,
-                        const SessionScreen(freeName: 'Freies Workout'),
+                        SessionScreen(freeName: l10n.trainingFreiesWorkout),
                       ),
                       icon: const Icon(Icons.play_arrow),
                       label: Text(l10n.trainingStarten),
@@ -343,13 +346,13 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
                             context,
                             SessionScreen(planId: p.plan.id, tag: tag),
                           ),
-                          child: const Text('Starten'),
+                          child: Text(l10n.trainingStartenKurz),
                         );
                         final titel = Text(
                           '${p.plan.name} · ${tag.label ?? wochentage[tag.weekday - 1]}',
                         );
-                        const untertitel = Text(
-                          'Heutiger Plantag. Starten öffnet die Einheit.',
+                        final untertitel = Text(
+                          l10n.trainingHeutigerPlantagText,
                         );
                         if (constraints.maxWidth < 430) {
                           return Padding(
@@ -397,9 +400,9 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const VrtxAbschnitt(
-                  'Heute geplant',
-                  beschreibung: 'Deine Plantage für den heutigen Wochentag.',
+                VrtxAbschnitt(
+                  l10n.trainingHeuteGeplant,
+                  beschreibung: l10n.trainingHeuteGeplantText,
                 ),
                 ...kacheln,
               ],
@@ -407,29 +410,29 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
           },
           orElse: () => const SizedBox.shrink(),
         ),
-        const VrtxAbschnitt(
-          'Verletzungen',
-          beschreibung: 'Aktive Verletzungen blenden betroffene Übungen beim Start einer Einheit aus.',
+        VrtxAbschnitt(
+          l10n.trainingVerletzungen,
+          beschreibung: l10n.trainingVerletzungenText,
         ),
         const VerletzungsKarte(),
-        const VrtxAbschnitt(
-          'Deine Vorlagen',
-          beschreibung: 'Wiederverwendbare Workouts mit Sätzen, Wiederholungsbereichen und Pausen.',
+        VrtxAbschnitt(
+          l10n.trainingDeineVorlagen,
+          beschreibung: l10n.trainingVorlagenText,
         ),
         vorlagen.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, s) => const VrtxStatusBand(
+          error: (e, s) => VrtxStatusBand(
             art: VrtxStatusArt.fehler,
-            text: 'Vorlagen konnten nicht geladen werden.',
+            text: l10n.trainingVorlagenLadefehler,
           ),
           data: (liste) => Column(
             children: [
               if (liste.isEmpty)
                 VrtxLeerZustand(
                   icon: Icons.fitness_center_outlined,
-                  titel: 'Noch keine Trainingsvorlage',
-                  text: 'Erstelle eine eigene Routine oder erzeuge einen Plan mit direkt verwendbaren Vorlagen.',
-                  aktionsText: 'Erste Vorlage erstellen',
+                  titel: l10n.trainingKeineVorlageTitel,
+                  text: l10n.trainingKeineVorlageText,
+                  aktionsText: l10n.trainingErsteVorlageErstellen,
                   onPressed: () =>
                       _open(context, const StructuredTemplateEditorScreen()),
                 ),
@@ -450,7 +453,7 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
                               ),
                             ),
                             IconButton(
-                              tooltip: 'Bearbeiten',
+                              tooltip: l10n.trainingBearbeiten,
                               onPressed: () => _open(
                                 context,
                                 StructuredTemplateEditorScreen(
@@ -460,7 +463,7 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
                               icon: const Icon(Icons.edit_outlined),
                             ),
                             IconButton(
-                              tooltip: 'Löschen',
+                              tooltip: l10n.trainingLoeschen,
                               onPressed: () => _deleteTemplate(context, ref, v),
                               icon: const Icon(Icons.delete_outline),
                             ),
@@ -469,7 +472,10 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
                         Text(
                           (v.vorlage.focus?.isNotEmpty ?? false)
                               ? v.vorlage.focus!
-                              : '${v.uebungen.length} Übungen  ·  ca. ${v.vorlage.estimatedMinutes} min',
+                              : l10n.trainingVorlageMeta(
+                                  v.uebungen.length,
+                                  v.vorlage.estimatedMinutes,
+                                ),
                         ),
                         const SizedBox(height: 8),
                         Text(
@@ -485,7 +491,7 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
                                   GuidedSessionScreen(templateId: v.vorlage.id),
                                 ),
                           icon: const Icon(Icons.play_arrow),
-                          label: const Text('Vorlage starten'),
+                          label: Text(l10n.trainingVorlageStarten),
                         ),
                       ],
                     ),
@@ -495,25 +501,25 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
           ),
         ),
         VrtxAbschnitt(
-          'Wochenpläne',
-          beschreibung: 'Generierte Pläne sind adaptiv. Manuelle Pläne bleiben frei editierbar.',
+          l10n.trainingWochenplaene,
+          beschreibung: l10n.trainingWochenplaeneText,
           trailing: TextButton.icon(
             onPressed: () => _neuerManuellerPlan(context, ref),
             icon: const Icon(Icons.add),
-            label: const Text('Manueller Plan'),
+            label: Text(l10n.trainingManuellerPlan),
           ),
         ),
         plaene.when(
           loading: () => const LinearProgressIndicator(),
-          error: (e, s) => const Text('Pläne konnten nicht geladen werden.'),
+          error: (e, s) => Text(l10n.trainingPlaeneLadefehler),
           data: (liste) => Column(
             children: [
               if (liste.isEmpty)
                 VrtxLeerZustand(
                   icon: Icons.calendar_month_outlined,
-                  titel: 'Noch kein Wochenplan vorhanden',
-                  text: 'Erzeuge einen adaptiven Plan oder lege einen manuellen Plan mit eigenen Wochentagen an.',
-                  aktionsText: 'Ersten manuellen Plan anlegen',
+                  titel: l10n.trainingKeinWochenplanTitel,
+                  text: l10n.trainingKeinWochenplanText,
+                  aktionsText: l10n.trainingErstenManuellenPlanAnlegen,
                   onPressed: () => _neuerManuellerPlan(context, ref),
                 ),
               for (final p in liste)
@@ -531,13 +537,17 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
                                 title: Text(p.plan.name),
                                 subtitle: Text(
                                   p.plan.adaptive
-                                      ? 'Adaptiv  ·  ${p.tage.length} Tage'
-                                      : '${p.tage.length} Trainingstage',
+                                      ? l10n.trainingPlanAdaptivMeta(
+                                          p.tage.length,
+                                        )
+                                      : l10n.trainingPlanTageMeta(
+                                          p.tage.length,
+                                        ),
                                 ),
                               ),
                             ),
                             IconButton(
-                              tooltip: 'Plan bearbeiten',
+                              tooltip: l10n.trainingPlanBearbeiten,
                               onPressed: () => _open(
                                 context,
                                 PlanEditorScreen(planMitTagen: p),
@@ -558,7 +568,7 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
                               _wochentage[(tag.weekday - 1).clamp(0, 6)],
                             ),
                             trailing: IconButton.filledTonal(
-                              tooltip: 'Einheit starten',
+                              tooltip: l10n.trainingEinheitStartenTooltip,
                               onPressed: () => _open(
                                 context,
                                 SessionScreen(planId: p.plan.id, tag: tag),
@@ -573,21 +583,20 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
             ],
           ),
         ),
-        const VrtxAbschnitt(
-          'Verlauf',
-          beschreibung:
-              'Abgeschlossene Einheiten lassen sich öffnen und nachbearbeiten.',
+        VrtxAbschnitt(
+          l10n.trainingVerlauf,
+          beschreibung: l10n.trainingVerlaufText,
         ),
         verlauf.when(
           loading: () => const LinearProgressIndicator(),
-          error: (e, s) => const Text('Verlauf konnte nicht geladen werden.'),
+          error: (e, s) => Text(l10n.trainingVerlaufLadefehler),
           data: (liste) {
             final abgeschlossen = liste
                 .where((s) => s.endedAt != null && s.deletedAt == null)
                 .take(10)
                 .toList();
             if (abgeschlossen.isEmpty) {
-              return const Text('Noch keine abgeschlossene Einheit.');
+              return Text(l10n.trainingKeineAbgeschlosseneEinheit);
             }
             return Column(
               children: [
@@ -597,7 +606,10 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
                     child: ListTile(
                       title: Text(s.name),
                       subtitle: Text(
-                        '${s.startedAt.toIso8601String().substring(0, 10)}  ·  ${s.endedAt!.difference(s.startedAt).inMinutes} min',
+                        l10n.trainingVerlaufMeta(
+                          s.startedAt.toIso8601String().substring(0, 10),
+                          s.endedAt!.difference(s.startedAt).inMinutes,
+                        ),
                       ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => _open(context, sessionScreenFuer(s)),

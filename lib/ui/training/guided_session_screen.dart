@@ -16,6 +16,7 @@ import '../../services/sprachausgabe.dart';
 import '../../state/app_state.dart';
 import '../../state/sprachausgabe_provider.dart';
 import '../common.dart';
+import '../../l10n/app_localizations.dart';
 import 'scheiben_dialog.dart';
 import 'session_screen.dart';
 
@@ -466,18 +467,24 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen>
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => VrtxAlertDialog(
-          title: const Text('Einheit vorzeitig abschließen?'),
-          content: const Text(
-            'Nicht bearbeitete Schritte bleiben offen. Erfasste Sätze werden gespeichert.',
+          title: Text(
+            AppLocalizations.of(context).trainingEinheitVorzeitigTitel,
+          ),
+          content: Text(
+            AppLocalizations.of(context).trainingEinheitVorzeitigText,
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Weiter trainieren'),
+              child: Text(
+                AppLocalizations.of(context).trainingWeiterTrainieren,
+              ),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Vorzeitig abschließen'),
+              child: Text(
+                AppLocalizations.of(context).trainingVorzeitigAbschliessen,
+              ),
             ),
           ],
         ),
@@ -538,7 +545,7 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen>
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Verstanden'),
+            child: Text(AppLocalizations.of(context).trainingVerstanden),
           ),
         ],
       ),
@@ -553,18 +560,18 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => VrtxAlertDialog(
-        title: const Text('Einheit verwerfen?'),
-        content: const Text(
-          'Die aktive Einheit und ihre Satzentwürfe werden als gelöscht markiert.',
+        title: Text(AppLocalizations.of(context).trainingEinheitVerwerfenTitel),
+        content: Text(
+          AppLocalizations.of(context).trainingEinheitVerwerfenTextGefuehrt,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Abbrechen'),
+            child: Text(AppLocalizations.of(context).trainingAbbrechen),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Verwerfen'),
+            child: Text(AppLocalizations.of(context).trainingVerwerfen),
           ),
         ],
       ),
@@ -601,6 +608,7 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen>
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
@@ -608,14 +616,14 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen>
     final player = _player;
     if (session == null || player == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Geführtes Training')),
+        appBar: AppBar(title: Text(l10n.trainingGefuehrtesTraining)),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(_error ?? 'Einheit nicht verfügbar.'),
+                Text(_error ?? l10n.trainingEinheitNichtVerfuegbar),
                 const SizedBox(height: 16),
                 if (widget.sessionId != null)
                   FilledButton(
@@ -625,7 +633,7 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen>
                             SessionScreen(sessionId: widget.sessionId),
                       ),
                     ),
-                    child: const Text('Klassischen Player öffnen'),
+                    child: Text(l10n.trainingKlassischenPlayerOeffnen),
                   ),
               ],
             ),
@@ -645,20 +653,20 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen>
         actions: [
           IconButton(
             key: const Key('guided-tts-repeat'),
-            tooltip: 'Letzte Ansage wiederholen',
+            tooltip: l10n.trainingLetzteAnsageWiederholen,
             onPressed: _ttsEnabled ? _repeatTts : null,
             icon: const Icon(Icons.replay_outlined),
           ),
           IconButton(
             key: const Key('guided-tts'),
             tooltip: _ttsEnabled
-                ? 'Sprachausgabe ausschalten'
-                : 'Sprachausgabe einschalten',
+                ? l10n.trainingSprachausgabeAus
+                : l10n.trainingSprachausgabeEin,
             onPressed: _toggleTts,
             icon: Icon(_ttsEnabled ? Icons.volume_up : Icons.volume_off),
           ),
           IconButton(
-            tooltip: 'Einheit verwerfen',
+            tooltip: l10n.trainingEinheitVerwerfenTooltip,
             onPressed: session.endedAt == null ? _discard : null,
             icon: const Icon(Icons.delete_outline),
           ),
@@ -681,13 +689,15 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen>
                             children: [
                               Expanded(
                                 child: Text(
-                                  '${session.endedAt == null ? 'AKTIV' : 'ABGESCHLOSSEN'} · ${_durationText(duration)}',
+                                  '${session.endedAt == null ? l10n.trainingAktiv : l10n.trainingAbgeschlossenStatus} · ${_durationText(duration)}',
                                   style: Theme.of(context)
                                       .textTheme
                                       .titleMedium,
                                 ),
                               ),
-                              Text('${player.completed} Schritte'),
+                              Text(
+                                l10n.trainingSchritteAnzahl(player.completed),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 12),
@@ -698,12 +708,19 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen>
                               Expanded(
                                 child: Text(
                                   player.phase == WorkoutPlayerPhase.pause
-                                      ? 'Pause: ${player.remainingSec} s'
+                                      ? l10n.trainingPauseRest(
+                                          player.remainingSec,
+                                        )
                                       : step?.isAmrap == true
-                                      ? 'AMRAP: ${player.remainingSec} s · Runde ${player.amrapRound}'
+                                      ? l10n.trainingAmrapRest(
+                                          player.remainingSec,
+                                          player.amrapRound,
+                                        )
                                       : step?.blockTyp == TrainingsBlockTyp.emom
-                                      ? 'Intervall: ${player.remainingSec} s'
-                                      : 'Du bestätigst jeden Satz selbst.',
+                                      ? l10n.trainingIntervallRest(
+                                          player.remainingSec,
+                                        )
+                                      : l10n.trainingSatzSelbstBestaetigen,
                                 ),
                               ),
                               if (session.endedAt == null && !player.isDone)
@@ -713,8 +730,8 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen>
                                   ),
                                   child: Text(
                                     _timerRunning
-                                        ? 'Timer pausieren'
-                                        : 'Timer fortsetzen',
+                                        ? l10n.trainingTimerPausieren
+                                        : l10n.trainingTimerFortsetzen,
                                   ),
                                 ),
                             ],
@@ -738,12 +755,10 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen>
                             text: _ttsError!,
                           ),
                         if (player.isDone || step == null)
-                          const Card(
+                          Card(
                             child: Padding(
-                              padding: EdgeInsets.all(24),
-                              child: Text(
-                                'Alle geplanten Schritte sind bearbeitet. Jetzt die Einheit abschließen.',
-                              ),
+                              padding: const EdgeInsets.all(24),
+                              child: Text(l10n.trainingAlleSchritteBearbeitet),
                             ),
                           )
                         else if (player.phase == WorkoutPlayerPhase.pause)
@@ -754,13 +769,15 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen>
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Pause',
+                                    l10n.trainingPause,
                                     style: Theme.of(context)
                                         .textTheme
                                         .headlineMedium,
                                   ),
                                   Text(
-                                    '${player.remainingSec} Sekunden',
+                                    l10n.trainingSekundenWert(
+                                      player.remainingSec,
+                                    ),
                                     style: Theme.of(context)
                                         .textTheme
                                         .displaySmall,
@@ -768,13 +785,17 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen>
                                   const SizedBox(height: 12),
                                   Text(
                                     next == null
-                                        ? 'Danach ist das Training abgeschlossen.'
-                                        : 'Danach: ${next.ansageText}',
+                                        ? l10n.trainingDanachAbgeschlossen
+                                        : l10n.trainingDanachNaechster(
+                                            next.ansageText,
+                                          ),
                                   ),
                                   const SizedBox(height: 12),
                                   FilledButton.tonal(
                                     onPressed: _skipPause,
-                                    child: const Text('Pause überspringen'),
+                                    child: Text(
+                                      l10n.trainingPauseUeberspringen,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -805,14 +826,25 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen>
                                   const SizedBox(height: 8),
                                   Text(
                                     step.isAmrap
-                                        ? 'Runde ${player.amrapRound} · ${step.repsLabel}'
-                                        : '${step.titel} · Runde ${step.round}\n${step.repsLabel}',
+                                        ? l10n.trainingRundeReps(
+                                            player.amrapRound,
+                                            step.repsLabel,
+                                          )
+                                        : l10n.trainingTitelRundeReps(
+                                            step.titel,
+                                            step.round,
+                                            step.repsLabel,
+                                          ),
                                   ),
                                   if (step.weightKg != null)
-                                    Text('${_number(step.weightKg!)} kg'),
+                                    Text(
+                                      l10n.trainingGewichtKg(
+                                        _number(step.weightKg!),
+                                      ),
+                                    ),
                                   if (step.workSec != null)
                                     Text(
-                                      'Arbeitszeit: ${step.workSec} Sekunden',
+                                      l10n.trainingArbeitszeit(step.workSec!),
                                     ),
                                   if ((exercise?.coachText ?? '').isNotEmpty)
                                     Padding(
@@ -826,8 +858,8 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen>
                                         child: TextField(
                                           key: const Key('guided-reps'),
                                           controller: _reps,
-                                          decoration: const InputDecoration(
-                                            labelText: 'Wdh.',
+                                          decoration: InputDecoration(
+                                            labelText: l10n.trainingWdh,
                                           ),
                                           keyboardType: TextInputType.number,
                                           onChanged: (_) => _draftChanged(),
@@ -879,7 +911,7 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen>
                                         Icons.calculate_outlined,
                                         size: 18,
                                       ),
-                                      label: const Text('Scheiben'),
+                                      label: Text(l10n.trainingScheiben),
                                     ),
                                   ),
                                   const SizedBox(height: 16),
@@ -889,16 +921,18 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen>
                                     icon: const Icon(Icons.check),
                                     label: Text(
                                       step.isAmrap
-                                          ? 'Runde erledigt'
+                                          ? l10n.trainingRundeErledigt
                                           : step.blockTyp ==
                                                 TrainingsBlockTyp.emom
-                                          ? 'Intervall erledigt'
-                                          : 'Satz erledigt',
+                                          ? l10n.trainingIntervallErledigt
+                                          : l10n.trainingSatzErledigt,
                                     ),
                                   ),
                                   TextButton(
                                     onPressed: _busy ? null : _skipCurrent,
-                                    child: const Text('Schritt überspringen'),
+                                    child: Text(
+                                      l10n.trainingSchrittUeberspringen,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -909,19 +943,19 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen>
                           Card(
                             child: ListTile(
                               leading: const Icon(Icons.upcoming_outlined),
-                              title: const Text('Danach'),
+                              title: Text(l10n.trainingDanach),
                               subtitle: Text(next.ansageText),
                             ),
                           ),
                         OutlinedButton.icon(
                           onPressed: _announceCurrent,
                           icon: const Icon(Icons.record_voice_over_outlined),
-                          label: const Text('Ansage wiederholen'),
+                          label: Text(l10n.trainingAnsageWiederholen),
                         ),
                         const SizedBox(height: 8),
-                        const Text(
-                          'Die Ansage enthält aktuelle und nächste Übung, Gewicht, Wiederholungen und Pausen. Die verfügbare deutsche Systemstimme muss auf dem Gerät geprüft werden.',
-                          style: TextStyle(fontSize: 12),
+                        Text(
+                          l10n.trainingAnsageHinweis,
+                          style: const TextStyle(fontSize: 12),
                         ),
                       ],
                     ),
@@ -935,8 +969,8 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen>
                         icon: const Icon(Icons.flag_outlined),
                         label: Text(
                           player.isDone
-                              ? 'Einheit abschließen'
-                              : 'Vorzeitig abschließen',
+                              ? l10n.trainingEinheitAbschliessen
+                              : l10n.trainingVorzeitigAbschliessen,
                         ),
                       ),
                     ),
@@ -985,8 +1019,9 @@ class _GuidedFeedbackDialogState extends State<_GuidedFeedbackDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return VrtxAlertDialog(
-      title: const Text('Wie war die Einheit?'),
+      title: Text(l10n.trainingWieWarEinheit),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -994,20 +1029,22 @@ class _GuidedFeedbackDialogState extends State<_GuidedFeedbackDialog> {
           children: [
             TextField(
               controller: _sleep,
-              decoration: const InputDecoration(labelText: 'Schlaf in Stunden'),
+              decoration: InputDecoration(
+                labelText: l10n.trainingSchlafStunden,
+              ),
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
             ),
             TextField(
               controller: _readiness,
-              decoration: const InputDecoration(
-                labelText: 'Readiness optional, 0–100',
+              decoration: InputDecoration(
+                labelText: l10n.trainingReadinessOptionalKurz,
               ),
               keyboardType: TextInputType.number,
             ),
             const SizedBox(height: 12),
-            Text('Muskelkater: ${_soreness.round()}/10'),
+            Text(l10n.trainingMuskelkaterWert(_soreness.round())),
             Slider(
               value: _soreness,
               min: 0,
@@ -1015,7 +1052,7 @@ class _GuidedFeedbackDialogState extends State<_GuidedFeedbackDialog> {
               divisions: 10,
               onChanged: (value) => setState(() => _soreness = value),
             ),
-            Text('Schmerzen: ${_pain.round()}/10'),
+            Text(l10n.trainingSchmerzenWert(_pain.round())),
             Slider(
               value: _pain,
               min: 0,
@@ -1023,16 +1060,14 @@ class _GuidedFeedbackDialogState extends State<_GuidedFeedbackDialog> {
               divisions: 10,
               onChanged: (value) => setState(() => _pain = value),
             ),
-            const Text(
-              'Die Empfehlung ist regelbasiert und ersetzt keine medizinische Beurteilung.',
-            ),
+            Text(l10n.trainingEmpfehlungHinweis),
           ],
         ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          child: Text(l10n.trainingAbbrechen),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(
@@ -1044,7 +1079,7 @@ class _GuidedFeedbackDialogState extends State<_GuidedFeedbackDialog> {
               schmerzen: _pain.round(),
             ),
           ),
-          child: const Text('Auswerten'),
+          child: Text(l10n.trainingAuswerten),
         ),
       ],
     );

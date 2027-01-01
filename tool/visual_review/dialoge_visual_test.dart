@@ -58,7 +58,7 @@ Future<void> _pump(
 
 Future<void> _bild(WidgetTester tester, Finder finder, String name) async {
   expect(tester.takeException(), isNull);
-  await expectLater(finder, matchesGoldenFile('goldens/' + name + '.png'));
+  await expectLater(finder, matchesGoldenFile('goldens/$name.png'));
 }
 
 Future<void> _ende(WidgetTester tester, ApiClient api) async {
@@ -110,7 +110,7 @@ void main() {
       for (final dunkel in [false, true]) {
         final theme = dunkel ? 'dunkel' : 'hell';
         testWidgets(
-          'dialog_' + variante + '_' + breite.toString() + '_' + theme,
+          'dialog_${variante}_${breite}_$theme',
           (tester) async {
             final db = _db();
             addTearDown(db.close);
@@ -149,18 +149,18 @@ void main() {
                         ),
                     ],
                   )
-                : Column(
+                : const Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const TextField(
+                      TextField(
                         decoration: InputDecoration(labelText: 'Name'),
                       ),
-                      const SizedBox(height: 12),
-                      const TextField(
+                      SizedBox(height: 12),
+                      TextField(
                         decoration: InputDecoration(labelText: 'Zielwert'),
                       ),
-                      const SizedBox(height: 12),
-                      const TextField(
+                      SizedBox(height: 12),
+                      TextField(
                         decoration: InputDecoration(labelText: 'Notiz'),
                         maxLines: 3,
                       ),
@@ -183,7 +183,7 @@ void main() {
             await tester.tap(find.text('Dialog öffnen'));
             await tester.pumpAndSettle();
             final name =
-                'dialog_' + variante + '_' + breite.toString() + '_' + theme;
+                'dialog_${variante}_${breite}_$theme';
             await _bild(tester, find.byType(Dialog), name);
             if (variante == 'langtext') {
               final scroll = find.descendant(
@@ -193,7 +193,7 @@ void main() {
               expect(scroll, findsOneWidget);
               await tester.drag(scroll, const Offset(0, -5000));
               await tester.pumpAndSettle();
-              await _bild(tester, find.byType(Dialog), name + '_ende');
+              await _bild(tester, find.byType(Dialog), '${name}_ende');
             }
             await _ende(tester, api);
           },
@@ -205,7 +205,7 @@ void main() {
   for (final breite in [320, 375]) {
     for (final dunkel in [false, true]) {
       final theme = dunkel ? 'dunkel' : 'hell';
-      testWidgets('statusband_' + breite.toString() + '_' + theme, (
+      testWidgets('statusband_${breite}_$theme', (
         tester,
       ) async {
         final db = _db();
@@ -232,12 +232,12 @@ void main() {
         await _bild(
           tester,
           find.byType(VrtxStatusBand),
-          'statusband_' + breite.toString() + '_' + theme,
+          'statusband_${breite}_$theme',
         );
         await _ende(tester, api);
       });
 
-      testWidgets('bottomsheet_' + breite.toString() + '_' + theme, (
+      testWidgets('bottomsheet_${breite}_$theme', (
         tester,
       ) async {
         final db = _db();
@@ -277,7 +277,7 @@ void main() {
         );
         await tester.tap(find.text('Sheet öffnen'));
         await tester.pumpAndSettle();
-        final name = 'bottomsheet_' + breite.toString() + '_' + theme;
+        final name = 'bottomsheet_${breite}_$theme';
         await _bild(tester, find.byType(VrtxBottomSheet), name);
         final scroll = find.descendant(
           of: find.byType(VrtxBottomSheet),
@@ -285,7 +285,7 @@ void main() {
         );
         await tester.drag(scroll, const Offset(0, -5000));
         await tester.pumpAndSettle();
-        await _bild(tester, find.byType(VrtxBottomSheet), name + '_ende');
+        await _bild(tester, find.byType(VrtxBottomSheet), '${name}_ende');
         await _ende(tester, api);
       });
     }
@@ -301,12 +301,7 @@ void main() {
       for (final dunkel in [false, true]) {
         final theme = dunkel ? 'dunkel' : 'hell';
         testWidgets(
-          'einstellungen_dialog_' +
-              variante +
-              '_' +
-              breite.toString() +
-              '_' +
-              theme,
+          'einstellungen_dialog_${variante}_${breite}_$theme',
           (tester) async {
             final db = _db();
             addTearDown(db.close);
@@ -327,7 +322,7 @@ void main() {
                 : variante == 'abmelden'
                 ? 'sitzung'
                 : 'konto';
-            final kachel = find.byKey(Key('einstellungen_gruppe_' + gruppe));
+            final kachel = find.byKey(Key('einstellungen_gruppe_$gruppe'));
             await tester.ensureVisible(kachel);
             await tester.tap(kachel);
             await tester.pumpAndSettle();
@@ -344,12 +339,7 @@ void main() {
             await _bild(
               tester,
               find.byType(Dialog),
-              'einstellungen_dialog_' +
-                  variante +
-                  '_' +
-                  breite.toString() +
-                  '_' +
-                  theme,
+              'einstellungen_dialog_${variante}_${breite}_$theme',
             );
             await _ende(tester, api);
           },

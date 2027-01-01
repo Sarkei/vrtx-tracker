@@ -2,6 +2,7 @@
 /// Seite auf die Stange, um ein Zielgewicht möglichst exakt zu treffen?
 /// Bewusst ohne Flutter-Abhängigkeit, damit sie in Unit-Tests ohne
 /// Emulator geprüft werden kann.
+library;
 
 /// Verfügbare Scheiben in kg, absteigend. Die Reihenfolge ist zugleich
 /// die Greedy-Reihenfolge (größte Scheibe zuerst, innen nach außen).

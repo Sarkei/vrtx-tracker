@@ -46,6 +46,8 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
   String? _status;
   String? _bereich;
 
+  AppLocalizations get _l10n => AppLocalizations.of(context);
+
   @override
   void dispose() {
     for (final controller in [
@@ -83,7 +85,9 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
     } catch (fehler) {
       _zeigeStatus(
         VrtxStatusArt.fehler,
-        fehler is ApiException ? fehler.meldung : 'Die Aktion konnte nicht abgeschlossen werden. Bitte versuche es erneut.',
+        fehler is ApiException
+            ? fehler.meldung
+            : _l10n.einstellungenAktionFehlgeschlagen,
       );
     } finally {
       if (mounted) setState(() => _arbeit = false);
@@ -94,17 +98,14 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
     final e = ref.read(einstellungenProvider);
     final api = ref.read(apiClientProvider);
     if (!e.authModus.istKonto || !api.bereit) {
-      throw const ApiException(
-        'Für die Synchronisation wird ein VRTX-Konto benötigt.',
-        0,
-      );
+      throw ApiException(_l10n.einstellungenSyncKontoNoetig, 0);
     }
     await pushUngesichert(ref);
     if (e.profilSyncAusstehend) {
       await api.profilSpeichern(e.profil.toJson());
       await ref.read(einstellungenProvider.notifier).profilSyncErledigt();
     }
-    const lokalErfolg = 'Lokale Daten und Profil wurden synchronisiert.';
+    final lokalErfolg = _l10n.einstellungenSyncLokalErfolg;
     if (!e.garminVerbunden) {
       _zeigeStatus(VrtxStatusArt.erfolg, lokalErfolg);
       return;
@@ -118,8 +119,12 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
     } catch (fehler) {
       _zeigeStatus(
         VrtxStatusArt.fehler,
-        '$lokalErfolg Die Garmin-Synchronisation ist technisch fehlgeschlagen: '
-        '${fehler is ApiException ? fehler.meldung : 'Server nicht erreichbar.'}',
+        _l10n.einstellungenSyncGarminFehlgeschlagen(
+          lokalErfolg,
+          fehler is ApiException
+              ? fehler.meldung
+              : _l10n.einstellungenServerNichtErreichbar,
+        ),
       );
     }
   });
@@ -128,18 +133,16 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
     final bestaetigt = await showDialog<bool>(
       context: context,
       builder: (context) => VrtxAlertDialog(
-        title: const Text('Daten wiederherstellen?'),
-        content: const Text(
-          'Der vollständige Stand deines Kontos wird vom Server geholt und lokal eingespielt. Lokale Einträge mit neuerem Stand bleiben erhalten: Es gewinnt immer der jeweils neueste Stand, und lokale Löschungen werden nicht durch ältere Serverdaten rückgängig gemacht.',
-        ),
+        title: Text(_l10n.einstellungenDatenWiederherstellenFrage),
+        content: Text(_l10n.einstellungenDatenWiederherstellenText),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Abbrechen'),
+            child: Text(_l10n.einstellungenAbbrechen),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Wiederherstellen'),
+            child: Text(_l10n.einstellungenWiederherstellen),
           ),
         ],
       ),
@@ -149,15 +152,12 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
       final e = ref.read(einstellungenProvider);
       final api = ref.read(apiClientProvider);
       if (!e.authModus.istKonto || !api.bereit) {
-        throw const ApiException(
-          'Für die Wiederherstellung wird ein VRTX-Konto benötigt.',
-          0,
-        );
+        throw ApiException(_l10n.einstellungenWiederherstellungKontoNoetig, 0);
       }
       final ergebnis = await datenVomServerHolen(ref, voll: true);
       _zeigeStatus(
         VrtxStatusArt.erfolg,
-        'Wiederherstellung abgeschlossen: ${ergebnis.zusammenfassung}',
+        _l10n.einstellungenWiederherstellungFertig(ergebnis.zusammenfassung),
       );
     });
   }
@@ -178,14 +178,14 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
     if (geteilt) {
       _zeigeStatus(
         VrtxStatusArt.erfolg,
-        'Backup erstellt ($anzahl Datensätze, $groesseKb KB) und zum Teilen geöffnet. Speichere die Datei an einem sicheren Ort.',
+        _l10n.einstellungenBackupErstelltGeteilt(anzahl, groesseKb),
       );
       return;
     }
     await Clipboard.setData(ClipboardData(text: json));
     _zeigeStatus(
       VrtxStatusArt.erfolg,
-      'Backup erstellt und in die Zwischenablage kopiert ($anzahl Datensätze, $groesseKb KB). Füge den Inhalt in eine Textdatei ein und bewahre sie auf, um das Backup zu sichern.',
+      _l10n.einstellungenBackupErstelltKopiert(anzahl, groesseKb),
     );
   });
 
@@ -193,18 +193,16 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
     final bestaetigt = await showDialog<bool>(
       context: context,
       builder: (context) => VrtxAlertDialog(
-        title: const Text('Backup wiederherstellen?'),
-        content: const Text(
-          'Das Backup wird aus der Zwischenablage gelesen und lokal eingespielt. Kopiere vorher den vollständigen Inhalt deiner Backup-Datei in die Zwischenablage. Es gilt dieselbe Konfliktregel wie bei der Server-Wiederherstellung: Neuere lokale Einträge werden durch ein älteres Backup nicht überschrieben, und lokale Löschungen werden nicht rückgängig gemacht.',
-        ),
+        title: Text(_l10n.einstellungenBackupWiederherstellenFrage),
+        content: Text(_l10n.einstellungenBackupWiederherstellenText),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Abbrechen'),
+            child: Text(_l10n.einstellungenAbbrechen),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Wiederherstellen'),
+            child: Text(_l10n.einstellungenWiederherstellen),
           ),
         ],
       ),
@@ -214,16 +212,13 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
       final daten = await Clipboard.getData(Clipboard.kTextPlain);
       final text = daten?.text ?? '';
       if (text.trim().isEmpty) {
-        throw const ApiException(
-          'Die Zwischenablage ist leer. Kopiere zuerst den vollständigen Inhalt deiner Backup-Datei.',
-          0,
-        );
+        throw ApiException(_l10n.einstellungenZwischenablageLeer, 0);
       }
       try {
         final ergebnis = await backupImportieren(ref, text);
         _zeigeStatus(
           VrtxStatusArt.erfolg,
-          'Backup wiederhergestellt: ${ergebnis.zusammenfassung}',
+          _l10n.einstellungenBackupWiederhergestellt(ergebnis.zusammenfassung),
         );
       } on BackupFormatException catch (fehler) {
         // Klare Format-Meldung statt der allgemeinen Fehlerzeile.
@@ -234,16 +229,16 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
 
   Future<void> _serverPruefen() => _ausfuehren(() async {
     await ref.read(apiClientProvider).ping();
-  }, erfolg: 'Der konfigurierte VRTX-Server ist erreichbar.');
+  }, erfolg: _l10n.einstellungenServerErreichbar);
 
   Future<void> _nachGarminVerbindung() async {
-    const verbunden = 'Garmin wurde verbunden.';
+    final verbunden = _l10n.einstellungenGarminVerbunden;
     try {
       final ergebnis = await garminSynchronisieren(ref);
       if (ergebnis == null) {
         _zeigeStatus(
           VrtxStatusArt.info,
-          '$verbunden Die Synchronisation ist derzeit nicht verfügbar.',
+          _l10n.einstellungenGarminSyncNichtVerfuegbar(verbunden),
         );
         return;
       }
@@ -251,13 +246,20 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
         ergebnis.ok ? VrtxStatusArt.erfolg : VrtxStatusArt.info,
         ergebnis.ok
             ? '$verbunden ${ergebnis.kurzmeldung}'
-            : '$verbunden Die Datenübernahme ist unvollständig. ${ergebnis.kurzmeldung}',
+            : _l10n.einstellungenGarminDatenUnvollstaendig(
+                verbunden,
+                ergebnis.kurzmeldung,
+              ),
       );
     } catch (fehler) {
       _zeigeStatus(
         VrtxStatusArt.fehler,
-        '$verbunden Die Synchronisation ist technisch fehlgeschlagen: '
-        '${fehler is ApiException ? fehler.meldung : 'Server nicht erreichbar.'}',
+        _l10n.einstellungenGarminSyncFehlgeschlagen(
+          verbunden,
+          fehler is ApiException
+              ? fehler.meldung
+              : _l10n.einstellungenServerNichtErreichbar,
+        ),
       );
     }
   }
@@ -266,29 +268,24 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
     final email = _garminEmail.text.trim();
     final passwort = _garminPasswort.text;
     if (!email.contains('@') || passwort.isEmpty) {
-      throw const ApiException('Bitte gib Garmin-E-Mail und Passwort ein.', 0);
+      throw ApiException(_l10n.einstellungenGarminZugangsdatenFehlen, 0);
     }
     final api = ref.read(apiClientProvider);
     final antwort = await api.garminLogin(email, passwort);
     if (antwort['status'] == 'mfa') {
       _flowId = antwort['flowId'] as String?;
       if (_flowId == null) {
-        throw const ApiException(
-          'Der Bestätigungscode konnte nicht gestartet werden.',
-          0,
-        );
+        throw ApiException(_l10n.einstellungenMfaStartFehlgeschlagen, 0);
       }
       _mfaHinweis = garminMfaHinweis(antwort);
       _garminPasswort.clear();
-      _zeigeStatus(
-        VrtxStatusArt.info,
-        'Bitte gib jetzt den Bestätigungscode ein.',
-      );
+      _zeigeStatus(VrtxStatusArt.info, _l10n.einstellungenMfaCodeEingeben);
       return;
     }
     if (antwort['status'] != 'ok') {
       throw ApiException(
-        antwort['meldung'] as String? ?? 'Garmin-Anmeldung abgelehnt.',
+        antwort['meldung'] as String? ??
+            _l10n.einstellungenGarminAnmeldungAbgelehnt,
         0,
       );
     }
@@ -302,13 +299,16 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
   Future<void> _mfaBestaetigen() => _ausfuehren(() async {
     final flowId = _flowId;
     if (flowId == null || _mfaCode.text.trim().isEmpty) {
-      throw const ApiException('Bitte gib den Bestätigungscode ein.', 0);
+      throw ApiException(_l10n.einstellungenMfaCodeFehlt, 0);
     }
     final antwort = await ref
         .read(apiClientProvider)
         .garminMfa(flowId, _mfaCode.text.trim());
     if (antwort['status'] != 'ok') {
-      throw ApiException(antwort['meldung'] as String? ?? 'Code abgelehnt.', 0);
+      throw ApiException(
+        antwort['meldung'] as String? ?? _l10n.einstellungenMfaCodeAbgelehnt,
+        0,
+      );
     }
     _flowId = null;
     _mfaHinweis = garminMfaStandardHinweis;
@@ -323,18 +323,16 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
     final bestaetigt = await showDialog<bool>(
       context: context,
       builder: (context) => VrtxAlertDialog(
-        title: const Text('Garmin trennen?'),
-        content: const Text(
-          'Die Verbindung und serverseitigen Garmin-Zugangsdaten werden entfernt. Lokale Trainings- und Gesundheitsdaten bleiben erhalten.',
-        ),
+        title: Text(_l10n.einstellungenGarminTrennenFrage),
+        content: Text(_l10n.einstellungenGarminTrennenText),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Abbrechen'),
+            child: Text(_l10n.einstellungenAbbrechen),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Trennen'),
+            child: Text(_l10n.einstellungenTrennen),
           ),
         ],
       ),
@@ -351,16 +349,13 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
       _garminEmail.clear();
       _garminPasswort.clear();
       _mfaCode.clear();
-    }, erfolg: 'Garmin wurde getrennt. Lokale Daten bleiben erhalten.');
+    }, erfolg: _l10n.einstellungenGarminGetrennt);
   }
 
   Future<void> _passwortSetzen() => _ausfuehren(() async {
     final passwort = _neuesPasswort.text;
     if (passwort.length < 8) {
-      throw const ApiException(
-        'Das VRTX-Passwort muss mindestens 8 Zeichen lang sein.',
-        0,
-      );
+      throw ApiException(_l10n.einstellungenPasswortZuKurz, 0);
     }
     final e = ref.read(einstellungenProvider);
     // Die Antwort enthält ein frisches Token-Paar, weil der Server beim
@@ -371,7 +366,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
         .read(einstellungenProvider.notifier)
         .authAntwortUebernehmen(antwort, e.authModus);
     _neuesPasswort.clear();
-  }, erfolg: 'Das VRTX-Passwort wurde für künftige Anmeldungen hinterlegt.');
+  }, erfolg: _l10n.einstellungenPasswortHinterlegt);
 
   Future<void> _passwortAendern() async {
     final e = ref.read(einstellungenProvider);
@@ -384,10 +379,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
     await _ausfuehren(() async {
       final aktuell = ref.read(einstellungenProvider);
       if (!aktuell.authModus.istKonto) {
-        throw const ApiException(
-          'Zum Ändern des Passworts wird ein VRTX-Konto benötigt.',
-          0,
-        );
+        throw ApiException(_l10n.einstellungenPasswortAendernKontoNoetig, 0);
       }
       final Map<String, dynamic> antwort;
       try {
@@ -401,27 +393,21 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
             );
       } on ApiException catch (fehler) {
         if (fehler.status == 401) {
-          throw const ApiException(
-            'Das aktuelle Passwort ist falsch. Das Passwort wurde nicht geändert.',
-            401,
-          );
+          throw ApiException(_l10n.einstellungenPasswortAktuellFalsch, 401);
         }
         rethrow;
       }
       await ref
           .read(einstellungenProvider.notifier)
           .authAntwortUebernehmen(antwort, aktuell.authModus);
-    }, erfolg: 'Dein Passwort wurde geändert. Alle anderen Sitzungen wurden abgemeldet.');
+    }, erfolg: _l10n.einstellungenPasswortGeaendert);
   }
 
   Future<void> _datenExportieren() => _ausfuehren(() async {
     final e = ref.read(einstellungenProvider);
     final api = ref.read(apiClientProvider);
     if (!e.authModus.istKonto || !api.bereit) {
-      throw const ApiException(
-        'Für den Export wird ein VRTX-Konto benötigt.',
-        0,
-      );
+      throw ApiException(_l10n.einstellungenExportKontoNoetig, 0);
     }
     final export = await api.kontoExport();
     // Paket 2.3: Primär als Datei über das Teilen-Menü; Zwischenablage
@@ -435,14 +421,14 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
     if (geteilt) {
       _zeigeStatus(
         VrtxStatusArt.erfolg,
-        'Export ${export.dateiname} wurde erstellt und zum Teilen geöffnet. Speichere die Datei, um den Export aufzubewahren.',
+        _l10n.einstellungenExportGeteilt(export.dateiname),
       );
       return;
     }
     await Clipboard.setData(ClipboardData(text: export.inhalt));
     _zeigeStatus(
       VrtxStatusArt.erfolg,
-      'Export ${export.dateiname} wurde erstellt und in die Zwischenablage kopiert. Füge den Inhalt in eine Textdatei ein und speichere sie unter diesem Namen, um den Export aufzubewahren.',
+      _l10n.einstellungenExportKopiert(export.dateiname),
     );
   });
 
@@ -450,29 +436,20 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
   /// Autorisierungs-URL; sie geht wie die übrigen Exporte in die
   /// Zwischenablage (das Projekt nutzt kein url_launcher), der Nutzer
   /// öffnet sie im Browser und erlaubt dort die Verbindung.
-  Future<void> _stravaVerbinden() => _ausfuehren(
-    () async {
-      final e = ref.read(einstellungenProvider);
-      final api = ref.read(apiClientProvider);
-      if (!e.authModus.istKonto || !api.bereit) {
-        throw const ApiException(
-          'Für die Strava-Verbindung wird ein VRTX-Konto benötigt.',
-          0,
-        );
-      }
-      final antwort = await api.stravaAuthUrl();
-      final url = antwort['url'] as String?;
-      if (url == null || url.isEmpty) {
-        throw const ApiException(
-          'Der Server hat keinen Strava-Link geliefert.',
-          0,
-        );
-      }
-      await Clipboard.setData(ClipboardData(text: url));
-      ref.invalidate(stravaStatusProvider);
-    },
-    erfolg: AppLocalizations.of(context).stravaLinkKopiert,
-  );
+  Future<void> _stravaVerbinden() => _ausfuehren(() async {
+    final e = ref.read(einstellungenProvider);
+    final api = ref.read(apiClientProvider);
+    if (!e.authModus.istKonto || !api.bereit) {
+      throw ApiException(_l10n.einstellungenStravaKontoNoetig, 0);
+    }
+    final antwort = await api.stravaAuthUrl();
+    final url = antwort['url'] as String?;
+    if (url == null || url.isEmpty) {
+      throw ApiException(_l10n.einstellungenStravaLinkFehlt, 0);
+    }
+    await Clipboard.setData(ClipboardData(text: url));
+    ref.invalidate(stravaStatusProvider);
+  }, erfolg: AppLocalizations.of(context).stravaLinkKopiert);
 
   void _stravaStatusAktualisieren() {
     ref.invalidate(stravaStatusProvider);
@@ -488,7 +465,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Abbrechen'),
+            child: Text(_l10n.einstellungenAbbrechen),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
@@ -498,32 +475,27 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
       ),
     );
     if (bestaetigt != true) return;
-    await _ausfuehren(
-      () async {
-        final api = ref.read(apiClientProvider);
-        await api.stravaTrennen();
-        ref.invalidate(stravaStatusProvider);
-      },
-      erfolg: AppLocalizations.of(context).stravaGetrennt,
-    );
+    await _ausfuehren(() async {
+      final api = ref.read(apiClientProvider);
+      await api.stravaTrennen();
+      ref.invalidate(stravaStatusProvider);
+    }, erfolg: l10n.stravaGetrennt);
   }
 
   Future<void> _kontoLoeschen() async {
     final bestaetigt = await showDialog<bool>(
       context: context,
       builder: (context) => VrtxAlertDialog(
-        title: const Text('Konto löschen?'),
-        content: const Text(
-          'Alle Daten deines Kontos auf dem Server werden unwiderruflich gelöscht, einschließlich Profil, Trainings-, Ernährungs- und Gesundheitsdaten sowie der Garmin-Verknüpfung. Das lässt sich nicht rückgängig machen. Lokale Daten auf diesem Gerät bleiben erhalten. Lade vorher einen Export herunter, wenn du deine Daten aufbewahren willst.',
-        ),
+        title: Text(_l10n.einstellungenKontoLoeschenFrage),
+        content: Text(_l10n.einstellungenKontoLoeschenText),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Abbrechen'),
+            child: Text(_l10n.einstellungenAbbrechen),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Weiter'),
+            child: Text(_l10n.einstellungenWeiter),
           ),
         ],
       ),
@@ -539,17 +511,14 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
       final e = ref.read(einstellungenProvider);
       final api = ref.read(apiClientProvider);
       if (!e.authModus.istKonto || !api.bereit) {
-        throw const ApiException(
-          'Zum Löschen wird ein VRTX-Konto benötigt.',
-          0,
-        );
+        throw ApiException(_l10n.einstellungenLoeschenKontoNoetig, 0);
       }
       try {
         await api.kontoLoeschen(passwort);
       } on ApiException catch (fehler) {
         if (fehler.status == 401) {
-          throw const ApiException(
-            'Das Passwort ist falsch. Das Konto wurde nicht gelöscht.',
+          throw ApiException(
+            _l10n.einstellungenPasswortFalschKontoNichtGeloescht,
             401,
           );
         }
@@ -558,25 +527,23 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
       // Erst nach serverseitigem Erfolg lokal abmelden; bei einem Fehler
       // bleibt die Anmeldung und alles Lokale unverändert.
       await ref.read(einstellungenProvider.notifier).abmelden();
-    }, erfolg: 'Dein Konto wurde auf dem Server gelöscht.');
+    }, erfolg: _l10n.einstellungenKontoGeloescht);
   }
 
   Future<void> _abmelden() async {
     final bestaetigt = await showDialog<bool>(
       context: context,
       builder: (context) => VrtxAlertDialog(
-        title: const Text('Anmeldung beenden?'),
-        content: const Text(
-          'Du gelangst zurück zum Start. Lokale Daten und Profile bleiben auf diesem Gerät erhalten und werden nicht zwischen Konten vermischt.',
-        ),
+        title: Text(_l10n.einstellungenAbmeldenFrage),
+        content: Text(_l10n.einstellungenAbmeldenText),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Abbrechen'),
+            child: Text(_l10n.einstellungenAbbrechen),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Abmelden'),
+            child: Text(_l10n.einstellungenAbmelden),
           ),
         ],
       ),
@@ -590,18 +557,16 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
     final bestaetigt = await showDialog<bool>(
       context: context,
       builder: (context) => VrtxAlertDialog(
-        title: const Text('VRTX-Konto hinzufügen?'),
-        content: const Text(
-          'Deine lokalen Daten bleiben auf diesem Gerät erhalten. Sie werden nicht automatisch in das neue Konto übertragen. Nach der Anmeldung verwendet das Konto eine eigene Datenbank.',
-        ),
+        title: Text(_l10n.einstellungenKontoHinzufuegenFrage),
+        content: Text(_l10n.einstellungenKontoHinzufuegenText),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Abbrechen'),
+            child: Text(_l10n.einstellungenAbbrechen),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Zur Anmeldung'),
+            child: Text(_l10n.einstellungenZurAnmeldung),
           ),
         ],
       ),
@@ -617,26 +582,26 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
     final url = await showDialog<String>(
       context: context,
       builder: (dialogContext) => VrtxAlertDialog(
-        title: const Text('VRTX-Server wechseln'),
+        title: Text(_l10n.einstellungenServerWechseln),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'Nach dem Wechsel ist eine neue Anmeldung auf dem anderen Server erforderlich.',
-            ),
+            Text(_l10n.einstellungenServerWechselnText),
             const SizedBox(height: 16),
             TextField(
               controller: _serverDialog,
               autofocus: true,
               keyboardType: TextInputType.url,
-              decoration: const InputDecoration(labelText: 'Server-Adresse'),
+              decoration: InputDecoration(
+                labelText: _l10n.einstellungenServerAdresse,
+              ),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Abbrechen'),
+            child: Text(_l10n.einstellungenAbbrechen),
           ),
           FilledButton(
             onPressed: () {
@@ -648,7 +613,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
               }
               Navigator.pop(dialogContext, _serverDialog.text.trim());
             },
-            child: const Text('Wechseln und neu anmelden'),
+            child: Text(_l10n.einstellungenWechselnUndNeuAnmelden),
           ),
         ],
       ),
@@ -673,49 +638,49 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
       _EinstellungsGruppe(
         id: 'profil',
         titel: l10n.einstellungenProfil,
-        beschreibung: 'Ziele, Körperdaten und Onboarding',
+        beschreibung: l10n.einstellungenGruppeProfilBeschreibung,
         icon: Icons.person_outline,
         inhalt: () => _profilInhalt(context, e, messung),
       ),
       _EinstellungsGruppe(
         id: 'konto',
         titel: l10n.einstellungenKonto,
-        beschreibung: 'Anmeldung, Server und Datenaustausch',
+        beschreibung: l10n.einstellungenGruppeKontoBeschreibung,
         icon: Icons.cloud_outlined,
         inhalt: () => _kontoInhalt(context, e),
       ),
       _EinstellungsGruppe(
         id: 'garmin',
         titel: l10n.einstellungenGarmin,
-        beschreibung: 'Verbindung und optionale Gesundheitsdaten',
+        beschreibung: l10n.einstellungenGruppeGarminBeschreibung,
         icon: Icons.watch_outlined,
         inhalt: () => _garminInhalt(context, e),
       ),
       _EinstellungsGruppe(
         id: 'funktionen',
         titel: l10n.einstellungenFunktionen,
-        beschreibung: 'Routing, Sprachausgabe und Plattformhinweise',
+        beschreibung: l10n.einstellungenGruppeFunktionenBeschreibung,
         icon: Icons.tune_outlined,
         inhalt: () => const [FunktionenKarte()],
       ),
       _EinstellungsGruppe(
         id: 'erinnerungen',
         titel: l10n.einstellungenErinnerungen,
-        beschreibung: 'Training, Wasser und Urlaubsmodus',
+        beschreibung: l10n.einstellungenGruppeErinnerungenBeschreibung,
         icon: Icons.notifications_outlined,
         inhalt: () => _erinnerungenInhalt(context, e, ben),
       ),
       _EinstellungsGruppe(
         id: 'darstellung',
         titel: l10n.einstellungenDarstellung,
-        beschreibung: 'Hell oder dunkel und Akzentfarbe',
+        beschreibung: l10n.einstellungenGruppeDarstellungBeschreibung,
         icon: Icons.palette_outlined,
         inhalt: () => _darstellungInhalt(context, e),
       ),
       _EinstellungsGruppe(
         id: 'sitzung',
         titel: l10n.einstellungenSitzung,
-        beschreibung: 'Abmelden und App-Information',
+        beschreibung: l10n.einstellungenGruppeSitzungBeschreibung,
         icon: Icons.logout,
         inhalt: () => _sitzungInhalt(context, e),
       ),
@@ -854,10 +819,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
     if (ergebnis != 'default' && ergebnis.isNotEmpty) {
       offset = int.tryParse(ergebnis);
       if (offset == null || offset < -500 || offset > 500) {
-        _zeigeStatus(
-          VrtxStatusArt.fehler,
-          'Der Offset muss eine ganze Zahl zwischen -500 und +500 kcal sein.',
-        );
+        _zeigeStatus(VrtxStatusArt.fehler, _l10n.einstellungenOffsetUngueltig);
         return;
       }
     }
@@ -884,7 +846,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
               profilSyncAusstehend: e.authModus.istKonto,
             ),
           ),
-      erfolg: 'Kalorien-Offset und Zielbudget wurden aktualisiert.',
+      erfolg: _l10n.einstellungenOffsetAktualisiert,
     );
   }
 
@@ -906,29 +868,42 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
               ),
               const SizedBox(height: 12),
               _ProfilZeile(
-                'Hauptziel',
-                zielNamen[e.ziel] ?? 'Allgemein fitter werden',
+                _l10n.einstellungenHauptziel,
+                zielNamen[e.ziel] ?? _l10n.einstellungenZielAllgemein,
               ),
               _ProfilZeile(
-                'Erfahrung',
+                _l10n.einstellungenErfahrung,
                 trainingLevelNamen[e.trainingLevel] ?? e.trainingLevel,
               ),
-              _ProfilZeile('Trainingstage', '${e.trainingDays} pro Woche'),
-              _ProfilZeile('Kalorienziel', '${e.kalorienZiel} kcal pro Tag'),
               _ProfilZeile(
-                'Ziel-Offset',
-                '${defaultCalorieOffset(e.ziel, nutzerOffset: e.kalorienOffset)} kcal${e.kalorienOffset == null ? ' (Standard des Ziels)' : ' (eigene Angabe)'}',
+                _l10n.einstellungenTrainingstage,
+                _l10n.einstellungenProWoche(e.trainingDays),
               ),
               _ProfilZeile(
-                'Kalorien-Grundlage',
+                _l10n.einstellungenKalorienziel,
+                _l10n.einstellungenKcalProTag(e.kalorienZiel),
+              ),
+              _ProfilZeile(
+                _l10n.einstellungenZielOffset,
+                '${_l10n.einstellungenKcalWert(defaultCalorieOffset(e.ziel, nutzerOffset: e.kalorienOffset))}${e.kalorienOffset == null ? _l10n.einstellungenOffsetStandardSuffix : _l10n.einstellungenOffsetEigeneAngabeSuffix}',
+              ),
+              _ProfilZeile(
+                _l10n.einstellungenKalorienGrundlage,
                 messung != null
-                    ? 'Garmin-Verbrauch Ø ${messung.round()} kcal'
-                    : 'Schätzung (Mifflin-St Jeor)',
+                    ? _l10n.einstellungenGarminVerbrauch(messung.round())
+                    : _l10n.einstellungenSchaetzungMifflin,
               ),
-              _ProfilZeile('Ernährungsstil', e.makroStyle.name),
               _ProfilZeile(
-                'Körperdaten',
-                '${e.gewichtKg.toStringAsFixed(1)} kg  |  ${e.groesseCm.toStringAsFixed(0)} cm  |  ${e.alter} Jahre',
+                _l10n.einstellungenErnaehrungsstil,
+                e.makroStyle.name,
+              ),
+              _ProfilZeile(
+                _l10n.einstellungenKoerperdaten,
+                _l10n.einstellungenKoerperdatenWerte(
+                  e.gewichtKg.toStringAsFixed(1),
+                  e.groesseCm.toStringAsFixed(0),
+                  e.alter,
+                ),
               ),
               const SizedBox(height: 16),
               OutlinedButton.icon(
@@ -938,14 +913,14 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                           .read(einstellungenProvider.notifier)
                           .speichern(e.kopie(onboardingAbgeschlossen: false)),
                 icon: const Icon(Icons.tune),
-                label: const Text('Profil und Onboarding bearbeiten'),
+                label: Text(_l10n.einstellungenProfilBearbeiten),
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 key: const Key('settings_offset_oeffnen'),
                 onPressed: _arbeit ? null : () => _kalorienOffsetBearbeiten(e),
                 icon: const Icon(Icons.calculate_outlined),
-                label: const Text('Kalorien-Offset anpassen'),
+                label: Text(_l10n.einstellungenKalorienOffsetAnpassen),
               ),
             ],
           ),
@@ -963,40 +938,41 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const ListTile(
+                    ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.phone_iphone),
-                      title: Text('Nur lokale Nutzung'),
-                      subtitle: Text(
-                        'Kein Konto, kein Server und keine Netzwerkverbindung erforderlich.',
-                      ),
+                      leading: const Icon(Icons.phone_iphone),
+                      title: Text(_l10n.einstellungenNurLokal),
+                      subtitle: Text(_l10n.einstellungenNurLokalText),
                     ),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Wenn du später ein Konto hinzufügst, bleibt die lokale Datenbank erhalten. Sie wird nicht automatisch in ein Konto übertragen oder mit anderen Konten vermischt.',
-                    ),
+                    Text(_l10n.einstellungenNurLokalHinweis),
                     const SizedBox(height: 16),
                     FilledButton.icon(
                       onPressed: _arbeit ? null : _kontoHinzufuegen,
                       icon: const Icon(Icons.cloud_outlined),
-                      label: const Text('Konto hinzufügen'),
+                      label: Text(_l10n.einstellungenKontoHinzufuegen),
                     ),
                   ],
                 )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _ProfilZeile('Kontoart', e.authModus.bezeichnung),
                     _ProfilZeile(
-                      'E-Mail',
-                      e.email.isEmpty ? 'Nicht verfügbar' : e.email,
+                      _l10n.einstellungenKontoart,
+                      e.authModus.bezeichnung,
                     ),
-                    _ProfilZeile('Server', e.serverUrl),
                     _ProfilZeile(
-                      'Profil-Sync',
+                      _l10n.einstellungenEmail,
+                      e.email.isEmpty
+                          ? _l10n.einstellungenNichtVerfuegbar
+                          : e.email,
+                    ),
+                    _ProfilZeile(_l10n.einstellungenServer, e.serverUrl),
+                    _ProfilZeile(
+                      _l10n.einstellungenProfilSync,
                       e.profilSyncAusstehend
-                          ? 'Ausstehend'
-                          : 'Auf dem aktuellen Stand',
+                          ? _l10n.einstellungenAusstehend
+                          : _l10n.einstellungenAktuellerStand,
                     ),
                     const SizedBox(height: 16),
                     Wrap(
@@ -1006,17 +982,17 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                         FilledButton.icon(
                           onPressed: _arbeit ? null : _sync,
                           icon: const Icon(Icons.sync),
-                          label: const Text('Jetzt synchronisieren'),
+                          label: Text(_l10n.einstellungenJetztSynchronisieren),
                         ),
                         OutlinedButton.icon(
                           onPressed: _arbeit ? null : _serverPruefen,
                           icon: const Icon(Icons.network_check),
-                          label: const Text('Server prüfen'),
+                          label: Text(_l10n.einstellungenServerPruefen),
                         ),
                         OutlinedButton.icon(
                           onPressed: _arbeit ? null : _serverWechseln,
                           icon: const Icon(Icons.dns_outlined),
-                          label: const Text('Server wechseln'),
+                          label: Text(_l10n.einstellungenServerWechselnKurz),
                         ),
                       ],
                     ),
@@ -1024,13 +1000,11 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                     const Divider(),
                     const SizedBox(height: 16),
                     Text(
-                      'Daten wiederherstellen',
+                      _l10n.einstellungenDatenWiederherstellen,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Holt den vollständigen Stand vom Server auf dieses Gerät, etwa nach einer Neuinstallation. Lokale Einträge mit neuerem Stand bleiben durch die Konfliktregel erhalten.',
-                    ),
+                    Text(_l10n.einstellungenDatenWiederherstellenHinweis),
                     const SizedBox(height: 12),
                     Align(
                       alignment: Alignment.centerLeft,
@@ -1038,21 +1012,23 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                         key: const Key('settings_daten_wiederherstellen'),
                         onPressed: _arbeit ? null : _datenWiederherstellen,
                         icon: const Icon(Icons.cloud_download_outlined),
-                        label: const Text('Daten wiederherstellen'),
+                        label: Text(_l10n.einstellungenDatenWiederherstellen),
                       ),
                     ),
                     const SizedBox(height: 20),
                     const Divider(),
                     const SizedBox(height: 16),
                     Text(
-                      e.hatPasswort ? 'Passwort ändern' : 'Passwort festlegen',
+                      e.hatPasswort
+                          ? _l10n.einstellungenPasswortAendern
+                          : _l10n.einstellungenPasswortFestlegen,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 8),
                     Text(
                       e.hatPasswort
-                          ? 'Zum Ändern musst du dein aktuelles Passwort eingeben. Danach sind alle anderen Sitzungen abgemeldet; dieses Gerät bleibt mit einem frischen Token angemeldet.'
-                          : 'Lege ein VRTX-Passwort fest, mit dem du dich künftig ohne Garmin anmelden kannst. Dein Garmin-Passwort wird dafür nicht verwendet.',
+                          ? _l10n.einstellungenPasswortAendernHinweis
+                          : _l10n.einstellungenPasswortFestlegenHinweis,
                     ),
                     const SizedBox(height: 12),
                     Align(
@@ -1063,8 +1039,8 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                         icon: const Icon(Icons.lock_outline),
                         label: Text(
                           e.hatPasswort
-                              ? 'Passwort ändern'
-                              : 'Passwort festlegen',
+                              ? _l10n.einstellungenPasswortAendern
+                              : _l10n.einstellungenPasswortFestlegen,
                         ),
                       ),
                     ),
@@ -1072,13 +1048,11 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                     const Divider(),
                     const SizedBox(height: 16),
                     Text(
-                      'Daten exportieren',
+                      _l10n.einstellungenDatenExportieren,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Lädt den vollständigen Stand deines Kontos als JSON-Export vom Server. Der Export wird in die Zwischenablage kopiert, damit du ihn in eine Datei einfügen und aufbewahren kannst.',
-                    ),
+                    Text(_l10n.einstellungenDatenExportierenHinweis),
                     const SizedBox(height: 12),
                     Align(
                       alignment: Alignment.centerLeft,
@@ -1086,23 +1060,20 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                         key: const Key('settings_daten_exportieren'),
                         onPressed: _arbeit ? null : _datenExportieren,
                         icon: const Icon(Icons.download_outlined),
-                        label: const Text('Daten exportieren'),
+                        label: Text(_l10n.einstellungenDatenExportieren),
                       ),
                     ),
                     const SizedBox(height: 20),
                     const Divider(),
                     const SizedBox(height: 16),
                     Text(
-                      'Konto löschen',
-                      style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
+                      _l10n.einstellungenKontoLoeschen,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Löscht dein Konto und alle zugehörigen Daten auf dem Server unwiderruflich. Lokale Daten auf diesem Gerät bleiben erhalten. Zur Bestätigung ist dein Passwort nötig.',
-                    ),
+                    Text(_l10n.einstellungenKontoLoeschenHinweis),
                     const SizedBox(height: 12),
                     Align(
                       alignment: Alignment.centerLeft,
@@ -1110,11 +1081,9 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                         key: const Key('settings_konto_loeschen'),
                         onPressed: _arbeit ? null : _kontoLoeschen,
                         icon: const Icon(Icons.delete_forever_outlined),
-                        label: const Text('Konto löschen'),
+                        label: Text(_l10n.einstellungenKontoLoeschen),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: Theme.of(
-                            context,
-                          ).colorScheme.error,
+                          foregroundColor: Theme.of(context).colorScheme.error,
                         ),
                       ),
                     ),
@@ -1124,14 +1093,14 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                       const SizedBox(height: 16),
                       Text(
                         e.hatPasswort
-                            ? 'VRTX-Passwort zur Wiederherstellung ist hinterlegt.'
-                            : 'VRTX-Passwort zur Wiederherstellung festlegen',
+                            ? _l10n
+                                  .einstellungenWiederherstellungPasswortHinterlegt
+                            : _l10n
+                                  .einstellungenWiederherstellungPasswortFestlegen,
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 8),
-                      const Text(
-                        'Damit kannst du dich später ohne Garmin mit E-Mail und einem separaten VRTX-Passwort anmelden. Dein Garmin-Passwort wird dafür nicht verwendet.',
-                      ),
+                      Text(_l10n.einstellungenWiederherstellungPasswortHinweis),
                       if (!e.hatPasswort) ...[
                         const SizedBox(height: 12),
                         TextField(
@@ -1139,9 +1108,9 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                           enabled: !_arbeit,
                           obscureText: true,
                           autofillHints: const [AutofillHints.newPassword],
-                          decoration: const InputDecoration(
-                            labelText: 'Neues VRTX-Passwort',
-                            helperText: 'Mindestens 8 Zeichen.',
+                          decoration: InputDecoration(
+                            labelText: _l10n.einstellungenNeuesVrtxPasswort,
+                            helperText: _l10n.einstellungenMindestens8Zeichen,
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -1149,7 +1118,9 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                           alignment: Alignment.centerLeft,
                           child: FilledButton(
                             onPressed: _arbeit ? null : _passwortSetzen,
-                            child: const Text('VRTX-Passwort speichern'),
+                            child: Text(
+                              _l10n.einstellungenVrtxPasswortSpeichern,
+                            ),
                           ),
                         ),
                       ],
@@ -1166,13 +1137,11 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Lokales Backup',
+                _l10n.einstellungenLokalesBackup,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Sichert alle Daten dieses Geräts als JSON — ohne Konto und ohne Server, auch im reinen Lokalmodus, einschließlich Trainingsplänen, Übungsbibliothek und Einstellungen (ohne Zugangsdaten). Das Backup wird als Datei über das Teilen-Menü angeboten; ohne Teilen-Funktion geht es in die Zwischenablage. Zum Wiederherstellen kopierst du den Dateiinhalt in die Zwischenablage.',
-              ),
+              Text(_l10n.einstellungenLokalesBackupText),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
@@ -1182,15 +1151,13 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                     key: const Key('settings_backup_erstellen'),
                     onPressed: _arbeit ? null : _backupErstellen,
                     icon: const Icon(Icons.backup_outlined),
-                    label: const Text('Backup erstellen'),
+                    label: Text(_l10n.einstellungenBackupErstellen),
                   ),
                   OutlinedButton.icon(
                     key: const Key('settings_backup_wiederherstellen'),
                     onPressed: _arbeit ? null : _backupWiederherstellen,
                     icon: const Icon(Icons.restore_outlined),
-                    label: const Text(
-                      'Backup aus Zwischenablage wiederherstellen',
-                    ),
+                    label: Text(_l10n.einstellungenBackupAusZwischenablage),
                   ),
                 ],
               ),
@@ -1209,13 +1176,11 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
 
   List<Widget> _garminInhalt(BuildContext context, Einstellungen e) {
     return [
-      const Card(
+      Card(
         child: ListTile(
-          leading: Icon(Icons.sync_outlined),
-          title: Text('Live-Sync'),
-          subtitle: Text(
-            'Der Server ruft Garmin alle 10 Minuten ab; die App synchronisiert bei jedem Start, alle 5 Minuten im Vordergrund und beim Nach-unten-Ziehen von Dashboard und Gesundheit.',
-          ),
+          leading: const Icon(Icons.sync_outlined),
+          title: Text(_l10n.einstellungenLiveSync),
+          subtitle: Text(_l10n.einstellungenLiveSyncText),
         ),
       ),
       const SizedBox(height: 16),
@@ -1226,14 +1191,12 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Für eine Garmin-Verbindung wird ein VRTX-Konto benötigt. Die lokale Nutzung bleibt davon unberührt.',
-                    ),
+                    Text(_l10n.einstellungenGarminKontoNoetig),
                     const SizedBox(height: 16),
                     OutlinedButton.icon(
                       onPressed: _arbeit ? null : _kontoHinzufuegen,
                       icon: const Icon(Icons.cloud_outlined),
-                      label: const Text('Zuerst VRTX-Konto einrichten'),
+                      label: Text(_l10n.einstellungenZuerstKontoEinrichten),
                     ),
                   ],
                 )
@@ -1244,7 +1207,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.watch_outlined),
-                      title: const Text('Garmin verbunden'),
+                      title: Text(_l10n.einstellungenGarminVerbundenTitel),
                       subtitle: Text(e.garminEmail),
                     ),
                     const SizedBox(height: 12),
@@ -1255,12 +1218,12 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                         FilledButton.tonalIcon(
                           onPressed: _arbeit ? null : _sync,
                           icon: const Icon(Icons.sync),
-                          label: const Text('Garmin-Daten laden'),
+                          label: Text(_l10n.einstellungenGarminDatenLaden),
                         ),
                         OutlinedButton.icon(
                           onPressed: _arbeit ? null : _garminTrennen,
                           icon: const Icon(Icons.link_off),
-                          label: const Text('Garmin trennen'),
+                          label: Text(_l10n.einstellungenGarminTrennen),
                         ),
                       ],
                     ),
@@ -1269,9 +1232,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      'Verbinde ein Garmin-Konto mit deinem vorhandenen VRTX-Konto. Die Anmeldung nutzt den inoffiziellen Garmin-Login und unterstützt Zwei-Faktor-Authentifizierung.',
-                    ),
+                    Text(_l10n.einstellungenGarminVerbindenText),
                     const SizedBox(height: 16),
                     if (_flowId == null) ...[
                       TextField(
@@ -1279,8 +1240,8 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                         enabled: !_arbeit,
                         keyboardType: TextInputType.emailAddress,
                         autocorrect: false,
-                        decoration: const InputDecoration(
-                          labelText: 'Garmin-E-Mail',
+                        decoration: InputDecoration(
+                          labelText: _l10n.einstellungenGarminEmail,
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -1289,8 +1250,8 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                         enabled: !_arbeit,
                         obscureText: true,
                         autofillHints: const [AutofillHints.password],
-                        decoration: const InputDecoration(
-                          labelText: 'Garmin-Passwort',
+                        decoration: InputDecoration(
+                          labelText: _l10n.einstellungenGarminPasswort,
                         ),
                       ),
                     ] else ...[
@@ -1300,7 +1261,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                         autofocus: true,
                         keyboardType: TextInputType.number,
                         decoration: InputDecoration(
-                          labelText: 'Garmin-Bestätigungscode',
+                          labelText: _l10n.einstellungenGarminBestaetigungscode,
                           helperText: _mfaHinweis,
                           helperMaxLines: 4,
                         ),
@@ -1326,8 +1287,8 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                             : const Icon(Icons.link),
                         label: Text(
                           _flowId == null
-                              ? 'Garmin verbinden'
-                              : 'Code bestätigen',
+                              ? _l10n.einstellungenGarminVerbinden
+                              : _l10n.einstellungenCodeBestaetigen,
                         ),
                       ),
                     ),
@@ -1341,7 +1302,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                                 _mfaCode.clear();
                                 _status = null;
                               }),
-                        child: const Text('Verbindung neu starten'),
+                        child: Text(_l10n.einstellungenVerbindungNeuStarten),
                       ),
                   ],
                 ),
@@ -1366,7 +1327,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
               secondary: schmal
                   ? null
                   : const Icon(Icons.fitness_center_outlined),
-              title: const Text('Trainingserinnerung'),
+              title: Text(_l10n.einstellungenTrainingserinnerung),
               value: e.erinnereTraining,
               onChanged: (an) async {
                 await ref
@@ -1384,8 +1345,8 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: TextFormField(
                   initialValue: e.trainingsZeit,
-                  decoration: const InputDecoration(
-                    labelText: 'Uhrzeit',
+                  decoration: InputDecoration(
+                    labelText: _l10n.einstellungenUhrzeit,
                     hintText: '18:00',
                   ),
                   onChanged: (wert) async {
@@ -1405,10 +1366,8 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
               secondary: schmal
                   ? null
                   : const Icon(Icons.beach_access_outlined),
-              title: const Text('Urlaubsmodus'),
-              subtitle: const Text(
-                'Pausiert den Trainingsplan und alle Erinnerungen.',
-              ),
+              title: Text(_l10n.einstellungenUrlaubsmodus),
+              subtitle: Text(_l10n.einstellungenUrlaubsmodusText),
               value: e.urlaubsModus,
               onChanged: (an) async {
                 await ref
@@ -1423,7 +1382,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
             ),
             SwitchListTile(
               secondary: schmal ? null : const Icon(Icons.water_drop_outlined),
-              title: const Text('Wassererinnerung'),
+              title: Text(_l10n.einstellungenWassererinnerung),
               value: e.erinnereWasser,
               onChanged: (an) async {
                 await ref
@@ -1448,10 +1407,8 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
       Card(
         child: SwitchListTile(
           secondary: schmal ? null : const Icon(Icons.dark_mode_outlined),
-          title: const Text('Dunkles Design'),
-          subtitle: const Text(
-            'Hell und dunkel verwenden dieselben Inhalte und Funktionen.',
-          ),
+          title: Text(_l10n.einstellungenDunklesDesign),
+          subtitle: Text(_l10n.einstellungenDunklesDesignText),
           value: e.dunkel,
           onChanged: (an) => ref
               .read(einstellungenProvider.notifier)
@@ -1473,18 +1430,16 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
           leading: const Icon(Icons.logout),
           title: Text(
             e.authModus == AuthModus.lokal
-                ? 'Lokales Profil verlassen'
-                : 'Abmelden',
+                ? _l10n.einstellungenLokalesProfilVerlassen
+                : _l10n.einstellungenAbmelden,
           ),
-          subtitle: const Text(
-            'Lokale Daten bleiben auf diesem Gerät erhalten.',
-          ),
+          subtitle: Text(_l10n.einstellungenLokaleDatenBleiben),
           onTap: _arbeit ? null : _abmelden,
         ),
       ),
       const SizedBox(height: 24),
       Text(
-        'VRTX Tracker  |  Version $vrtxVersion',
+        _l10n.einstellungenVersionText(vrtxVersion),
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.bodySmall,
       ),
@@ -1504,6 +1459,8 @@ class _KalorienOffsetDialog extends StatefulWidget {
 class _KalorienOffsetDialogState extends State<_KalorienOffsetDialog> {
   late final TextEditingController _controller;
 
+  AppLocalizations get _l10n => AppLocalizations.of(context);
+
   @override
   void initState() {
     super.initState();
@@ -1519,7 +1476,7 @@ class _KalorienOffsetDialogState extends State<_KalorienOffsetDialog> {
   @override
   Widget build(BuildContext context) {
     return VrtxAlertDialog(
-      title: const Text('Kalorien-Offset anpassen'),
+      title: Text(_l10n.einstellungenKalorienOffsetAnpassen),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1529,29 +1486,27 @@ class _KalorienOffsetDialogState extends State<_KalorienOffsetDialog> {
             controller: _controller,
             autofocus: true,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Offset in kcal von -500 bis +500',
-              hintText: 'Leer für den Standard des Trainingsziels',
+            decoration: InputDecoration(
+              labelText: _l10n.einstellungenOffsetLabel,
+              hintText: _l10n.einstellungenOffsetHinweis,
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
-            'Der Offset verändert das Zielbudget, nicht den gemessenen Garmin-Gesamtverbrauch. Das vorhandene Ziel wird um die Differenz angepasst.',
-          ),
+          Text(_l10n.einstellungenOffsetText),
         ],
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop('cancel'),
-          child: const Text('Abbrechen'),
+          child: Text(_l10n.einstellungenAbbrechen),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop('default'),
-          child: const Text('Standard verwenden'),
+          child: Text(_l10n.einstellungenStandardVerwenden),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
-          child: const Text('Speichern'),
+          child: Text(_l10n.einstellungenSpeichern),
         ),
       ],
     );
@@ -1579,6 +1534,7 @@ class _PasswortAendernDialog extends StatefulWidget {
 }
 
 class _PasswortAendernDialogState extends State<_PasswortAendernDialog> {
+  AppLocalizations get _l10n => AppLocalizations.of(context);
   final _aktuell = TextEditingController();
   final _neu = TextEditingController();
   final _wiederholung = TextEditingController();
@@ -1597,11 +1553,11 @@ class _PasswortAendernDialogState extends State<_PasswortAendernDialog> {
     final neu = _neu.text;
     String? fehler;
     if (widget.aktuellesErforderlich && aktuell.isEmpty) {
-      fehler = 'Bitte gib dein aktuelles Passwort ein.';
+      fehler = _l10n.einstellungenAktuellesPasswortFehlt;
     } else if (neu.length < 8) {
-      fehler = 'Das neue Passwort muss mindestens 8 Zeichen lang sein.';
+      fehler = _l10n.einstellungenNeuesPasswortZuKurz;
     } else if (_wiederholung.text != neu) {
-      fehler = 'Die Wiederholung stimmt nicht mit dem neuen Passwort überein.';
+      fehler = _l10n.einstellungenPasswortWiederholungFalsch;
     }
     if (fehler != null) {
       setState(() => _fehler = fehler);
@@ -1615,8 +1571,8 @@ class _PasswortAendernDialogState extends State<_PasswortAendernDialog> {
     return VrtxAlertDialog(
       title: Text(
         widget.aktuellesErforderlich
-            ? 'Passwort ändern'
-            : 'Passwort festlegen',
+            ? _l10n.einstellungenPasswortAendern
+            : _l10n.einstellungenPasswortFestlegen,
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1629,8 +1585,8 @@ class _PasswortAendernDialogState extends State<_PasswortAendernDialog> {
               autofocus: true,
               obscureText: true,
               autofillHints: const [AutofillHints.password],
-              decoration: const InputDecoration(
-                labelText: 'Aktuelles Passwort',
+              decoration: InputDecoration(
+                labelText: _l10n.einstellungenAktuellesPasswort,
               ),
             ),
             const SizedBox(height: 12),
@@ -1641,9 +1597,9 @@ class _PasswortAendernDialogState extends State<_PasswortAendernDialog> {
             autofocus: !widget.aktuellesErforderlich,
             obscureText: true,
             autofillHints: const [AutofillHints.newPassword],
-            decoration: const InputDecoration(
-              labelText: 'Neues Passwort',
-              helperText: 'Mindestens 8 Zeichen.',
+            decoration: InputDecoration(
+              labelText: _l10n.einstellungenNeuesPasswort,
+              helperText: _l10n.einstellungenMindestens8Zeichen,
             ),
           ),
           const SizedBox(height: 12),
@@ -1652,8 +1608,8 @@ class _PasswortAendernDialogState extends State<_PasswortAendernDialog> {
             controller: _wiederholung,
             obscureText: true,
             autofillHints: const [AutofillHints.newPassword],
-            decoration: const InputDecoration(
-              labelText: 'Neues Passwort wiederholen',
+            decoration: InputDecoration(
+              labelText: _l10n.einstellungenNeuesPasswortWiederholen,
             ),
             onSubmitted: (_) => _uebernehmen(),
           ),
@@ -1669,14 +1625,14 @@ class _PasswortAendernDialogState extends State<_PasswortAendernDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Abbrechen'),
+          child: Text(_l10n.einstellungenAbbrechen),
         ),
         FilledButton(
           onPressed: _uebernehmen,
           child: Text(
             widget.aktuellesErforderlich
-                ? 'Passwort ändern'
-                : 'Passwort festlegen',
+                ? _l10n.einstellungenPasswortAendern
+                : _l10n.einstellungenPasswortFestlegen,
           ),
         ),
       ],
@@ -1695,6 +1651,7 @@ class _KontoLoeschenDialog extends StatefulWidget {
 }
 
 class _KontoLoeschenDialogState extends State<_KontoLoeschenDialog> {
+  AppLocalizations get _l10n => AppLocalizations.of(context);
   final _passwort = TextEditingController();
   String? _fehler;
 
@@ -1706,9 +1663,7 @@ class _KontoLoeschenDialogState extends State<_KontoLoeschenDialog> {
 
   void _uebernehmen() {
     if (_passwort.text.isEmpty) {
-      setState(
-        () => _fehler = 'Bitte gib dein Passwort zur Bestätigung ein.',
-      );
+      setState(() => _fehler = _l10n.einstellungenPasswortBestaetigungFehlt);
       return;
     }
     Navigator.of(context).pop(_passwort.text);
@@ -1717,14 +1672,12 @@ class _KontoLoeschenDialogState extends State<_KontoLoeschenDialog> {
   @override
   Widget build(BuildContext context) {
     return VrtxAlertDialog(
-      title: const Text('Konto endgültig löschen?'),
+      title: Text(_l10n.einstellungenKontoEndgueltigLoeschenFrage),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Bestätige die Löschung mit deinem Passwort. Danach sind dein Konto und alle Serverdaten unwiderruflich gelöscht; lokale Daten auf diesem Gerät bleiben erhalten.',
-          ),
+          Text(_l10n.einstellungenKontoEndgueltigLoeschenText),
           const SizedBox(height: 16),
           TextField(
             key: const Key('settings_konto_loeschen_passwort'),
@@ -1732,7 +1685,7 @@ class _KontoLoeschenDialogState extends State<_KontoLoeschenDialog> {
             autofocus: true,
             obscureText: true,
             autofillHints: const [AutofillHints.password],
-            decoration: const InputDecoration(labelText: 'Passwort'),
+            decoration: InputDecoration(labelText: _l10n.einstellungenPasswort),
             onSubmitted: (_) => _uebernehmen(),
           ),
           if (_fehler != null) ...[
@@ -1747,11 +1700,11 @@ class _KontoLoeschenDialogState extends State<_KontoLoeschenDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Abbrechen'),
+          child: Text(_l10n.einstellungenAbbrechen),
         ),
         FilledButton(
           onPressed: _uebernehmen,
-          child: const Text('Konto endgültig löschen'),
+          child: Text(_l10n.einstellungenKontoEndgueltigLoeschen),
         ),
       ],
     );

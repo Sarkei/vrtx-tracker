@@ -1,1 +1,2047 @@
-{"@@locale":"de","@grussOhneName":{"description":"Ersatztext in der Start-Begruessung, wenn kein Anzeigename gesetzt ist: 'Guten Morgen, schoen, dass du da bist.'"},"@navErnaehrungKurz":{"description":"Kurzbeschriftung des Ernaehrungs-Tabs in der unteren Navigation bei schmalen Bildschirmen"},"einstellungenDarstellung":"Darstellung","einstellungenErinnerungen":"Erinnerungen und Pausen","einstellungenFunktionen":"Funktionen und Grenzen","einstellungenGarmin":"Garmin und Datenquellen","einstellungenKonto":"Konto und Synchronisation","einstellungenOeffnen":"Einstellungen öffnen","einstellungenProfil":"Profil und Ziele","einstellungenSitzung":"Sitzung und Info","einstellungenTitel":"Einstellungen","ernaehrungEssenErfassen":"Essen erfassen","ernaehrungNaechsterTag":"Nächster Tag","ernaehrungVorherigerTag":"Vorheriger Tag","ernaehrungZuHeuteSpringen":"Zu heute springen","grussAbend":"Guten Abend","grussMorgen":"Guten Morgen","grussOhneName":"schön, dass du da bist","grussTag":"Guten Tag","navErnaehrung":"Ernährung","navErnaehrungKurz":"Essen","navStart":"Start","navStatistiken":"Statistiken","navTraining":"Training","navVital":"Vital","startLetzteAktivitaet":"Letzte Aktivität","trainingCardio":"Cardio","trainingFortsetzen":"Training fortsetzen","trainingKraft":"Kraft","trainingNeueVorlage":"Neue Vorlage","trainingPlanErzeugen":"Plan erzeugen","trainingStarten":"Training starten","stravaTitel":"Strava","stravaBeschreibung":"Lade aufgezeichnete Aktivitäten und Routen zu Strava hoch.","stravaVerbinden":"Mit Strava verbinden","stravaTrennen":"Verbindung trennen","stravaVerbunden":"Verbunden","stravaNichtVerbunden":"Nicht verbunden","stravaLinkKopiert":"Strava-Link in die Zwischenablage kopiert. Öffne ihn im Browser und erlaube die Verbindung; aktualisiere danach hier den Status.","stravaStatusAktualisieren":"Status aktualisieren","stravaHochladen":"Zu Strava hochladen","stravaUploadErfolg":"Upload an Strava übermittelt.","stravaUploadFehler":"Strava-Upload fehlgeschlagen","stravaTrennenFrage":"Die gespeicherten Strava-Zugangsdaten werden vom Server gelöscht. Bereits hochgeladene Aktivitäten bleiben bei Strava bestehen.","stravaGetrennt":"Die Strava-Verbindung wurde getrennt.","healthConnectTitel":"Health Connect","healthConnectBeschreibung":"Health Connect ergänzt fehlende Gesundheitswerte (Schritte, Schlaf, Herzfrequenz, Gewicht) auf diesem Gerät. Garmin bleibt die führende Quelle: Health Connect füllt nur Werte, die Garmin für einen Tag nicht liefert.","healthConnectNichtVerfuegbar":"Health Connect ist auf diesem Gerät nicht verfügbar.","healthConnectBerechtigungFehlt":"Berechtigung nicht erteilt. Health Connect füllt keine Werte.","healthConnectAktiv":"Verbunden. Fehlende Werte werden beim Gesundheits-Sync ergänzt.","healthConnectBerechtigungAnfragen":"Berechtigung anfragen","healthConnectJetztSync":"Jetzt synchronisieren","healthConnectSyncFertig":"Health Connect: {anzahl} Tage ergänzt.","healthConnectSyncKeine":"Health Connect: Keine fehlenden Werte gefunden.","@healthConnectSyncFertig":{"description":"Ergebnismeldung nach einem Health-Connect-Sync","placeholders":{"anzahl":{"type":"int"}}},"gewichtsverlaufTitel":"Gewichtsverlauf","gewichtsverlaufBeschreibung":"Ausschließlich eigene Körperdaten aus KoerperLogs. Fehlende Messtage werden nicht interpoliert und keine Garmin-Werte angenommen.","gewichtsverlaufMonate":"12 Monate","gewichtsverlaufTage":"{anzahl} Tage","@gewichtsverlaufTage":{"placeholders":{"anzahl":{"type":"int"}}},"statistikEinbezogeneSaetze":"Einbezogene Sätze","statistikAusgeschlosseneSaetze":"Ausgeschlossene Sätze","trainingslastTitel":"Trainingslast (Volumen)","trainingslastBeschreibung":"Summe aus Gewicht × Wiederholungen erledigter lokaler Sätze. Offene Sätze sowie fehlende oder unplausible Angaben sind ausgeschlossen. Kein Garmin-Wert.","trainingslastFormelLabel":"Formel","trainingslastFormelWert":"Gewicht in kg × Wiederholungen","trainingslastAusschlussLabel":"Ausschluss","trainingslastAusschlussWert":"Nur erledigte Sätze mit Gewicht über 0 kg und Wiederholungen über 0.","trainingslastFehler":"Die Trainingslast konnte nicht geladen werden. Die lokalen Trainingsdaten bleiben erhalten. Öffne die Statistiken erneut, um es zu versuchen.","prHistorieTitel":"PR-Historie pro Übung","prHistorieBeschreibung":"Bestes geschätztes 1RM (Epley) je Trainingstag aus erledigten Sätzen. Nur Sätze mit Gewicht und 1 bis 20 Wiederholungen zählen.","prHistorieLeer":"Noch keine gültigen Kraftsätze gespeichert. Sobald du Sätze mit Gewicht und Wiederholungen abschließt, erscheint hier der Verlauf deiner Bestleistungen.","prHistorieVerlaufTitel":"PR-Verlauf: {uebung}","@prHistorieVerlaufTitel":{"placeholders":{"uebung":{"type":"String"}}},"prHistorieBestleistungLabel":"Bestleistung (PR, e1RM)","prHistorieWertAm":"{gewicht} am {datum}","@prHistorieWertAm":{"placeholders":{"gewicht":{"type":"String"},"datum":{"type":"String"}}},"prHistorieSchwersterSatzLabel":"Schwerster Satz","prHistoriePrText":"Bestleistung (PR): {gewicht} kg e1RM am {datum}","@prHistoriePrText":{"placeholders":{"gewicht":{"type":"String"},"datum":{"type":"String"}}},"prHistorieSchwersterAnhang":" · Schwerster Satz: {gewicht} kg","@prHistorieSchwersterAnhang":{"placeholders":{"gewicht":{"type":"String"}}},"prHistorieFehler":"Die PR-Historie konnte nicht geladen werden. Die lokalen Trainingsdaten bleiben erhalten. Öffne die Statistiken erneut, um es zu versuchen."}
+{
+  "@@locale": "de",
+  "@grussOhneName": {
+    "description": "Ersatztext in der Start-Begruessung, wenn kein Anzeigename gesetzt ist: 'Guten Morgen, schoen, dass du da bist.'"
+  },
+  "@navErnaehrungKurz": {
+    "description": "Kurzbeschriftung des Ernaehrungs-Tabs in der unteren Navigation bei schmalen Bildschirmen"
+  },
+  "einstellungenDarstellung": "Darstellung",
+  "einstellungenErinnerungen": "Erinnerungen und Pausen",
+  "einstellungenFunktionen": "Funktionen und Grenzen",
+  "einstellungenGarmin": "Garmin und Datenquellen",
+  "einstellungenKonto": "Konto und Synchronisation",
+  "einstellungenOeffnen": "Einstellungen öffnen",
+  "einstellungenProfil": "Profil und Ziele",
+  "einstellungenSitzung": "Sitzung und Info",
+  "einstellungenTitel": "Einstellungen",
+  "ernaehrungEssenErfassen": "Essen erfassen",
+  "ernaehrungNaechsterTag": "Nächster Tag",
+  "ernaehrungVorherigerTag": "Vorheriger Tag",
+  "ernaehrungZuHeuteSpringen": "Zu heute springen",
+  "grussAbend": "Guten Abend",
+  "grussMorgen": "Guten Morgen",
+  "grussOhneName": "schön, dass du da bist",
+  "grussTag": "Guten Tag",
+  "navErnaehrung": "Ernährung",
+  "navErnaehrungKurz": "Essen",
+  "navStart": "Start",
+  "navStatistiken": "Statistiken",
+  "navTraining": "Training",
+  "navVital": "Vital",
+  "startLetzteAktivitaet": "Letzte Aktivität",
+  "trainingCardio": "Cardio",
+  "trainingFortsetzen": "Training fortsetzen",
+  "trainingKraft": "Kraft",
+  "trainingNeueVorlage": "Neue Vorlage",
+  "trainingPlanErzeugen": "Plan erzeugen",
+  "trainingStarten": "Training starten",
+  "stravaTitel": "Strava",
+  "stravaBeschreibung": "Lade aufgezeichnete Aktivitäten und Routen zu Strava hoch.",
+  "stravaVerbinden": "Mit Strava verbinden",
+  "stravaTrennen": "Verbindung trennen",
+  "stravaVerbunden": "Verbunden",
+  "stravaNichtVerbunden": "Nicht verbunden",
+  "stravaLinkKopiert": "Strava-Link in die Zwischenablage kopiert. Öffne ihn im Browser und erlaube die Verbindung; aktualisiere danach hier den Status.",
+  "stravaStatusAktualisieren": "Status aktualisieren",
+  "stravaHochladen": "Zu Strava hochladen",
+  "stravaUploadErfolg": "Upload an Strava übermittelt.",
+  "stravaUploadFehler": "Strava-Upload fehlgeschlagen",
+  "stravaTrennenFrage": "Die gespeicherten Strava-Zugangsdaten werden vom Server gelöscht. Bereits hochgeladene Aktivitäten bleiben bei Strava bestehen.",
+  "stravaGetrennt": "Die Strava-Verbindung wurde getrennt.",
+  "healthConnectTitel": "Health Connect",
+  "healthConnectBeschreibung": "Health Connect ergänzt fehlende Gesundheitswerte (Schritte, Schlaf, Herzfrequenz, Gewicht) auf diesem Gerät. Garmin bleibt die führende Quelle: Health Connect füllt nur Werte, die Garmin für einen Tag nicht liefert.",
+  "healthConnectNichtVerfuegbar": "Health Connect ist auf diesem Gerät nicht verfügbar.",
+  "healthConnectBerechtigungFehlt": "Berechtigung nicht erteilt. Health Connect füllt keine Werte.",
+  "healthConnectAktiv": "Verbunden. Fehlende Werte werden beim Gesundheits-Sync ergänzt.",
+  "healthConnectBerechtigungAnfragen": "Berechtigung anfragen",
+  "healthConnectJetztSync": "Jetzt synchronisieren",
+  "healthConnectSyncFertig": "Health Connect: {anzahl} Tage ergänzt.",
+  "healthConnectSyncKeine": "Health Connect: Keine fehlenden Werte gefunden.",
+  "@healthConnectSyncFertig": {
+    "description": "Ergebnismeldung nach einem Health-Connect-Sync",
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "gewichtsverlaufTitel": "Gewichtsverlauf",
+  "gewichtsverlaufBeschreibung": "Ausschließlich eigene Körperdaten aus KoerperLogs. Fehlende Messtage werden nicht interpoliert und keine Garmin-Werte angenommen.",
+  "gewichtsverlaufMonate": "12 Monate",
+  "gewichtsverlaufTage": "{anzahl} Tage",
+  "@gewichtsverlaufTage": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "statistikEinbezogeneSaetze": "Einbezogene Sätze",
+  "statistikAusgeschlosseneSaetze": "Ausgeschlossene Sätze",
+  "trainingslastTitel": "Trainingslast (Volumen)",
+  "trainingslastBeschreibung": "Summe aus Gewicht × Wiederholungen erledigter lokaler Sätze. Offene Sätze sowie fehlende oder unplausible Angaben sind ausgeschlossen. Kein Garmin-Wert.",
+  "trainingslastFormelLabel": "Formel",
+  "trainingslastFormelWert": "Gewicht in kg × Wiederholungen",
+  "trainingslastAusschlussLabel": "Ausschluss",
+  "trainingslastAusschlussWert": "Nur erledigte Sätze mit Gewicht über 0 kg und Wiederholungen über 0.",
+  "trainingslastFehler": "Die Trainingslast konnte nicht geladen werden. Die lokalen Trainingsdaten bleiben erhalten. Öffne die Statistiken erneut, um es zu versuchen.",
+  "prHistorieTitel": "PR-Historie pro Übung",
+  "prHistorieBeschreibung": "Bestes geschätztes 1RM (Epley) je Trainingstag aus erledigten Sätzen. Nur Sätze mit Gewicht und 1 bis 20 Wiederholungen zählen.",
+  "prHistorieLeer": "Noch keine gültigen Kraftsätze gespeichert. Sobald du Sätze mit Gewicht und Wiederholungen abschließt, erscheint hier der Verlauf deiner Bestleistungen.",
+  "prHistorieVerlaufTitel": "PR-Verlauf: {uebung}",
+  "@prHistorieVerlaufTitel": {
+    "placeholders": {
+      "uebung": {
+        "type": "String"
+      }
+    }
+  },
+  "prHistorieBestleistungLabel": "Bestleistung (PR, e1RM)",
+  "prHistorieWertAm": "{gewicht} am {datum}",
+  "@prHistorieWertAm": {
+    "placeholders": {
+      "gewicht": {
+        "type": "String"
+      },
+      "datum": {
+        "type": "String"
+      }
+    }
+  },
+  "prHistorieSchwersterSatzLabel": "Schwerster Satz",
+  "prHistoriePrText": "Bestleistung (PR): {gewicht} kg e1RM am {datum}",
+  "@prHistoriePrText": {
+    "placeholders": {
+      "gewicht": {
+        "type": "String"
+      },
+      "datum": {
+        "type": "String"
+      }
+    }
+  },
+  "prHistorieSchwersterAnhang": " · Schwerster Satz: {gewicht} kg",
+  "@prHistorieSchwersterAnhang": {
+    "placeholders": {
+      "gewicht": {
+        "type": "String"
+      }
+    }
+  },
+  "prHistorieFehler": "Die PR-Historie konnte nicht geladen werden. Die lokalen Trainingsdaten bleiben erhalten. Öffne die Statistiken erneut, um es zu versuchen.",
+  "einstellungenAbbrechen": "Abbrechen",
+  "einstellungenWiederherstellen": "Wiederherstellen",
+  "einstellungenTrennen": "Trennen",
+  "einstellungenServerNichtErreichbar": "Server nicht erreichbar.",
+  "einstellungenAktionFehlgeschlagen": "Die Aktion konnte nicht abgeschlossen werden. Bitte versuche es erneut.",
+  "einstellungenSyncKontoNoetig": "Für die Synchronisation wird ein VRTX-Konto benötigt.",
+  "einstellungenSyncLokalErfolg": "Lokale Daten und Profil wurden synchronisiert.",
+  "einstellungenSyncGarminFehlgeschlagen": "{lokal} Die Garmin-Synchronisation ist technisch fehlgeschlagen: {fehler}",
+  "@einstellungenSyncGarminFehlgeschlagen": {
+    "placeholders": {
+      "lokal": {
+        "type": "String"
+      },
+      "fehler": {
+        "type": "String"
+      }
+    }
+  },
+  "einstellungenDatenWiederherstellenFrage": "Daten wiederherstellen?",
+  "einstellungenDatenWiederherstellenText": "Der vollständige Stand deines Kontos wird vom Server geholt und lokal eingespielt. Lokale Einträge mit neuerem Stand bleiben erhalten: Es gewinnt immer der jeweils neueste Stand, und lokale Löschungen werden nicht durch ältere Serverdaten rückgängig gemacht.",
+  "einstellungenWiederherstellungKontoNoetig": "Für die Wiederherstellung wird ein VRTX-Konto benötigt.",
+  "einstellungenWiederherstellungFertig": "Wiederherstellung abgeschlossen: {zusammenfassung}",
+  "@einstellungenWiederherstellungFertig": {
+    "placeholders": {
+      "zusammenfassung": {
+        "type": "String"
+      }
+    }
+  },
+  "einstellungenBackupErstelltGeteilt": "Backup erstellt ({anzahl} Datensätze, {groesse} KB) und zum Teilen geöffnet. Speichere die Datei an einem sicheren Ort.",
+  "@einstellungenBackupErstelltGeteilt": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      },
+      "groesse": {
+        "type": "String"
+      }
+    }
+  },
+  "einstellungenBackupErstelltKopiert": "Backup erstellt und in die Zwischenablage kopiert ({anzahl} Datensätze, {groesse} KB). Füge den Inhalt in eine Textdatei ein und bewahre sie auf, um das Backup zu sichern.",
+  "@einstellungenBackupErstelltKopiert": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      },
+      "groesse": {
+        "type": "String"
+      }
+    }
+  },
+  "einstellungenBackupWiederherstellenFrage": "Backup wiederherstellen?",
+  "einstellungenBackupWiederherstellenText": "Das Backup wird aus der Zwischenablage gelesen und lokal eingespielt. Kopiere vorher den vollständigen Inhalt deiner Backup-Datei in die Zwischenablage. Es gilt dieselbe Konfliktregel wie bei der Server-Wiederherstellung: Neuere lokale Einträge werden durch ein älteres Backup nicht überschrieben, und lokale Löschungen werden nicht rückgängig gemacht.",
+  "einstellungenZwischenablageLeer": "Die Zwischenablage ist leer. Kopiere zuerst den vollständigen Inhalt deiner Backup-Datei.",
+  "einstellungenBackupWiederhergestellt": "Backup wiederhergestellt: {zusammenfassung}",
+  "@einstellungenBackupWiederhergestellt": {
+    "placeholders": {
+      "zusammenfassung": {
+        "type": "String"
+      }
+    }
+  },
+  "einstellungenServerErreichbar": "Der konfigurierte VRTX-Server ist erreichbar.",
+  "einstellungenGarminVerbunden": "Garmin wurde verbunden.",
+  "einstellungenGarminSyncNichtVerfuegbar": "{verbunden} Die Synchronisation ist derzeit nicht verfügbar.",
+  "@einstellungenGarminSyncNichtVerfuegbar": {
+    "placeholders": {
+      "verbunden": {
+        "type": "String"
+      }
+    }
+  },
+  "einstellungenGarminDatenUnvollstaendig": "{verbunden} Die Datenübernahme ist unvollständig. {meldung}",
+  "@einstellungenGarminDatenUnvollstaendig": {
+    "placeholders": {
+      "verbunden": {
+        "type": "String"
+      },
+      "meldung": {
+        "type": "String"
+      }
+    }
+  },
+  "einstellungenGarminSyncFehlgeschlagen": "{verbunden} Die Synchronisation ist technisch fehlgeschlagen: {fehler}",
+  "@einstellungenGarminSyncFehlgeschlagen": {
+    "placeholders": {
+      "verbunden": {
+        "type": "String"
+      },
+      "fehler": {
+        "type": "String"
+      }
+    }
+  },
+  "einstellungenGarminZugangsdatenFehlen": "Bitte gib Garmin-E-Mail und Passwort ein.",
+  "einstellungenMfaStartFehlgeschlagen": "Der Bestätigungscode konnte nicht gestartet werden.",
+  "einstellungenMfaCodeEingeben": "Bitte gib jetzt den Bestätigungscode ein.",
+  "einstellungenGarminAnmeldungAbgelehnt": "Garmin-Anmeldung abgelehnt.",
+  "einstellungenMfaCodeFehlt": "Bitte gib den Bestätigungscode ein.",
+  "einstellungenMfaCodeAbgelehnt": "Code abgelehnt.",
+  "einstellungenGarminTrennenFrage": "Garmin trennen?",
+  "einstellungenGarminTrennenText": "Die Verbindung und serverseitigen Garmin-Zugangsdaten werden entfernt. Lokale Trainings- und Gesundheitsdaten bleiben erhalten.",
+  "einstellungenGarminGetrennt": "Garmin wurde getrennt. Lokale Daten bleiben erhalten.",
+  "einstellungenPasswortZuKurz": "Das VRTX-Passwort muss mindestens 8 Zeichen lang sein.",
+  "einstellungenPasswortHinterlegt": "Das VRTX-Passwort wurde für künftige Anmeldungen hinterlegt.",
+  "einstellungenPasswortAendernKontoNoetig": "Zum Ändern des Passworts wird ein VRTX-Konto benötigt.",
+  "einstellungenPasswortAktuellFalsch": "Das aktuelle Passwort ist falsch. Das Passwort wurde nicht geändert.",
+  "einstellungenPasswortGeaendert": "Dein Passwort wurde geändert. Alle anderen Sitzungen wurden abgemeldet.",
+  "einstellungenExportKontoNoetig": "Für den Export wird ein VRTX-Konto benötigt.",
+  "einstellungenExportGeteilt": "Export {dateiname} wurde erstellt und zum Teilen geöffnet. Speichere die Datei, um den Export aufzubewahren.",
+  "@einstellungenExportGeteilt": {
+    "placeholders": {
+      "dateiname": {
+        "type": "String"
+      }
+    }
+  },
+  "einstellungenExportKopiert": "Export {dateiname} wurde erstellt und in die Zwischenablage kopiert. Füge den Inhalt in eine Textdatei ein und speichere sie unter diesem Namen, um den Export aufzubewahren.",
+  "@einstellungenExportKopiert": {
+    "placeholders": {
+      "dateiname": {
+        "type": "String"
+      }
+    }
+  },
+  "einstellungenStravaKontoNoetig": "Für die Strava-Verbindung wird ein VRTX-Konto benötigt.",
+  "einstellungenStravaLinkFehlt": "Der Server hat keinen Strava-Link geliefert.",
+  "einstellungenKontoLoeschenFrage": "Konto löschen?",
+  "einstellungenKontoLoeschenText": "Alle Daten deines Kontos auf dem Server werden unwiderruflich gelöscht, einschließlich Profil, Trainings-, Ernährungs- und Gesundheitsdaten sowie der Garmin-Verknüpfung. Das lässt sich nicht rückgängig machen. Lokale Daten auf diesem Gerät bleiben erhalten. Lade vorher einen Export herunter, wenn du deine Daten aufbewahren willst.",
+  "einstellungenWeiter": "Weiter",
+  "einstellungenLoeschenKontoNoetig": "Zum Löschen wird ein VRTX-Konto benötigt.",
+  "einstellungenPasswortFalschKontoNichtGeloescht": "Das Passwort ist falsch. Das Konto wurde nicht gelöscht.",
+  "einstellungenKontoGeloescht": "Dein Konto wurde auf dem Server gelöscht.",
+  "einstellungenAbmeldenFrage": "Anmeldung beenden?",
+  "einstellungenAbmeldenText": "Du gelangst zurück zum Start. Lokale Daten und Profile bleiben auf diesem Gerät erhalten und werden nicht zwischen Konten vermischt.",
+  "einstellungenAbmelden": "Abmelden",
+  "einstellungenKontoHinzufuegenFrage": "VRTX-Konto hinzufügen?",
+  "einstellungenKontoHinzufuegenText": "Deine lokalen Daten bleiben auf diesem Gerät erhalten. Sie werden nicht automatisch in das neue Konto übertragen. Nach der Anmeldung verwendet das Konto eine eigene Datenbank.",
+  "einstellungenZurAnmeldung": "Zur Anmeldung",
+  "einstellungenServerWechseln": "VRTX-Server wechseln",
+  "einstellungenServerWechselnText": "Nach dem Wechsel ist eine neue Anmeldung auf dem anderen Server erforderlich.",
+  "einstellungenServerAdresse": "Server-Adresse",
+  "einstellungenWechselnUndNeuAnmelden": "Wechseln und neu anmelden",
+  "einstellungenGruppeProfilBeschreibung": "Ziele, Körperdaten und Onboarding",
+  "einstellungenGruppeKontoBeschreibung": "Anmeldung, Server und Datenaustausch",
+  "einstellungenGruppeGarminBeschreibung": "Verbindung und optionale Gesundheitsdaten",
+  "einstellungenGruppeFunktionenBeschreibung": "Routing, Sprachausgabe und Plattformhinweise",
+  "einstellungenGruppeErinnerungenBeschreibung": "Training, Wasser und Urlaubsmodus",
+  "einstellungenGruppeDarstellungBeschreibung": "Hell oder dunkel und Akzentfarbe",
+  "einstellungenGruppeSitzungBeschreibung": "Abmelden und App-Information",
+  "einstellungenOffsetUngueltig": "Der Offset muss eine ganze Zahl zwischen -500 und +500 kcal sein.",
+  "einstellungenOffsetAktualisiert": "Kalorien-Offset und Zielbudget wurden aktualisiert.",
+  "einstellungenHauptziel": "Hauptziel",
+  "einstellungenZielAllgemein": "Allgemein fitter werden",
+  "einstellungenErfahrung": "Erfahrung",
+  "einstellungenTrainingstage": "Trainingstage",
+  "einstellungenProWoche": "{anzahl} pro Woche",
+  "@einstellungenProWoche": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "einstellungenKalorienziel": "Kalorienziel",
+  "einstellungenKcalProTag": "{anzahl} kcal pro Tag",
+  "@einstellungenKcalProTag": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "einstellungenZielOffset": "Ziel-Offset",
+  "einstellungenKcalWert": "{wert} kcal",
+  "@einstellungenKcalWert": {
+    "placeholders": {
+      "wert": {
+        "type": "int"
+      }
+    }
+  },
+  "einstellungenOffsetStandardSuffix": " (Standard des Ziels)",
+  "einstellungenOffsetEigeneAngabeSuffix": " (eigene Angabe)",
+  "einstellungenKalorienGrundlage": "Kalorien-Grundlage",
+  "einstellungenGarminVerbrauch": "Garmin-Verbrauch Ø {wert} kcal",
+  "@einstellungenGarminVerbrauch": {
+    "placeholders": {
+      "wert": {
+        "type": "int"
+      }
+    }
+  },
+  "einstellungenSchaetzungMifflin": "Schätzung (Mifflin-St Jeor)",
+  "einstellungenErnaehrungsstil": "Ernährungsstil",
+  "einstellungenKoerperdaten": "Körperdaten",
+  "einstellungenKoerperdatenWerte": "{gewicht} kg  |  {groesse} cm  |  {alter} Jahre",
+  "@einstellungenKoerperdatenWerte": {
+    "placeholders": {
+      "gewicht": {
+        "type": "String"
+      },
+      "groesse": {
+        "type": "String"
+      },
+      "alter": {
+        "type": "int"
+      }
+    }
+  },
+  "einstellungenProfilBearbeiten": "Profil und Onboarding bearbeiten",
+  "einstellungenKalorienOffsetAnpassen": "Kalorien-Offset anpassen",
+  "einstellungenNurLokal": "Nur lokale Nutzung",
+  "einstellungenNurLokalText": "Kein Konto, kein Server und keine Netzwerkverbindung erforderlich.",
+  "einstellungenNurLokalHinweis": "Wenn du später ein Konto hinzufügst, bleibt die lokale Datenbank erhalten. Sie wird nicht automatisch in ein Konto übertragen oder mit anderen Konten vermischt.",
+  "einstellungenKontoHinzufuegen": "Konto hinzufügen",
+  "einstellungenKontoart": "Kontoart",
+  "einstellungenEmail": "E-Mail",
+  "einstellungenNichtVerfuegbar": "Nicht verfügbar",
+  "einstellungenServer": "Server",
+  "einstellungenProfilSync": "Profil-Sync",
+  "einstellungenAusstehend": "Ausstehend",
+  "einstellungenAktuellerStand": "Auf dem aktuellen Stand",
+  "einstellungenJetztSynchronisieren": "Jetzt synchronisieren",
+  "einstellungenServerPruefen": "Server prüfen",
+  "einstellungenServerWechselnKurz": "Server wechseln",
+  "einstellungenDatenWiederherstellen": "Daten wiederherstellen",
+  "einstellungenDatenWiederherstellenHinweis": "Holt den vollständigen Stand vom Server auf dieses Gerät, etwa nach einer Neuinstallation. Lokale Einträge mit neuerem Stand bleiben durch die Konfliktregel erhalten.",
+  "einstellungenPasswortAendern": "Passwort ändern",
+  "einstellungenPasswortFestlegen": "Passwort festlegen",
+  "einstellungenPasswortAendernHinweis": "Zum Ändern musst du dein aktuelles Passwort eingeben. Danach sind alle anderen Sitzungen abgemeldet; dieses Gerät bleibt mit einem frischen Token angemeldet.",
+  "einstellungenPasswortFestlegenHinweis": "Lege ein VRTX-Passwort fest, mit dem du dich künftig ohne Garmin anmelden kannst. Dein Garmin-Passwort wird dafür nicht verwendet.",
+  "einstellungenDatenExportieren": "Daten exportieren",
+  "einstellungenDatenExportierenHinweis": "Lädt den vollständigen Stand deines Kontos als JSON-Export vom Server. Der Export wird in die Zwischenablage kopiert, damit du ihn in eine Datei einfügen und aufbewahren kannst.",
+  "einstellungenKontoLoeschen": "Konto löschen",
+  "einstellungenKontoLoeschenHinweis": "Löscht dein Konto und alle zugehörigen Daten auf dem Server unwiderruflich. Lokale Daten auf diesem Gerät bleiben erhalten. Zur Bestätigung ist dein Passwort nötig.",
+  "einstellungenWiederherstellungPasswortHinterlegt": "VRTX-Passwort zur Wiederherstellung ist hinterlegt.",
+  "einstellungenWiederherstellungPasswortFestlegen": "VRTX-Passwort zur Wiederherstellung festlegen",
+  "einstellungenWiederherstellungPasswortHinweis": "Damit kannst du dich später ohne Garmin mit E-Mail und einem separaten VRTX-Passwort anmelden. Dein Garmin-Passwort wird dafür nicht verwendet.",
+  "einstellungenNeuesVrtxPasswort": "Neues VRTX-Passwort",
+  "einstellungenMindestens8Zeichen": "Mindestens 8 Zeichen.",
+  "einstellungenVrtxPasswortSpeichern": "VRTX-Passwort speichern",
+  "einstellungenLokalesBackup": "Lokales Backup",
+  "einstellungenLokalesBackupText": "Sichert alle Daten dieses Geräts als JSON — ohne Konto und ohne Server, auch im reinen Lokalmodus, einschließlich Trainingsplänen, Übungsbibliothek und Einstellungen (ohne Zugangsdaten). Das Backup wird als Datei über das Teilen-Menü angeboten; ohne Teilen-Funktion geht es in die Zwischenablage. Zum Wiederherstellen kopierst du den Dateiinhalt in die Zwischenablage.",
+  "einstellungenBackupErstellen": "Backup erstellen",
+  "einstellungenBackupAusZwischenablage": "Backup aus Zwischenablage wiederherstellen",
+  "einstellungenLiveSync": "Live-Sync",
+  "einstellungenLiveSyncText": "Der Server ruft Garmin alle 10 Minuten ab; die App synchronisiert bei jedem Start, alle 5 Minuten im Vordergrund und beim Nach-unten-Ziehen von Dashboard und Gesundheit.",
+  "einstellungenGarminKontoNoetig": "Für eine Garmin-Verbindung wird ein VRTX-Konto benötigt. Die lokale Nutzung bleibt davon unberührt.",
+  "einstellungenZuerstKontoEinrichten": "Zuerst VRTX-Konto einrichten",
+  "einstellungenGarminVerbundenTitel": "Garmin verbunden",
+  "einstellungenGarminDatenLaden": "Garmin-Daten laden",
+  "einstellungenGarminTrennen": "Garmin trennen",
+  "einstellungenGarminVerbindenText": "Verbinde ein Garmin-Konto mit deinem vorhandenen VRTX-Konto. Die Anmeldung nutzt den inoffiziellen Garmin-Login und unterstützt Zwei-Faktor-Authentifizierung.",
+  "einstellungenGarminEmail": "Garmin-E-Mail",
+  "einstellungenGarminPasswort": "Garmin-Passwort",
+  "einstellungenGarminBestaetigungscode": "Garmin-Bestätigungscode",
+  "einstellungenGarminVerbinden": "Garmin verbinden",
+  "einstellungenCodeBestaetigen": "Code bestätigen",
+  "einstellungenVerbindungNeuStarten": "Verbindung neu starten",
+  "einstellungenTrainingserinnerung": "Trainingserinnerung",
+  "einstellungenUhrzeit": "Uhrzeit",
+  "einstellungenUrlaubsmodus": "Urlaubsmodus",
+  "einstellungenUrlaubsmodusText": "Pausiert den Trainingsplan und alle Erinnerungen.",
+  "einstellungenWassererinnerung": "Wassererinnerung",
+  "einstellungenDunklesDesign": "Dunkles Design",
+  "einstellungenDunklesDesignText": "Hell und dunkel verwenden dieselben Inhalte und Funktionen.",
+  "einstellungenLokalesProfilVerlassen": "Lokales Profil verlassen",
+  "einstellungenLokaleDatenBleiben": "Lokale Daten bleiben auf diesem Gerät erhalten.",
+  "einstellungenVersionText": "VRTX Tracker  |  Version {version}",
+  "@einstellungenVersionText": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "einstellungenOffsetLabel": "Offset in kcal von -500 bis +500",
+  "einstellungenOffsetHinweis": "Leer für den Standard des Trainingsziels",
+  "einstellungenOffsetText": "Der Offset verändert das Zielbudget, nicht den gemessenen Garmin-Gesamtverbrauch. Das vorhandene Ziel wird um die Differenz angepasst.",
+  "einstellungenStandardVerwenden": "Standard verwenden",
+  "einstellungenSpeichern": "Speichern",
+  "einstellungenAktuellesPasswortFehlt": "Bitte gib dein aktuelles Passwort ein.",
+  "einstellungenNeuesPasswortZuKurz": "Das neue Passwort muss mindestens 8 Zeichen lang sein.",
+  "einstellungenPasswortWiederholungFalsch": "Die Wiederholung stimmt nicht mit dem neuen Passwort überein.",
+  "einstellungenAktuellesPasswort": "Aktuelles Passwort",
+  "einstellungenNeuesPasswort": "Neues Passwort",
+  "einstellungenNeuesPasswortWiederholen": "Neues Passwort wiederholen",
+  "einstellungenPasswortBestaetigungFehlt": "Bitte gib dein Passwort zur Bestätigung ein.",
+  "einstellungenKontoEndgueltigLoeschenFrage": "Konto endgültig löschen?",
+  "einstellungenKontoEndgueltigLoeschenText": "Bestätige die Löschung mit deinem Passwort. Danach sind dein Konto und alle Serverdaten unwiderruflich gelöscht; lokale Daten auf diesem Gerät bleiben erhalten.",
+  "einstellungenPasswort": "Passwort",
+  "einstellungenKontoEndgueltigLoeschen": "Konto endgültig löschen",
+  "gesundheitGewichtBereichFehler": "Gewicht muss zwischen 30 und 300 kg liegen.",
+  "gesundheitWasserBereichFehler": "Wasser muss zwischen 0 und 20000 ml liegen.",
+  "gesundheitMindestensEinWertFehler": "Bitte erfasse mindestens Gewicht oder Wasser.",
+  "gesundheitKoerperKontoGespeichert": "Körperdaten lokal und im VRTX-Konto gespeichert.",
+  "gesundheitKoerperSyncFehler": "Lokal gespeichert. Die Server-Synchronisation war nicht möglich.",
+  "gesundheitKoerperLokalGespeichert": "Körperdaten lokal auf diesem Gerät gespeichert.",
+  "gesundheitKoerperSpeichernFehler": "Die Körperdaten konnten nicht gespeichert werden.",
+  "gesundheitSerververlaufKontoNoetig": "Für den Serververlauf wird ein verbundenes VRTX-Konto benötigt.",
+  "gesundheitSerververlaufLeer": "Auf dem Server sind für die letzten zwölf Monate keine Garmin-Tage gespeichert. Es wurde kein externer Garmin-Abruf gestartet.",
+  "gesundheitSerververlaufUebernommen": "{tage} {einheit} lokal übernommen, davon {schlafTage} mit Schlafdaten. Zeitraum: {von} bis {bis}. Es wurde kein externer Garmin-Abruf gestartet.",
+  "@gesundheitSerververlaufUebernommen": {
+    "placeholders": {
+      "tage": {
+        "type": "int"
+      },
+      "einheit": {
+        "type": "String"
+      },
+      "schlafTage": {
+        "type": "int"
+      },
+      "von": {
+        "type": "String"
+      },
+      "bis": {
+        "type": "String"
+      }
+    }
+  },
+  "gesundheitSerververlaufFehler": "Serververlauf nicht geladen: {meldung} Es wurde kein externer Garmin-Abruf gestartet.",
+  "@gesundheitSerververlaufFehler": {
+    "placeholders": {
+      "meldung": {
+        "type": "String"
+      }
+    }
+  },
+  "gesundheitSerververlaufNichtErreichbar": "Der Serververlauf ist derzeit nicht erreichbar. Lokale Daten bleiben verfügbar. Es wurde kein externer Garmin-Abruf gestartet.",
+  "gesundheitTagSingular": "Tag",
+  "gesundheitTagePlural": "Tage",
+  "gesundheitGarminNichtVerbunden": "Garmin ist nicht verbunden oder der Server ist nicht konfiguriert.",
+  "gesundheitGarminNichtErreichbar": "Garmin ist derzeit nicht erreichbar. Lokale Daten bleiben verfügbar.",
+  "gesundheitHistorieGeladen": "Externe Garmin-Historie geladen und lokal übernommen.",
+  "gesundheitServerTageUebernommen": "{anzahl} Server-Tage lokal übernommen. Lokaler Datenbestand aktualisiert.",
+  "@gesundheitServerTageUebernommen": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "gesundheitAktualisierungFehler": "Die Aktualisierung war nicht möglich. Lokale Daten bleiben verfügbar.",
+  "gesundheitSeitenBeschreibung": "Alle Garmin-Tagesdaten mit Vollbilddetails und Historien. Eigene Messungen bleiben ein separater Bereich.",
+  "gesundheitAbschnittHeute": "Heute",
+  "gesundheitHeuteBeschreibung": "Gespeicherte Werte für den aktuellen Kalendertag.",
+  "gesundheitHeuteLeerTitel": "Noch keine Tageswerte für heute",
+  "gesundheitHeuteLeerServer": "Lade den vorhandenen Serververlauf im Abschnitt Garmin. Dabei wird nicht erneut bei Garmin abgefragt. Ältere Werte erscheinen nach der Übernahme in den Historien dieser Seite.",
+  "gesundheitHeuteLeerMitHistorie": "Für heute ist nichts gespeichert. Ältere Werte findest du in den Historien der Messwerte.",
+  "gesundheitHeuteLeerStandard": "Sobald Tageswerte vorhanden sind, erscheinen sie hier. Eigene Körperdaten kannst du unabhängig davon erfassen.",
+  "gesundheitSerververlaufLaden": "Serververlauf laden",
+  "gesundheitGesamtverbrauch": "Gesamtverbrauch",
+  "gesundheitKcalWert": "{wert} kcal",
+  "@gesundheitKcalWert": {
+    "placeholders": {
+      "wert": {
+        "type": "String"
+      }
+    }
+  },
+  "gesundheitGesamtverbrauchBeschreibung": "Garmin-Gesamtverbrauch inklusive Grund- und Aktivumsatz.",
+  "gesundheitAktivkalorien": "Aktivkalorien",
+  "gesundheitAktivkalorienBeschreibung": "Aktiver Anteil des Garmin-Gesamtverbrauchs.",
+  "gesundheitSchlafscore": "Schlafscore",
+  "gesundheitSchlafscoreBeschreibung": "Von Garmin berechneter Schlafscore.",
+  "gesundheitReadinessBeschreibung": "Garmin-Bereitschaftswert des Tages.",
+  "gesundheitVonHundertWert": "{wert} / 100",
+  "@gesundheitVonHundertWert": {
+    "placeholders": {
+      "wert": {
+        "type": "String"
+      }
+    }
+  },
+  "gesundheitDistanz": "Distanz",
+  "gesundheitDistanzBeschreibung": "Täglich zurückgelegte Distanz laut Garmin.",
+  "gesundheitRuhepuls": "Ruhepuls",
+  "gesundheitBpmWert": "{wert} bpm",
+  "@gesundheitBpmWert": {
+    "placeholders": {
+      "wert": {
+        "type": "String"
+      }
+    }
+  },
+  "gesundheitRuhepulsBeschreibung": "Herzfrequenz in Ruhe.",
+  "gesundheitNiedrigsteHerzfrequenz": "Niedrigste Herzfrequenz",
+  "gesundheitHoechsteHerzfrequenz": "Höchste Herzfrequenz",
+  "gesundheitMsWert": "{wert} ms",
+  "@gesundheitMsWert": {
+    "placeholders": {
+      "wert": {
+        "type": "String"
+      }
+    }
+  },
+  "gesundheitHrvBeschreibung": "Herzfrequenzvariabilität.",
+  "gesundheitStatusLabel": "Status",
+  "gesundheitStressMittel": "Stress Ø",
+  "gesundheitStressBeschreibung": "Durchschnittlicher Stresswert laut Garmin.",
+  "gesundheitMaximalerStresswert": "Maximaler Stresswert",
+  "gesundheitBodyBatteryBeschreibung": "Höchster Body-Battery-Wert des Tages auf einer Skala von 0 bis 100.",
+  "gesundheitNiedrigsterWert": "Niedrigster Wert",
+  "gesundheitSchritte": "Schritte",
+  "gesundheitSchritteBeschreibung": "Tägliche Schrittzahl.",
+  "gesundheitEtagen": "Etagen",
+  "gesundheitEtagenBeschreibung": "Erfasste Etagen beziehungsweise Stockwerke.",
+  "gesundheitSpo2Beschreibung": "Durchschnittliche Sauerstoffsättigung laut Garmin.",
+  "gesundheitProzentWert": "{wert} %",
+  "@gesundheitProzentWert": {
+    "placeholders": {
+      "wert": {
+        "type": "String"
+      }
+    }
+  },
+  "gesundheitNaechtlicherWert": "Nächtlicher Wert",
+  "gesundheitAtemfrequenz": "Atemfrequenz",
+  "gesundheitProMinuteWert": "{wert} /min",
+  "@gesundheitProMinuteWert": {
+    "placeholders": {
+      "wert": {
+        "type": "String"
+      }
+    }
+  },
+  "gesundheitAtemBeschreibung": "Atemzüge pro Minute laut Garmin.",
+  "gesundheitVo2maxBeschreibung": "Von Garmin geschätzte maximale Sauerstoffaufnahme in ml/kg/min.",
+  "gesundheitMlKgMinWert": "{wert} ml/kg/min",
+  "@gesundheitMlKgMinWert": {
+    "placeholders": {
+      "wert": {
+        "type": "String"
+      }
+    }
+  },
+  "gesundheitFitnessalter": "Fitnessalter",
+  "gesundheitJahreWert": "{wert} Jahre",
+  "@gesundheitJahreWert": {
+    "placeholders": {
+      "wert": {
+        "type": "String"
+      }
+    }
+  },
+  "gesundheitFitnessTrend": "Fitness-Trend",
+  "gesundheitAlleWerte": "Alle Gesundheitswerte",
+  "gesundheitAlleWerteUntertitel": "Vollständige Tagesdetails und Schlafphasen",
+  "gesundheitEigeneMessungen": "Eigene Messungen",
+  "gesundheitEigeneMessungenBeschreibung": "Gewicht, Wasser, Umfänge und Rückübertragung. Dieser Bereich ist von den Garmin-Tageswerten getrennt.",
+  "gesundheitKoerperdatenErfassen": "Körperdaten erfassen",
+  "gesundheitLeereFelderHinweis": "Leere Felder bleiben unverändert. Wasser kann auch 0 ml sein.",
+  "gesundheitGewichtLabel": "Gewicht",
+  "gesundheitWasserLabel": "Wasser",
+  "gesundheitKoerperdatenSpeichern": "Körperdaten speichern",
+  "gesundheitGewichtWasserHeute": "Gewicht und Wasser für heute",
+  "gesundheitGewichtWertKg": "Gewicht {wert} kg",
+  "@gesundheitGewichtWertKg": {
+    "placeholders": {
+      "wert": {
+        "type": "String"
+      }
+    }
+  },
+  "gesundheitWasserWertMl": "Wasser {wert} ml",
+  "@gesundheitWasserWertMl": {
+    "placeholders": {
+      "wert": {
+        "type": "String"
+      }
+    }
+  },
+  "gesundheitAbschnittGarmin": "Garmin",
+  "gesundheitGarminBeschreibung": "Serverbestand und externer Garmin-Abruf sind getrennte Aktionen.",
+  "gesundheitBeiGarminAktualisieren": "Bei Garmin aktualisieren",
+  "gesundheitSerververlaufErklaerung": "Serververlauf laden übernimmt nur vorhandene Daten vom VRTX-Server. Bei Garmin aktualisieren startet dagegen einen externen Abruf.",
+  "gesundheitSerververlaufKontoHinweis": "Für den Serververlauf wird ein VRTX-Konto benötigt. Lokal gespeicherte Werte bleiben sichtbar.",
+  "gesundheitGarminNichtVerbundenHinweis": "Garmin ist in der App nicht verbunden. Vorhandene Serverdaten können trotzdem übernommen werden.",
+  "gesundheitExternenVerlaufAbrufen": "Externen Garmin-Verlauf abrufen",
+  "gesundheitExternenVerlaufUntertitel": "Optional bis zu ein Jahr direkt bei Garmin abfragen.",
+  "gesundheitEinJahrAbrufen": "1 Jahr bei Garmin abrufen",
+  "gesundheitAlleWerteUntertitelMitDatum": "{datum}, aktualisiert {zeit}",
+  "@gesundheitAlleWerteUntertitelMitDatum": {
+    "placeholders": {
+      "datum": {
+        "type": "String"
+      },
+      "zeit": {
+        "type": "String"
+      }
+    }
+  },
+  "gesundheitRuheverbrauch": "Ruheverbrauch",
+  "gesundheitHrvStatus": "HRV-Status",
+  "gesundheitStressDurchschnittlich": "Stress durchschnittlich",
+  "gesundheitStressMaximal": "Stress maximal",
+  "gesundheitBodyBatteryMaximal": "Body Battery maximal",
+  "gesundheitBodyBatteryMinimal": "Body Battery minimal",
+  "gesundheitSpo2Tag": "SpO₂ Tag",
+  "gesundheitSpo2Nacht": "SpO₂ Nacht",
+  "gesundheitAtemfrequenzTag": "Atemfrequenz Tag",
+  "gesundheitAtemfrequenzNacht": "Atemfrequenz Nacht",
+  "gesundheitReadinessLevel": "Readiness-Level",
+  "gesundheitTrainingsstatus": "Trainingsstatus",
+  "gesundheitSchlafdauer": "Schlafdauer",
+  "gesundheitSchlafqualitaet": "Schlafqualität",
+  "gesundheitTiefschlaf": "Tiefschlaf",
+  "gesundheitLeichtschlaf": "Leichtschlaf",
+  "gesundheitWachzeit": "Wachzeit",
+  "gesundheitStressImSchlaf": "Stress im Schlaf",
+  "gesundheitHerzfrequenzImSchlaf": "Herzfrequenz im Schlaf",
+  "gesundheitDatumUnbekannt": "Datum unbekannt",
+  "gesundheitMinutenWert": "{wert} min",
+  "@gesundheitMinutenWert": {
+    "placeholders": {
+      "wert": {
+        "type": "String"
+      }
+    }
+  },
+  "gesundheitDauerFormat": "{gesamt} h ({stunden} h {minuten} min)",
+  "@gesundheitDauerFormat": {
+    "placeholders": {
+      "gesamt": {
+        "type": "String"
+      },
+      "stunden": {
+        "type": "int"
+      },
+      "minuten": {
+        "type": "String"
+      }
+    }
+  },
+  "gesundheitSchlaf": "Schlaf",
+  "gesundheitDetailsAntippen": "Details antippen",
+  "garminKeineDaten": "Keine Daten",
+  "garminKeineDatenBeschreibung": "Für diesen Wert sind noch keine Garmin-Tagesdaten gespeichert.",
+  "garminAktualisiertAm": "{datum}  |  Aktualisiert {zeit}",
+  "@garminAktualisiertAm": {
+    "placeholders": {
+      "datum": {
+        "type": "String"
+      },
+      "zeit": {
+        "type": "String"
+      }
+    }
+  },
+  "garminZugehoerigeWerte": "Zugehörige Werte",
+  "garminVerlauf": "Verlauf",
+  "garminVerlaufBeschreibung": "Garmin stellt dieser App Tageswerte bereit. Es werden keine stuendlichen Werte interpoliert.",
+  "garminZwoelfMonate": "12 Monate",
+  "garminTageWert": "{tage} Tage",
+  "@garminTageWert": {
+    "placeholders": {
+      "tage": {
+        "type": "int"
+      }
+    }
+  },
+  "garminKeineMesswerteZeitraum": "Keine Messwerte im gewählten Zeitraum.",
+  "garminHistorie": "Historie",
+  "garminHistorieBeschreibung": "Alle vorhandenen Tageswerte im gewählten Zeitraum, neueste zuerst.",
+  "garminKeineHistorie": "Noch keine Historie vorhanden.",
+  "garminDatumUnbekannt": "Datum unbekannt",
+  "garminUhrWert": "{zeit} Uhr",
+  "@garminUhrWert": {
+    "placeholders": {
+      "zeit": {
+        "type": "String"
+      }
+    }
+  },
+  "gesundheitRemSchlaf": "REM-Schlaf",
+  "ernaehrungBarcodeScannen": "Barcode scannen",
+  "ernaehrungFotoVomGericht": "Foto vom Gericht",
+  "ernaehrungMahlzeitBeschreiben": "Mahlzeit beschreiben",
+  "ernaehrungLebensmittelSuchen": "Lebensmittel suchen",
+  "ernaehrungKameraNurAndroid": "Die Kamera-Erkennung ist auf Android verfügbar. Auf Windows bitte die Suche mit Barcodenummer verwenden.",
+  "ernaehrungKameraStartet": "Kamera wird gestartet …",
+  "ernaehrungKameraFehler": "Die Kamera konnte nicht gestartet werden. Bitte prüfe die Kamera-Berechtigung und versuche es erneut.",
+  "ernaehrungKamerabildLaedt": "Kamerabild wird geladen …",
+  "ernaehrungKameraErneutStarten": "Kamera erneut starten",
+  "ernaehrungProdukt": "Produkt",
+  "ernaehrungFotoWirdAnalysiert": "Foto wird geladen und analysiert …",
+  "ernaehrungFotoAufnehmenOderAuswaehlen": "Foto vom Gericht aufnehmen oder auswählen.",
+  "ernaehrungFotoAufnehmen": "Foto aufnehmen",
+  "ernaehrungAusGalerie": "Aus Galerie",
+  "ernaehrungKeinGerichtErkannt": "Auf dem Foto wurde kein Gericht erkannt. Bitte versuche es mit einem schärferen Foto erneut.",
+  "ernaehrungFotoNichtLesbar": "Foto konnte nicht gelesen werden.",
+  "ernaehrungFotoNichtVerarbeitet": "Das Foto konnte nicht verarbeitet werden. Bitte versuche es erneut.",
+  "ernaehrungEntwurfMeta": "{menge} {einheit} · {kcal} kcal · {quelle}",
+  "@ernaehrungEntwurfMeta": {
+    "placeholders": {
+      "menge": {
+        "type": "String"
+      },
+      "einheit": {
+        "type": "String"
+      },
+      "kcal": {
+        "type": "String"
+      },
+      "quelle": {
+        "type": "String"
+      }
+    }
+  },
+  "ernaehrungPruefen": "Prüfen",
+  "ernaehrungKonfidenzAnhang": " · Konfidenz {prozent} %",
+  "@ernaehrungKonfidenzAnhang": {
+    "placeholders": {
+      "prozent": {
+        "type": "int"
+      }
+    }
+  },
+  "ernaehrungBeschreibungAendern": "Beschreibung ändern",
+  "ernaehrungTextBeschreibungHinweis": "Beschreibe die Mahlzeit mit Mengen, zum Beispiel „80 g Haferflocken, 150 g Joghurt und ein Apfel“. Die KI liefert unsichere Entwürfe. Du musst alle Werte vor dem Speichern prüfen und fehlende Kalorien ergänzen.",
+  "ernaehrungEntwuerfeErstellen": "Entwürfe erstellen",
+  "ernaehrungKiSchaetzungHinweis": "KI-Schätzung, keine vermessenen Laborwerte. Bitte Namen, Mengen und alle Nährwerte kontrollieren.",
+  "ernaehrungTextanalyseNichtVerfuegbar": "Die Textanalyse ist derzeit nicht verfügbar.",
+  "ernaehrungSucheHinweis": "Name oder Barcodenummer",
+  "ernaehrungSuchen": "Suchen",
+  "ernaehrungManuell": "Manuell",
+  "ernaehrungLebensmittelFinden": "Lebensmittel finden",
+  "ernaehrungSucheLeerOnline": "Suche zuerst in deinen gespeicherten Lebensmitteln und anschließend online. Über „Manuell“ legst du einen wiederverwendbaren Eintrag an.",
+  "ernaehrungSucheLeerOffline": "Suche in deinen auf diesem Gerät gespeicherten Lebensmitteln. Über „Manuell“ legst du einen neuen wiederverwendbaren Eintrag an, ganz ohne Server.",
+  "ernaehrungKcalJe100g": "{kcal} kcal je 100 g",
+  "@ernaehrungKcalJe100g": {
+    "placeholders": {
+      "kcal": {
+        "type": "String"
+      }
+    }
+  },
+  "ernaehrungAufDiesemGeraetAnhang": " · auf diesem Gerät",
+  "ernaehrungLebensmittel": "Lebensmittel",
+  "ernaehrungLokaleNichtGeladen": "Die lokalen Lebensmittel konnten nicht geladen werden.",
+  "ernaehrungOnlineSucheNichtVerfuegbar": "Die Online-Suche ist gerade nicht verfügbar. Deine lokalen Treffer bleiben nutzbar.",
+  "ernaehrungKalorienFehlen": "Die Kalorien fehlen in der Quelle und müssen ergänzt werden.",
+  "ernaehrungLebensmittelNichtGespeichert": "Das Lebensmittel konnte nicht gespeichert werden.",
+  "ernaehrungEintragHinzugefuegt": "Eintrag hinzugefügt.",
+  "ernaehrungMengeInGramm": "Menge in Gramm",
+  "ernaehrungAbbrechen": "Abbrechen",
+  "ernaehrungHinzufuegen": "Hinzufügen",
+  "ernaehrungManuellErfassen": "Lebensmittel manuell erfassen",
+  "ernaehrungName": "Name",
+  "ernaehrungBitteNameEingeben": "Bitte gib einen Namen ein.",
+  "ernaehrungKalorienPro100g": "Kalorien pro 100 g",
+  "ernaehrungUeblichePortionGramm": "Übliche Portion in Gramm",
+  "ernaehrungEiweissPro100g": "Eiweiß in g pro 100 g",
+  "ernaehrungKohlenhydratePro100g": "Kohlenhydrate in g pro 100 g",
+  "ernaehrungFettPro100g": "Fett in g pro 100 g",
+  "ernaehrungBallaststoffePro100g": "Ballaststoffe in g pro 100 g",
+  "ernaehrungZuckerPro100g": "Zucker in g pro 100 g",
+  "ernaehrungSalzPro100g": "Salz in g pro 100 g",
+  "ernaehrungManuellGespeichertHinweis": "Das Lebensmittel wird auf diesem Gerät gespeichert und steht bei der nächsten Suche wieder zur Verfügung.",
+  "ernaehrungSpeichern": "Speichern",
+  "ernaehrungEintragAktualisiert": "Eintrag aktualisiert.",
+  "ernaehrungEintragGeloescht": "„{name}“ gelöscht.",
+  "@ernaehrungEintragGeloescht": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ernaehrungRueckgaengig": "Rückgängig",
+  "ernaehrungEintragBearbeiten": "Eintrag bearbeiten",
+  "ernaehrungQuelleLabel": "Quelle: {quelle}",
+  "@ernaehrungQuelleLabel": {
+    "placeholders": {
+      "quelle": {
+        "type": "String"
+      }
+    }
+  },
+  "ernaehrungNameFehlt": "Name fehlt.",
+  "ernaehrungMahlzeit": "Mahlzeit",
+  "ernaehrungGramm": "Gramm",
+  "ernaehrungPortionsmenge": "Portionsmenge",
+  "ernaehrungEinheit": "Einheit",
+  "ernaehrungKalorienKcal": "Kalorien in kcal",
+  "ernaehrungEiweissG": "Eiweiß g",
+  "ernaehrungKohlenhydrateG": "Kohlenhydrate g",
+  "ernaehrungFettG": "Fett g",
+  "ernaehrungBallaststoffeG": "Ballaststoffe g",
+  "ernaehrungZuckerG": "Zucker g",
+  "ernaehrungSalzG": "Salz g",
+  "ernaehrungZuerstEintragHinzufuegen": "Füge zuerst mindestens einen Eintrag zur Mahlzeit hinzu.",
+  "ernaehrungAlsVorlageSpeichern": "Mahlzeit als Vorlage speichern",
+  "ernaehrungNameDerVorlage": "Name der Vorlage",
+  "ernaehrungRezepteUndVorlagen": "Rezepte und Mahlzeitenvorlagen",
+  "ernaehrungRezepteBeschreibung": "Rezepte bearbeiten, Portionen skalieren und vollständig auf das ausgewählte Datum anwenden.",
+  "ernaehrungNeuesRezept": "Neues Rezept",
+  "ernaehrungEinkaufsliste": "Einkaufsliste",
+  "ernaehrungVorlagenNichtGeladen": "Mahlzeitenvorlagen konnten nicht geladen werden.",
+  "ernaehrungKeineRezepte": "Noch keine Rezepte gespeichert.",
+  "ernaehrungVorlageMeta": "{anzahl} Zutaten · {portionen} Portionen · {kcal} kcal · {quelle}",
+  "@ernaehrungVorlageMeta": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      },
+      "portionen": {
+        "type": "String"
+      },
+      "kcal": {
+        "type": "int"
+      },
+      "quelle": {
+        "type": "String"
+      }
+    }
+  },
+  "ernaehrungAufDatumAnwenden": "Auf Datum anwenden",
+  "ernaehrungRezeptBearbeiten": "Rezept bearbeiten",
+  "ernaehrungVorlageLoeschen": "Vorlage löschen",
+  "ernaehrungRezeptHinzugefuegt": "Rezept „{name}“ mit {anzahl} Zutaten hinzugefügt.",
+  "@ernaehrungRezeptHinzugefuegt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "ernaehrungVorlageLoeschenFrage": "Mahlzeitenvorlage löschen?",
+  "ernaehrungVorlageLoeschenText": "„{name}“ wird entfernt. Tagebucheinträge bleiben erhalten.",
+  "@ernaehrungVorlageLoeschenText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ernaehrungLoeschen": "Löschen",
+  "ernaehrungZielmahlzeitWaehlen": "Zielmahlzeit wählen",
+  "ernaehrungGewuenschtePortionen": "Gewünschte Portionen",
+  "ernaehrungPortionenBereich": "0,25 bis 100 Portionen",
+  "ernaehrungAnwenden": "Anwenden",
+  "trainingAbbrechen": "Abbrechen",
+  "trainingVerwerfen": "Verwerfen",
+  "trainingVerstanden": "Verstanden",
+  "trainingEinheitVerwerfenTitel": "Einheit verwerfen?",
+  "trainingEinheitVerwerfenText": "Die aktive Einheit wird als gelöscht markiert. Dieser Schritt kann synchronisiert werden.",
+  "trainingEinheitVerwerfenTextGefuehrt": "Die aktive Einheit und ihre Satzentwürfe werden als gelöscht markiert.",
+  "trainingEinheitVerwerfenTooltip": "Einheit verwerfen",
+  "trainingEinheitNichtVerfuegbar": "Einheit nicht verfügbar.",
+  "trainingAktiv": "AKTIV",
+  "trainingAbgeschlossenStatus": "ABGESCHLOSSEN",
+  "trainingWieWarEinheit": "Wie war die Einheit?",
+  "trainingSchlafStunden": "Schlaf in Stunden",
+  "trainingReadinessOptional": "Readiness (optional, 0–100)",
+  "trainingReadinessOptionalKurz": "Readiness optional, 0–100",
+  "trainingMuskelkaterWert": "Muskelkater: {wert}/10",
+  "@trainingMuskelkaterWert": {
+    "placeholders": {
+      "wert": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingSchmerzenWert": "Schmerzen: {wert}/10",
+  "@trainingSchmerzenWert": {
+    "placeholders": {
+      "wert": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingEmpfehlungHinweis": "Die Empfehlung ist regelbasiert und ersetzt keine medizinische Beurteilung.",
+  "trainingAuswerten": "Auswerten",
+  "trainingEinheitAbschliessen": "Einheit abschließen",
+  "trainingEinheitAbgeschlossen": "Einheit abgeschlossen",
+  "trainingVorzeitigAbschliessen": "Vorzeitig abschließen",
+  "trainingPauseSekunden": "Pause in Sekunden",
+  "trainingWdh": "Wdh.",
+  "trainingScheiben": "Scheiben",
+  "trainingZeitsparmodusTitel": "Zeitsparmodus anwenden?",
+  "trainingZeitsparmodusText": "Die Einheit wird auf einen Satz je Übung verkürzt. Überzählige Sätze werden entfernt, Pausen auf höchstens 60 Sekunden gekürzt.",
+  "trainingVerkuerzen": "Verkürzen",
+  "trainingZeitsparmodusTooltip": "Zeitsparmodus: auf einen Satz je Übung verkürzen",
+  "trainingSaetzeAnzahl": "{fertig}/{gesamt} Sätze",
+  "@trainingSaetzeAnzahl": {
+    "placeholders": {
+      "fertig": {
+        "type": "int"
+      },
+      "gesamt": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingPauseRest": "Pause: {sekunden} s",
+  "@trainingPauseRest": {
+    "placeholders": {
+      "sekunden": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingUeberspringen": "Überspringen",
+  "trainingFreiesWorkoutLeer": "Dieses freie Workout hat noch keine Übungen.",
+  "trainingErsteUebungHinzufuegen": "Erste Übung hinzufügen",
+  "trainingSatzHinzufuegen": "Satz hinzufügen",
+  "trainingUebungEntfernen": "Übung entfernen",
+  "trainingUebungHinzufuegen": "Übung hinzufügen",
+  "trainingDetails": "Details",
+  "trainingSatzLoeschen": "Satz löschen",
+  "trainingSatzDauer": "{wert} s",
+  "@trainingSatzDauer": {
+    "placeholders": {
+      "wert": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingSatzdetails": "Satzdetails",
+  "trainingDauerSekundenOptional": "Dauer in Sekunden (optional)",
+  "trainingNotiz": "Notiz",
+  "trainingSpeichern": "Speichern",
+  "trainingUebungsname": "Übungsname",
+  "trainingZielSaetze": "Ziel-Sätze",
+  "trainingZielWiederholungen": "Ziel-Wiederholungen",
+  "trainingHinzufuegen": "Hinzufügen",
+  "trainingEinheitVorzeitigTitel": "Einheit vorzeitig abschließen?",
+  "trainingEinheitVorzeitigText": "Nicht bearbeitete Schritte bleiben offen. Erfasste Sätze werden gespeichert.",
+  "trainingWeiterTrainieren": "Weiter trainieren",
+  "trainingGefuehrtesTraining": "Geführtes Training",
+  "trainingKlassischenPlayerOeffnen": "Klassischen Player öffnen",
+  "trainingLetzteAnsageWiederholen": "Letzte Ansage wiederholen",
+  "trainingSprachausgabeAus": "Sprachausgabe ausschalten",
+  "trainingSprachausgabeEin": "Sprachausgabe einschalten",
+  "trainingSchritteAnzahl": "{anzahl} Schritte",
+  "@trainingSchritteAnzahl": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingAmrapRest": "AMRAP: {sekunden} s · Runde {runde}",
+  "@trainingAmrapRest": {
+    "placeholders": {
+      "sekunden": {
+        "type": "int"
+      },
+      "runde": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingIntervallRest": "Intervall: {sekunden} s",
+  "@trainingIntervallRest": {
+    "placeholders": {
+      "sekunden": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingSatzSelbstBestaetigen": "Du bestätigst jeden Satz selbst.",
+  "trainingTimerPausieren": "Timer pausieren",
+  "trainingTimerFortsetzen": "Timer fortsetzen",
+  "trainingAlleSchritteBearbeitet": "Alle geplanten Schritte sind bearbeitet. Jetzt die Einheit abschließen.",
+  "trainingPause": "Pause",
+  "trainingSekundenWert": "{anzahl} Sekunden",
+  "@trainingSekundenWert": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingDanachAbgeschlossen": "Danach ist das Training abgeschlossen.",
+  "trainingDanachNaechster": "Danach: {ansage}",
+  "@trainingDanachNaechster": {
+    "placeholders": {
+      "ansage": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingPauseUeberspringen": "Pause überspringen",
+  "trainingRundeReps": "Runde {runde} · {reps}",
+  "@trainingRundeReps": {
+    "placeholders": {
+      "runde": {
+        "type": "int"
+      },
+      "reps": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingTitelRundeReps": "{titel} · Runde {runde}\n{reps}",
+  "@trainingTitelRundeReps": {
+    "placeholders": {
+      "titel": {
+        "type": "String"
+      },
+      "runde": {
+        "type": "int"
+      },
+      "reps": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingGewichtKg": "{gewicht} kg",
+  "@trainingGewichtKg": {
+    "placeholders": {
+      "gewicht": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingArbeitszeit": "Arbeitszeit: {sekunden} Sekunden",
+  "@trainingArbeitszeit": {
+    "placeholders": {
+      "sekunden": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingRundeErledigt": "Runde erledigt",
+  "trainingIntervallErledigt": "Intervall erledigt",
+  "trainingSatzErledigt": "Satz erledigt",
+  "trainingSchrittUeberspringen": "Schritt überspringen",
+  "trainingDanach": "Danach",
+  "trainingAnsageWiederholen": "Ansage wiederholen",
+  "trainingAnsageHinweis": "Die Ansage enthält aktuelle und nächste Übung, Gewicht, Wiederholungen und Pausen. Die verfügbare deutsche Systemstimme muss auf dem Gerät geprüft werden.",
+  "onboardingSchrittProfil": "Dein Profil",
+  "onboardingSchrittTraining": "Dein Training",
+  "onboardingSchrittKoerper": "Dein Körper",
+  "onboardingSchrittErnaehrung": "Deine Ernährung",
+  "onboardingSchrittStart": "Dein Start",
+  "onboardingFehlerHauptziel": "Bitte wähle dein Hauptziel.",
+  "onboardingFehlerTrainingserfahrung": "Bitte wähle deine Trainingserfahrung.",
+  "onboardingFehlerTrainingstage": "Bitte wähle deine Trainingstage pro Woche.",
+  "onboardingFehlerGeschlecht": "Bitte wähle das Geschlecht für die Kalorienformel.",
+  "onboardingFehlerKalorienzielBereich": "Das Kalorienziel muss zwischen 1200 und 6000 kcal liegen.",
+  "onboardingFehlerVorherigeSchritte": "Bitte prüfe deine Angaben in den vorherigen Schritten.",
+  "onboardingFehlerAlleSchritte": "Bitte prüfe deine Angaben in allen Schritten.",
+  "onboardingFehlerSpeichern": "Das Profil konnte nicht gespeichert werden. Bitte versuche es erneut.",
+  "onboardingAnmeldungWechseln": "Anmeldung wechseln",
+  "onboardingWechseln": "Wechseln",
+  "onboardingZurueck": "Zurück",
+  "onboardingVrtxStarten": "VRTX starten",
+  "onboardingGarminVorschlagBestaetigen": "Vorschlag aus Garmin. Bitte bestätigen oder ändern.",
+  "onboardingGarminVorschlagName": "Garmin schlug vor: {vorschlag}. Dein Eintrag wird verwendet.",
+  "@onboardingGarminVorschlagName": {
+    "placeholders": {
+      "vorschlag": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingGarminWiegung": "Garmin-Wiegung",
+  "onboardingGarminWiegungVom": "Garmin-Wiegung vom {datum}",
+  "@onboardingGarminWiegungVom": {
+    "placeholders": {
+      "datum": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingGarminGewichtBestaetigen": "{quelle}: {gewicht} kg. Bitte bestätigen oder ändern.",
+  "@onboardingGarminGewichtBestaetigen": {
+    "placeholders": {
+      "quelle": {
+        "type": "String"
+      },
+      "gewicht": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingGarminGewichtEigenerEintrag": "{quelle}: {gewicht} kg. Dein Eintrag wird verwendet.",
+  "@onboardingGarminGewichtEigenerEintrag": {
+    "placeholders": {
+      "quelle": {
+        "type": "String"
+      },
+      "gewicht": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingGarminGroesseVorschlag": "Garmin schlug {groesse} cm vor. Dein Eintrag wird verwendet.",
+  "@onboardingGarminGroesseVorschlag": {
+    "placeholders": {
+      "groesse": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingGarminAlterBestaetigen": "Vorschlag aus Garmin (Geburtsdatum {datum}). Bitte bestätigen oder ändern.",
+  "@onboardingGarminAlterBestaetigen": {
+    "placeholders": {
+      "datum": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingGarminAlterVorschlag": "Garmin schlug {alter} Jahre vor. Dein Eintrag wird verwendet.",
+  "@onboardingGarminAlterVorschlag": {
+    "placeholders": {
+      "alter": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingErnaehrungFrage": "Wie möchtest du dich ernähren?",
+  "onboardingErnaehrungBeschreibung": "Der Stil legt deine Tagesziele für Eiweiß, Kohlenhydrate und Fett fest. Carb Cycling unterscheidet Trainings- und Ruhetage. Alles ist später änderbar.",
+  "onboardingNameFrage": "Wie dürfen wir dich nennen?",
+  "onboardingNameBeschreibung": "Dein Name und dein Ziel personalisieren Startseite und Tagesübersicht.",
+  "onboardingGarminTeilweiseFehler": "Einige Garmin-Profildaten konnten nicht geladen werden. Dein Login bleibt bestehen. Vorhandene Vorschläge sind editierbar; bitte ergänze die fehlenden Angaben.",
+  "onboardingGarminFehler": "Die Garmin-Profildaten konnten nicht geladen werden. Dein Login bleibt bestehen. Bitte gib die Angaben selbst ein oder melde dich erneut an.",
+  "onboardingGarminVorschlaegeVorhanden": "Vorhandene Garmin-Werte sind editierbare Vorschläge. Bitte prüfe und bestätige sie.",
+  "onboardingGarminKeineWerte": "Garmin hat keine verwertbaren Profilwerte geliefert. Bitte gib deine Angaben selbst ein.",
+  "onboardingAnzeigename": "Anzeigename",
+  "onboardingNameBeispiel": "Zum Beispiel Tim",
+  "onboardingHauptzielFrage": "Was ist dein Hauptziel?",
+  "onboardingTrainingFrage": "Wie sieht dein Training aus?",
+  "onboardingTrainingBeschreibung": "Diese Angaben steuern den Kalorienvorschlag und die spätere Trainingsplanung.",
+  "onboardingDeineErfahrung": "Deine Erfahrung",
+  "onboardingTrainingstageProWoche": "Trainingstage pro Woche",
+  "onboardingEinTag": "1 Tag",
+  "onboardingTageAnzahl": "{anzahl} Tage",
+  "@onboardingTageAnzahl": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingTrainingstageHinweisLeer": "Bitte wähle die Tage, die du realistisch einplanen kannst.",
+  "onboardingTrainingstageHinweisNull": "Du startest ohne feste Trainingstage. Du kannst jederzeit ein Training erfassen.",
+  "onboardingTrainingstageHinweis": "Du kannst diese Planung später in den Einstellungen ändern.",
+  "onboardingAusgangsdaten": "Deine Ausgangsdaten",
+  "onboardingAusgangsdatenBeschreibung": "Die Angaben werden nur für Kalorien- und Fortschrittsberechnungen verwendet. Sie sind keine medizinische Diagnose.",
+  "onboardingGarminGroesseAlterHinweis": "Größe und Alter sind editierbare Vorschläge aus Garmin. Geschlecht wird nicht übernommen; bitte wähle es selbst.",
+  "onboardingGarminGroesseAlterFehlt": "Größe, Alter und Geschlecht werden aus Garmin hier nicht zuverlässig übernommen. Bitte ergänze und bestätige alle Angaben.",
+  "onboardingEinheitKg": "kg",
+  "onboardingGroesse": "Größe",
+  "onboardingEinheitCm": "cm",
+  "onboardingAlter": "Alter",
+  "onboardingEinheitJahre": "Jahre",
+  "onboardingGeschlechtFormel": "Geschlecht für die Kalorienformel",
+  "onboardingGeschlechtDiversHinweis": "Bei divers wird der Mittelwert der beiden Formelkonstanten verwendet.",
+  "onboardingBereit": "Dein VRTX ist bereit",
+  "onboardingPruefeAngaben": "Bitte prüfe deine Angaben in allen vorherigen Schritten.",
+  "onboardingProfilLokal": "Dein Profil wird lokal auf diesem Gerät gespeichert. Ein Server ist nicht erforderlich.",
+  "onboardingProfilSynchronisiert": "Dein Profil wird lokal gespeichert und anschließend mit deinem VRTX-Konto synchronisiert.",
+  "onboardingZiel": "Ziel",
+  "onboardingProWoche": "{anzahl} pro Woche",
+  "@onboardingProWoche": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingNutzungsart": "Nutzungsart",
+  "onboardingTaeglichesKalorienziel": "Tägliches Kalorienziel",
+  "onboardingEinheitKcal": "kcal",
+  "onboardingKalorienGemessen": "Grundlage: dein gemessener Garmin-Verbrauch (Ø {verbrauch} kcal), angepasst um dein Ziel. Du kannst den Wert ändern.",
+  "@onboardingKalorienGemessen": {
+    "placeholders": {
+      "verbrauch": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingKalorienVorschlagHinweis": "Vorschlag nach Mifflin-St Jeor und deinem Aktivitätslevel. Du kannst ihn ändern.",
+  "anmeldungFehlerGarminDaten": "Bitte gib deine Garmin-E-Mail und dein Passwort ein.",
+  "anmeldungMfaStartFehler": "Der Bestätigungscode konnte nicht gestartet werden.",
+  "anmeldungGarminAbgelehnt": "Die Garmin-Anmeldung wurde abgelehnt.",
+  "anmeldungFehlerMfaCode": "Bitte gib den Bestätigungscode aus Garmin ein.",
+  "anmeldungMfaAbgelehnt": "Der Bestätigungscode wurde abgelehnt.",
+  "anmeldungFehlerEmail": "Bitte gib eine gültige E-Mail-Adresse ein.",
+  "anmeldungFehlerPasswortLaenge": "Das Passwort muss mindestens 8 Zeichen lang sein.",
+  "anmeldungFehlerAllgemein": "Die Aktion konnte nicht abgeschlossen werden. Bitte versuche es erneut.",
+  "anmeldungBestaetigenTitel": "Anmeldung bestätigen",
+  "anmeldungSlogan": "Dein Training. Deine Daten.",
+  "anmeldungMfaBeschreibung": "Garmin verlangt einen zusätzlichen Bestätigungscode. Der Code wird nur für diese Anmeldung verwendet.",
+  "anmeldungGarminBeschreibung": "Melde dich mit deinem Garmin-Konto an, um Gesundheitsdaten zu synchronisieren. Danach richtest du dein persönliches Profil ein.",
+  "anmeldungGarminEmail": "Garmin-E-Mail",
+  "anmeldungGarminPasswort": "Garmin-Passwort",
+  "anmeldungPasswortVerbergen": "Passwort verbergen",
+  "anmeldungPasswortAnzeigen": "Passwort anzeigen",
+  "anmeldungBestaetigungscode": "Bestätigungscode",
+  "anmeldungMitGarmin": "Mit Garmin anmelden",
+  "anmeldungNeuStarten": "Anmeldung neu starten",
+  "anmeldungOder": "oder",
+  "anmeldungOhneGarmin": "Ohne Garmin fortfahren",
+  "anmeldungOhneGarminHinweis": "Ohne Garmin kannst du Training, Cardio, Ernährung, Gewicht und Wasser vollständig lokal erfassen.",
+  "anmeldungNutzungsartFrage": "Wie möchtest du VRTX nutzen?",
+  "anmeldungNutzungsartBeschreibung": "Beide Wege enthalten das vollständige Onboarding und alle lokalen Trainingsfunktionen.",
+  "anmeldungMitKonto": "Mit VRTX-Konto",
+  "anmeldungMitKontoBeschreibung": "E-Mail und Passwort, Profil-Synchronisation und Sicherung auf deinem VRTX-Server. Garmin kann später verbunden werden.",
+  "anmeldungKontoVerwenden": "VRTX-Konto verwenden",
+  "anmeldungNurGeraet": "Nur auf diesem Gerät",
+  "anmeldungNurGeraetBeschreibung": "Kein Konto und kein Server nötig. Deine Daten bleiben in der lokalen Datenbank dieses Geräts. Ein späterer Konto-Login überschreibt sie nicht.",
+  "anmeldungLokalFortfahren": "Lokal fortfahren",
+  "anmeldungZurueckGarmin": "Zurück zur Garmin-Anmeldung",
+  "anmeldungKontoErstellenTitel": "VRTX-Konto erstellen",
+  "anmeldungKontoAnmeldenTitel": "Mit VRTX-Konto anmelden",
+  "anmeldungKontoBeschreibung": "Dein Konto synchronisiert Profil und Sicherungen. Garmin ist dafür nicht erforderlich.",
+  "anmeldungAnmelden": "Anmelden",
+  "anmeldungRegistrieren": "Registrieren",
+  "anmeldungServer": "VRTX-Server",
+  "anmeldungServerHinweis": "Adresse deines eigenen Backends, nicht die Garmin-Adresse.",
+  "anmeldungKontoErstellen": "Konto erstellen",
+  "anmeldungAndereNutzungsart": "Andere Nutzungsart wählen",
+  "ernaehrungTagebuchBeschreibung": "Tagebuch mit zentraler Erfassung, Mahlzeiten und Nährwerten. Alle Kernfunktionen arbeiten lokal.",
+  "ernaehrungTagesuebersicht": "Tagesübersicht",
+  "ernaehrungKcalIstZiel": "{ist} / {ziel} kcal",
+  "@ernaehrungKcalIstZiel": {
+    "placeholders": {
+      "ist": {
+        "type": "int"
+      },
+      "ziel": {
+        "type": "int"
+      }
+    }
+  },
+  "ernaehrungEssensbudgetUebrig": "Essensbudget: {betrag} kcal übrig",
+  "@ernaehrungEssensbudgetUebrig": {
+    "placeholders": {
+      "betrag": {
+        "type": "int"
+      }
+    }
+  },
+  "ernaehrungEssensbudgetUeberZiel": "Essensbudget: {betrag} kcal über Ziel",
+  "@ernaehrungEssensbudgetUeberZiel": {
+    "placeholders": {
+      "betrag": {
+        "type": "int"
+      }
+    }
+  },
+  "ernaehrungKcalErfasst": "{ist} von {ziel} kcal erfasst",
+  "@ernaehrungKcalErfasst": {
+    "placeholders": {
+      "ist": {
+        "type": "int"
+      },
+      "ziel": {
+        "type": "int"
+      }
+    }
+  },
+  "ernaehrungBudgetErklaerung": "Ist-Gesamtverbrauch und Essensbudget sind getrennt. Zielbudget {ziel} kcal: Basis {basis} kcal, Offset {offset} kcal. Quelle: {quelle}.",
+  "@ernaehrungBudgetErklaerung": {
+    "placeholders": {
+      "ziel": {
+        "type": "int"
+      },
+      "basis": {
+        "type": "int"
+      },
+      "offset": {
+        "type": "String"
+      },
+      "quelle": {
+        "type": "String"
+      }
+    }
+  },
+  "ernaehrungKeinGarminTageswert": "Kein Garmin-Tageswert für diesen Tag",
+  "ernaehrungEiweiss": "Eiweiß",
+  "ernaehrungKohlenhydrate": "Kohlenhydrate",
+  "ernaehrungFett": "Fett",
+  "ernaehrungMikroZeile": "Ballaststoffe {ballaststoffe} g · Zucker {zucker} g · Salz {salz} g",
+  "@ernaehrungMikroZeile": {
+    "placeholders": {
+      "ballaststoffe": {
+        "type": "int"
+      },
+      "zucker": {
+        "type": "int"
+      },
+      "salz": {
+        "type": "String"
+      }
+    }
+  },
+  "ernaehrungStilZeile": "Stil: {stil}{tag}. Ziele aus Kalorienziel, Körpergewicht und Stil.",
+  "@ernaehrungStilZeile": {
+    "placeholders": {
+      "stil": {
+        "type": "String"
+      },
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "ernaehrungStilTrainingstag": ", Trainingstag",
+  "ernaehrungStilRuhetag": ", Ruhetag",
+  "ernaehrungMahlzeiten": "Mahlzeiten",
+  "ernaehrungMahlzeitenBeschreibung": "Eintrag antippen zum Bearbeiten oder Verschieben. Über das Lesezeichen speicherst du die Mahlzeit als Vorlage.",
+  "ernaehrungMahlzeitAlsTextBeschreiben": "Mahlzeit als Text beschreiben",
+  "ernaehrungKiSchaetzungPruefenHinweis": "Optionale KI-Schätzung, vor dem Speichern vollständig prüfen",
+  "ernaehrungBarcodeServerHinweis": "Produkt per Strichcode über den Server erkennen",
+  "ernaehrungKiSchaetzungServerHinweis": "KI-Schätzung über deinen VRTX-Server",
+  "ernaehrungSuchenOderManuell": "Suchen oder manuell",
+  "ernaehrungSucheOnlineHinweis": "Lokale und Online-Lebensmittel, eigene Einträge",
+  "ernaehrungSucheOfflineHinweis": "Lokale Suche und manuelle Eingabe, ohne Server",
+  "ernaehrungMahlzeitHinzufuegen": "{name} hinzufügen",
+  "@ernaehrungMahlzeitHinzufuegen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ernaehrungNochKeineEintraege": "Noch keine Einträge.",
+  "ernaehrungGrammAnhang": " · {gramm} g",
+  "@ernaehrungGrammAnhang": {
+    "placeholders": {
+      "gramm": {
+        "type": "String"
+      }
+    }
+  },
+  "ernaehrungRezeptAnhang": " · Rezept",
+  "ernaehrungEintragDetails": "{kcal} kcal{gramm}\nE {eiweiss} g · KH {kh} g · F {fett} g · Ballaststoffe {ballaststoffe} g · Zucker {zucker} g · Salz {salz} g\n{quelle}{konfidenz}{rezept}",
+  "@ernaehrungEintragDetails": {
+    "placeholders": {
+      "kcal": {
+        "type": "int"
+      },
+      "gramm": {
+        "type": "String"
+      },
+      "eiweiss": {
+        "type": "String"
+      },
+      "kh": {
+        "type": "String"
+      },
+      "fett": {
+        "type": "String"
+      },
+      "ballaststoffe": {
+        "type": "String"
+      },
+      "zucker": {
+        "type": "String"
+      },
+      "salz": {
+        "type": "String"
+      },
+      "quelle": {
+        "type": "String"
+      },
+      "konfidenz": {
+        "type": "String"
+      },
+      "rezept": {
+        "type": "String"
+      }
+    }
+  },
+  "ernaehrungEintragBearbeitenVerschieben": "{name} bearbeiten oder verschieben",
+  "@ernaehrungEintragBearbeitenVerschieben": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ernaehrungEintragLoeschenTooltip": "{name} löschen",
+  "@ernaehrungEintragLoeschenTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ernaehrungGrammIstZiel": "{ist} / {ziel} g",
+  "@ernaehrungGrammIstZiel": {
+    "placeholders": {
+      "ist": {
+        "type": "int"
+      },
+      "ziel": {
+        "type": "int"
+      }
+    }
+  },
+  "ernaehrungKcalUeberZiel": "kcal über Ziel",
+  "ernaehrungKcalUebrig": "kcal übrig",
+  "ernaehrungVonZielKcal": "von {ziel} kcal Ziel",
+  "@ernaehrungVonZielKcal": {
+    "placeholders": {
+      "ziel": {
+        "type": "int"
+      }
+    }
+  },
+  "ernaehrungTagesvorlageGespeichert": "Tagesvorlage „{name}“ gespeichert.",
+  "@ernaehrungTagesvorlageGespeichert": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ernaehrungTagesvorlageSpeichernFehler": "Die Tagesvorlage konnte nicht gespeichert werden. Deine Tagebucheinträge sind unverändert. Bitte versuche es erneut.",
+  "ernaehrungTagesvorlageAngewendet": "„{name}“ hinzugefügt: {anzahl} neue Einträge. Bestehende Einträge blieben unverändert.",
+  "@ernaehrungTagesvorlageAngewendet": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "ernaehrungTagesvorlageAnwendenFehler": "Die Tagesvorlage konnte nicht angewendet werden. Der Vorgang wurde vollständig zurückgenommen. Bitte versuche es erneut.",
+  "ernaehrungTagesvorlageLoeschenFrage": "Tagesvorlage löschen?",
+  "ernaehrungTagesvorlageLoeschenText": "„{name}“ wird entfernt. Bereits angewendete Tagebucheinträge bleiben unverändert.",
+  "@ernaehrungTagesvorlageLoeschenText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ernaehrungTagesvorlageGeloescht": "Tagesvorlage gelöscht. Tagebucheinträge bleiben erhalten.",
+  "ernaehrungTagesvorlageLoeschenFehler": "Die Tagesvorlage konnte nicht gelöscht werden. Bitte versuche es erneut.",
+  "ernaehrungTagesvorlagen": "Tagesvorlagen",
+  "ernaehrungTagesvorlagenBeschreibung": "Alle vier Mahlzeiten speichern. Anwenden ergänzt neue Einträge am ausgewählten Datum und überschreibt nichts.",
+  "ernaehrungTagesvorlagenVerarbeiten": "Tagesvorlagen werden verarbeitet.",
+  "ernaehrungTagesvorlagenNichtGeladen": "Tagesvorlagen konnten nicht geladen werden. Bitte öffne die Ansicht erneut.",
+  "ernaehrungNochKeineTagesvorlage": "Noch keine Tagesvorlage",
+  "ernaehrungTagesvorlageLeerText": "Füge zuerst Einträge zu mindestens einer Mahlzeit hinzu. Danach kannst du den gesamten Tag als Vorlage speichern.",
+  "ernaehrungTagesvorlageSpeicherText": "Speichere die {anzahl} Einträge des ausgewählten Tags mit allen Mahlzeiten, Portionen und Nährwerten.",
+  "@ernaehrungTagesvorlageSpeicherText": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "ernaehrungTagAlsVorlageSpeichern": "Tag als Vorlage speichern",
+  "ernaehrungAktuellenTagSpeichern": "Aktuellen Tag speichern",
+  "ernaehrungTagesvorlageEintraegeNoetig": "Zum Speichern einer neuen Vorlage werden Einträge am ausgewählten Tag benötigt.",
+  "ernaehrungEintraegeKcal": "{anzahl} Einträge · {kcal} kcal",
+  "@ernaehrungEintraegeKcal": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      },
+      "kcal": {
+        "type": "int"
+      }
+    }
+  },
+  "ernaehrungNameDerTagesvorlage": "Name der Tagesvorlage",
+  "ernaehrungTagesvorlageNameBeispiel": "z. B. Trainingsalltag",
+  "trainingPlanNeuTooltip": "Neuen Trainingsplan anlegen",
+  "trainingStartBeschreibung": "Plane deine Woche und starte eine Einheit. Alle Pläne und Verläufe funktionieren lokal.",
+  "trainingPlaeneTitel": "Trainingspläne",
+  "trainingKeinPlanTitel": "Noch kein Trainingsplan",
+  "trainingKeinPlanText": "Lege einen Plan an, zum Beispiel Push/Pull/Beine, und verteile die Einheiten auf deine Wochentage.",
+  "trainingErstenPlanAnlegen": "Ersten Plan anlegen",
+  "trainingPlanLoeschenFrage": "Trainingsplan löschen?",
+  "trainingPlanLoeschenText": "„{name}“ und die zugehörigen Plan-Tage werden gelöscht. Absolvierte Einheiten bleiben erhalten.",
+  "@trainingPlanLoeschenText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingLoeschen": "Löschen",
+  "trainingDatenLadefehler": "Die Daten konnten nicht geladen werden. Bitte öffne den Bereich erneut.",
+  "trainingVerlauf": "Verlauf",
+  "trainingKeineEinheitenTitel": "Noch keine abgeschlossenen Einheiten",
+  "trainingKeineEinheitenText": "Starte oben eine geplante Trainingseinheit. Nach dem Abschluss erscheint sie hier mit Datum und Dauer.",
+  "trainingLaeuftAnhang": " · läuft",
+  "trainingLokalGespeichert": "Lokal gespeichert",
+  "trainingSynchronisiert": "Mit dem VRTX-Konto synchronisiert",
+  "trainingSyncAusstehend": "Synchronisation ausstehend",
+  "trainingNeuerPlan": "Neuer Trainingsplan",
+  "trainingPlanNameHinweis": "Name, z. B. Push/Pull/Beine",
+  "trainingAnlegen": "Anlegen",
+  "trainingKeineTage": "Noch keine Tage. Bearbeiten zum Hinzufügen.",
+  "trainingBearbeiten": "Bearbeiten",
+  "trainingWochentagHinzufuegen": "Wochentag hinzufügen",
+  "trainingFehlerMit": "Fehler: {fehler}",
+  "@trainingFehlerMit": {
+    "placeholders": {
+      "fehler": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingWelcherWochentag": "Welcher Wochentag?",
+  "trainingTagBenennen": "Tag benennen",
+  "trainingTagBenennenTitel": "{tag} benennen",
+  "@trainingTagBenennenTitel": {
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingTagNameHinweis": "z. B. Push",
+  "trainingTagLoeschen": "Tag löschen",
+  "trainingSaetzeWdh": "{saetze} x {wdh}",
+  "@trainingSaetzeWdh": {
+    "placeholders": {
+      "saetze": {
+        "type": "int"
+      },
+      "wdh": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingPauseAnhang": " · Pause {pause}s",
+  "@trainingPauseAnhang": {
+    "placeholders": {
+      "pause": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingUebung": "Übung",
+  "trainingSaetze": "Sätze",
+  "trainingKgOptional": "kg (optional)",
+  "trainingPauseS": "Pause s",
+  "trainingNeuerManuellerPlan": "Neuer manueller Trainingsplan",
+  "trainingPlanname": "Planname",
+  "trainingPlanBeispielHinweis": "z. B. Push/Pull/Beine",
+  "trainingVorlageLoeschenFrage": "Trainingsvorlage löschen?",
+  "trainingVorlageLoeschenText": "„{name}“ wird entfernt. Absolvierte Einheiten bleiben erhalten.",
+  "@trainingVorlageLoeschenText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingHubBeschreibung": "Trainiere frei, nach Vorlage oder mit einem adaptiven Wochenplan. Deine aktive Einheit bleibt gespeichert.",
+  "trainingUrlaubsmodusAktiv": "Urlaubsmodus aktiv: Der Trainingsplan pausiert, Erinnerungen sind aus. Alle Daten bleiben erhalten.",
+  "trainingAktiveEinheit": "Aktive Einheit",
+  "trainingGestartetText": "Gestartet {zeit} Uhr. Alle bisher erfassten Sätze sind gespeichert.",
+  "@trainingGestartetText": {
+    "placeholders": {
+      "zeit": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingNaechsteEinheit": "Nächste Einheit",
+  "trainingNaechsteEinheitText": "Starte direkt ein freies Workout oder wähle weiter unten eine Vorlage oder den Plan für heute.",
+  "trainingFreiesWorkout": "Freies Workout",
+  "trainingStartenKurz": "Starten",
+  "trainingHeutigerPlantagText": "Heutiger Plantag. Starten öffnet die Einheit.",
+  "trainingHeuteGeplant": "Heute geplant",
+  "trainingHeuteGeplantText": "Deine Plantage für den heutigen Wochentag.",
+  "trainingVerletzungen": "Verletzungen",
+  "trainingVerletzungenText": "Aktive Verletzungen blenden betroffene Übungen beim Start einer Einheit aus.",
+  "trainingDeineVorlagen": "Deine Vorlagen",
+  "trainingVorlagenText": "Wiederverwendbare Workouts mit Sätzen, Wiederholungsbereichen und Pausen.",
+  "trainingVorlagenLadefehler": "Vorlagen konnten nicht geladen werden.",
+  "trainingKeineVorlageTitel": "Noch keine Trainingsvorlage",
+  "trainingKeineVorlageText": "Erstelle eine eigene Routine oder erzeuge einen Plan mit direkt verwendbaren Vorlagen.",
+  "trainingErsteVorlageErstellen": "Erste Vorlage erstellen",
+  "trainingVorlageMeta": "{anzahl} Übungen  ·  ca. {minuten} min",
+  "@trainingVorlageMeta": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      },
+      "minuten": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingVorlageStarten": "Vorlage starten",
+  "trainingWochenplaene": "Wochenpläne",
+  "trainingWochenplaeneText": "Generierte Pläne sind adaptiv. Manuelle Pläne bleiben frei editierbar.",
+  "trainingManuellerPlan": "Manueller Plan",
+  "trainingPlaeneLadefehler": "Pläne konnten nicht geladen werden.",
+  "trainingKeinWochenplanTitel": "Noch kein Wochenplan vorhanden",
+  "trainingKeinWochenplanText": "Erzeuge einen adaptiven Plan oder lege einen manuellen Plan mit eigenen Wochentagen an.",
+  "trainingErstenManuellenPlanAnlegen": "Ersten manuellen Plan anlegen",
+  "trainingPlanAdaptivMeta": "Adaptiv  ·  {tage} Tage",
+  "@trainingPlanAdaptivMeta": {
+    "placeholders": {
+      "tage": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingPlanTageMeta": "{tage} Trainingstage",
+  "@trainingPlanTageMeta": {
+    "placeholders": {
+      "tage": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingPlanBearbeiten": "Plan bearbeiten",
+  "trainingEinheitStartenTooltip": "Einheit starten",
+  "trainingVerlaufText": "Abgeschlossene Einheiten lassen sich öffnen und nachbearbeiten.",
+  "trainingVerlaufLadefehler": "Verlauf konnte nicht geladen werden.",
+  "trainingKeineAbgeschlosseneEinheit": "Noch keine abgeschlossene Einheit.",
+  "trainingVerlaufMeta": "{datum}  ·  {minuten} min",
+  "@trainingVerlaufMeta": {
+    "placeholders": {
+      "datum": {
+        "type": "String"
+      },
+      "minuten": {
+        "type": "int"
+      }
+    }
+  },
+  "cardioPlanLoeschenFehler": "Der Plan konnte nicht gelöscht werden.",
+  "cardioPlanGeloescht": "„{name}“ gelöscht.",
+  "@cardioPlanGeloescht": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cardioRueckgaengig": "Rückgängig",
+  "cardioTitel": "Cardio",
+  "cardioStartBeschreibung": "Starte Laufen, Radfahren oder Wandern. GPS und Verlauf funktionieren ohne Garmin und ohne Konto.",
+  "cardioNeueEinheit": "Neue Einheit",
+  "cardioNeueEinheitText": "Wähle eine Aktivität. Die Aufzeichnung läuft auf diesem Gerät.",
+  "cardioPlaene": "Cardio-Pläne",
+  "cardioPlaeneText": "Plane manuell oder lass einen erklärbaren Vorschlag aus deiner Tagesform berechnen.",
+  "cardioPlanErstellen": "Plan erstellen",
+  "cardioKeinPlan": "Noch kein Cardio-Plan. Du kannst trotzdem oben direkt eine Einheit aufzeichnen.",
+  "cardioOhneDatum": "Ohne Datum",
+  "cardioKeineZieldistanz": "keine Zieldistanz",
+  "cardioKeineZieldauer": "keine Zieldauer",
+  "cardioPlanaktionen": "Planaktionen",
+  "cardioEinheitStarten": "Einheit starten",
+  "cardioBearbeiten": "Bearbeiten",
+  "cardioLoeschen": "Löschen",
+  "cardioPlaeneLadefehler": "Cardio-Pläne konnten nicht geladen werden. Die direkte Aufzeichnung bleibt verfügbar.",
+  "cardioRouten": "Gespeicherte Routen",
+  "cardioRoutenText": "Berechnete Shape und Manöver bleiben lokal nutzbar. Kartenkacheln benötigen online eine Verbindung.",
+  "cardioRoutePlanen": "Route planen",
+  "cardioKeineRoute": "Noch keine Route gespeichert. Du kannst direkt eine GPS-Einheit starten oder oben eine Route berechnen.",
+  "cardioDistanzUnbekannt": "Distanz unbekannt",
+  "cardioDauerUnbekannt": "Dauer unbekannt",
+  "cardioRoutenLadefehler": "Gespeicherte Routen konnten nicht geladen werden. Die direkte GPS-Aufzeichnung bleibt verfügbar.",
+  "cardioVerlauf": "Verlauf",
+  "cardioVerlaufText": "Deine aufgezeichneten Einheiten und ihre Speicherposition.",
+  "cardioKeineEinheitTitel": "Noch keine Cardio-Einheit",
+  "cardioKeineEinheitText": "Starte oben eine Aufzeichnung. Nach dem Speichern erscheinen Datum, Distanz, Dauer und Pace hier.",
+  "cardioNurGeraetGespeichert": "Nur auf diesem Gerät gespeichert",
+  "cardioVerlaufLadefehler": "Der Cardio-Verlauf konnte nicht geladen werden. Bitte öffne den Bereich erneut.",
+  "cardioGpxGeteilt": "GPX zum Teilen geöffnet. Speichere die Datei, um sie zu verwenden.",
+  "cardioGpxKopiert": "GPX in die Zwischenablage kopiert. Füge den Inhalt in eine Datei mit der Endung .gpx ein.",
+  "cardioGpxKopierenTooltip": "Als GPX kopieren",
+  "cardioZeit": "Zeit",
+  "cardioDistanz": "Distanz",
+  "cardioPace": "Pace",
+  "cardioKcal": "kcal",
+  "cardioGespeichertAm": "Gespeichert am",
+  "cardioGespeichertAmWert": "{datum}, {uhrzeit} Uhr",
+  "@cardioGespeichertAmWert": {
+    "placeholders": {
+      "datum": {
+        "type": "String"
+      },
+      "uhrzeit": {
+        "type": "String"
+      }
+    }
+  },
+  "cardioGpsStarten": "GPS-Aufzeichnung starten",
+  "trainingVorlageNichtGefunden": "Vorlage nicht gefunden.",
+  "trainingVorlageNameFehlt": "Vergib einen Namen und füge mindestens eine Übung hinzu.",
+  "trainingVorlageSaetzePruefen": "Bitte prüfe Sätze und Wiederholungsbereiche bei {name}.",
+  "@trainingVorlageSaetzePruefen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingVorlageSpeichernFehler": "Die Vorlage konnte nicht gespeichert werden.",
+  "trainingNeueTrainingsvorlage": "Neue Trainingsvorlage",
+  "trainingVorlageBearbeiten": "Vorlage bearbeiten",
+  "trainingBeschreibungOptional": "Beschreibung (optional)",
+  "trainingGeschaetzteMinuten": "Geschätzte Minuten",
+  "trainingNachOben": "Nach oben",
+  "trainingNachUnten": "Nach unten",
+  "trainingVorlageSpeichern": "Vorlage speichern",
+  "trainingUebungBearbeiten": "Übung bearbeiten",
+  "trainingAusBibliothekWaehlen": "Aus Bibliothek wählen",
+  "trainingBibliothekNichtVerfuegbar": "Bibliothek nicht verfügbar",
+  "trainingWdhMin": "Wdh. min",
+  "trainingWdhMax": "Wdh. max",
+  "trainingUebernehmen": "Übernehmen",
+  "trainingVorlageUebungInfo": "{saetze} Sätze · {min}–{max} Wdh. · {pause} s Pause · {satzTyp}",
+  "@trainingVorlageUebungInfo": {
+    "placeholders": {
+      "saetze": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      },
+      "pause": {
+        "type": "String"
+      },
+      "satzTyp": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingVorlageUebungInfoKurz": "{saetze} Sätze  ·  {min}–{max} Wdh.  ·  {pause} s Pause",
+  "@trainingVorlageUebungInfoKurz": {
+    "placeholders": {
+      "saetze": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      },
+      "pause": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingUebungenUndBloecke": "Übungen und Trainingsblöcke",
+  "trainingBlockHinweisText": "Für einen Supersatz, Zirkel, EMOM oder AMRAP wähle beim Anlegen weiterer Übungen denselben vorhandenen Block aus.",
+  "trainingNochKeineUebungenVorhanden": "Noch keine Übungen vorhanden.",
+  "trainingBlockZeile": "{blockTyp} · Position {position}{gruppeSuffix}",
+  "@trainingBlockZeile": {
+    "placeholders": {
+      "blockTyp": {
+        "type": "String"
+      },
+      "position": {
+        "type": "String"
+      },
+      "gruppeSuffix": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingSaetzeRunden": "Sätze/Runden",
+  "trainingGewichtKgLabel": "Gewicht kg",
+  "trainingRpeOptional": "RPE optional",
+  "trainingSatztyp": "Satztyp",
+  "trainingTrainingsblock": "Trainingsblock",
+  "trainingVorhandenenBlockUebernehmen": "Vorhandenen Block übernehmen",
+  "trainingBlocknameLabel": "Blockname, z. B. OberkörperA",
+  "trainingPositionImBlock": "Position im Block",
+  "trainingIntervallSekunden": "Intervall in Sekunden",
+  "trainingArbeitszeitSekunden": "Arbeitszeit in Sekunden",
+  "trainingRundenOptionalBeiDauer": "Runden, optional bei Dauer",
+  "trainingDauerMinutenOptional": "Dauer in Minuten, optional",
+  "trainingAmrapDauerMinuten": "AMRAP-Dauer in Minuten",
+  "trainingCoachHinweisLabel": "Gesprochener Coach-Hinweis, optional",
+  "trainingNotizen": "Notizen",
+  "trainingUebungen": "Übungen",
+  "trainingNochKeineUebungenErsteHinzufuegen": "Noch keine Übungen. Füge die erste Übung hinzu.",
+  "trainingKgOptionalText": "kg, optional",
+  "trainingOptional": "optional",
+  "trainingRpe": "RPE",
+  "trainingHinweise": "Hinweise",
+  "garminStatusLadenFehler": "Der Garmin-Status konnte nicht geladen werden. Gespeicherte Werte bleiben verfügbar.",
+  "garminStatusWirdGeladen": "Garmin-Status wird geladen.",
+  "garminStatusTitel": "Garmin-Status",
+  "garminLetzterSyncWert": "Letzter Sync: {datum}",
+  "@garminLetzterSyncWert": {
+    "placeholders": {
+      "datum": {
+        "type": "String"
+      }
+    }
+  },
+  "garminDatenBisWert": "Daten bis {datum}",
+  "@garminDatenBisWert": {
+    "placeholders": {
+      "datum": {
+        "type": "String"
+      }
+    }
+  },
+  "garminEndpunktstoerungSingular": "{anzahl} Endpunktstörung",
+  "@garminEndpunktstoerungSingular": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "garminEndpunktstoerungenPlural": "{anzahl} Endpunktstörungen",
+  "@garminEndpunktstoerungenPlural": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "garminVerbindungsdetailsAntippen": "Verbindungsdetails und Sync-Bericht antippen",
+  "garminDetailsAntippenWert": "{text}. Details antippen.",
+  "@garminDetailsAntippenWert": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "garminStatusDetailsBeschreibung": "Verbindungsstand und gespeicherte Sync-Berichte. Störungen ersetzen keine vorhandenen Gesundheitswerte.",
+  "garminLetzterSync": "Letzter Sync",
+  "garminLetzterVollstaendigerErfolg": "Letzter vollständiger Erfolg",
+  "garminDatenbestandBis": "Datenbestand bis",
+  "garminTagesdatenAktualisiert": "Tagesdaten aktualisiert",
+  "garminSyncHinweis": "Sync-Hinweis",
+  "garminBerichteAktuellerStand": "Berichte im aktuellen Stand",
+  "garminEndpunktNichtErreichbar": "Der Endpunkt war nicht erreichbar.",
+  "garminKeinSyncStatus": "Kein Synchronisationsstatus verfügbar.",
+  "garminKeinErfolgreicherSyncZeitpunkt": "Kein erfolgreicher Sync-Zeitpunkt gespeichert.",
+  "garminSyncHinweisAnhang": ". Hinweis: {fehler}",
+  "@garminSyncHinweisAnhang": {
+    "placeholders": {
+      "fehler": {
+        "type": "String"
+      }
+    }
+  },
+  "garminDetailstatusNichtErreichbar": "Detailstatus nicht erreichbar. Es wird der letzte gespeicherte Listenstand gezeigt.",
+  "garminKeineZusaetzlichenDetails": "Keine zusätzlichen Details gespeichert.",
+  "garminDatenstand": "Datenstand",
+  "garminUnbekannt": "Unbekannt",
+  "garminSynchronisation": "Synchronisation",
+  "garminLiveWerte": "Live-Werte",
+  "garminKeineLiveWerte": "Nein. Ausschließlich gespeicherte Garmin-Daten, keine Live-Messung.",
+  "garminAktivitaetenTitel": "Garmin-Aktivitäten",
+  "garminAktivitaetenBeschreibung": "Gespeicherte Aktivitäten der letzten 30 Tage. Karte für Details antippen.",
+  "garminAktivitaetenLadenFehler": "Aktivitäten konnten nicht geladen werden. Vorhandene Tageswerte bleiben sichtbar.",
+  "garminErneut": "Erneut",
+  "garminNochKeineAktivitaeten": "Noch keine Garmin-Aktivitäten",
+  "garminNochKeineAktivitaetenBeschreibung": "Nach einer Synchronisation erscheinen hier die gespeicherten Aktivitäten.",
+  "garminConnectGespeicherterStand": "Garmin Connect, gespeicherter Stand",
+  "garminKeinSyncZeitpunktAktivitaet": "Kein Sync-Zeitpunkt für diese Aktivität",
+  "garminZusaetzlicheDetailwerte": "{anzahl} zusätzliche Detailwerte",
+  "@garminZusaetzlicheDetailwerte": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "garminWritebackUebertragungAngestossen": "Übertragung wurde angestoßen.",
+  "garminWritebackUebertragungNichtMoeglich": "Die Übertragung ist derzeit nicht möglich.",
+  "garminWritebackTitel": "Übertragung an Garmin",
+  "garminWritebackFehlerHinweis": "Mindestens eine Übertragung ist fehlgeschlagen. Details antippen.",
+  "garminWritebackStatusgruppen": "{anzahl} Statusgruppen, Details antippen.",
+  "@garminWritebackStatusgruppen": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "garminWritebackBeschreibung": "Offene, übertragene und nicht verfügbare Rückschreibungen. Manche Datentypen benötigen Garmin Connect+.",
+  "garminWritebackWarteschlangeManuell": "Die Warteschlange kann manuell gesendet werden.",
+  "garminWritebackJetztSenden": "Jetzt senden",
+  "gesundheitUmfaengeMindestensEiner": "Bitte erfasse mindestens einen Umfang.",
+  "gesundheitUmfaengeGespeichert": "Umfänge gespeichert.",
+  "gesundheitUmfaengeSpeichernFehler": "Die Umfänge konnten nicht gespeichert werden.",
+  "gesundheitKfaFotoAnalysiere": "Analysiere Foto ...",
+  "gesundheitKfaSchaetzungNichtMoeglich": "Schätzung nicht möglich.",
+  "gesundheitKfaGeschaetzt": "Geschätzt: {kfa} % KFA (zwischen {min} und {max} %). Die Foto-Schätzung ist kein medizinischer Messwert.",
+  "@gesundheitKfaGeschaetzt": {
+    "placeholders": {
+      "kfa": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "gesundheitKfaFotoNichtLesbar": "Foto konnte nicht gelesen werden.",
+  "gesundheitKoerperumfaenge": "Körperumfänge",
+  "gesundheitUmfangInCm": "{name} in cm",
+  "@gesundheitUmfangInCm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "gesundheitKfaHeuteWert": "KFA heute: {wert} %",
+  "@gesundheitKfaHeuteWert": {
+    "placeholders": {
+      "wert": {
+        "type": "String"
+      }
+    }
+  },
+  "gesundheitKfaFotoHinweis": "Die KFA-Foto-Schätzung ist eine Orientierung und kein medizinischer Messwert.",
+  "gesundheitUmfaengeSpeichern": "Umfänge speichern",
+  "gesundheitKfaFoto": "KFA-Foto",
+  "gesundheitUmfaengeVerlaufDetails": "Verlauf und Details",
+  "gesundheitUmfaengeEintragSingular": "{anzahl} Eintrag in den letzten 90 Tagen",
+  "@gesundheitUmfaengeEintragSingular": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "gesundheitUmfaengeEintraegePlural": "{anzahl} Einträge in den letzten 90 Tagen",
+  "@gesundheitUmfaengeEintraegePlural": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "gesundheitUmfaengeVerlaufTitel": "Körperumfänge im Verlauf",
+  "gesundheitUmfaengeVerlaufBeschreibung": "Gespeicherte Einträge der letzten 90 Tage, neuester Eintrag zuerst.",
+  "gesundheitUmfaengeKeineMesswerte": "Keine Messwerte",
+  "readinessSchlafdauerUngueltig": "Schlafdauer als Zahl zwischen 0 und 24 Stunden eingeben.",
+  "readinessMindestensEineAngabe": "Bitte erfasse mindestens eine Angabe. Fehlende Werte bleiben leer.",
+  "readinessLokalGespeichert": "Tagesform lokal gespeichert. Die Empfehlung wurde nicht automatisch auf Pläne angewandt.",
+  "readinessSpeichernFehler": "Die Tagesform konnte nicht gespeichert werden. Bitte versuche es erneut.",
+  "readinessEmpfehlungBestaetigtStatus": "Empfehlung bestätigt. Bestehende Pläne wurden nicht still verändert.",
+  "readinessEigeneEntscheidungGespeichert": "Eigene Entscheidung gespeichert.",
+  "readinessEntscheidungSpeichernFehler": "Die Entscheidung konnte nicht gespeichert werden.",
+  "readinessKeineAngabe": "Keine Angabe",
+  "readinessVonFuenfWert": "{wert} von 5",
+  "@readinessVonFuenfWert": {
+    "placeholders": {
+      "wert": {
+        "type": "int"
+      }
+    }
+  },
+  "readinessTagesform": "Tagesform",
+  "readinessFrageTitel": "Wie ist deine Tagesform?",
+  "readinessBeschreibung": "Die Auswertung ist eine konservative, regelbasierte Empfehlung und keine medizinische Diagnose. Du entscheidest ausdrücklich über jede Anpassung.",
+  "readinessGarminWert": "Garmin Readiness: {wert}",
+  "@readinessGarminWert": {
+    "placeholders": {
+      "wert": {
+        "type": "String"
+      }
+    }
+  },
+  "readinessSchlafdauerStunden": "Schlafdauer in Stunden",
+  "readinessSchlafdauerHinweis": "Leer lassen, wenn keine Angabe vorliegt",
+  "readinessSchlafqualitaetSubjektiv": "Subjektive Schlafqualität",
+  "readinessStress": "Stress",
+  "readinessMuskelkater": "Muskelkater",
+  "readinessSymptome": "Symptome",
+  "readinessAuswertenSpeichern": "Tagesform auswerten und speichern",
+  "readinessKeineAutomatischeAnpassung": "Keine automatische Anpassung",
+  "readinessScoreVonHundert": "Score {score} von 100",
+  "@readinessScoreVonHundert": {
+    "placeholders": {
+      "score": {
+        "type": "int"
+      }
+    }
+  },
+  "readinessLokaleTagesform": "Lokale Tagesform",
+  "readinessNochKeineGespeichert": "Noch keine Tagesform gespeichert",
+  "readinessEmpfehlungBestaetigen": "Empfehlung bestätigen",
+  "readinessEigeneEntscheidung": "Eigene Entscheidung",
+  "readinessErfassen": "Erfassen",
+  "readinessNochKeineErfasst": "Noch keine Tagesform erfasst. Ohne Angaben bleibt dein Plan unverändert.",
+  "readinessEntscheidungOffen": "Entscheidung noch offen",
+  "readinessEntscheidungWert": "Entscheidung: {entscheidung}",
+  "@readinessEntscheidungWert": {
+    "placeholders": {
+      "entscheidung": {
+        "type": "String"
+      }
+    }
+  },
+  "readinessEmpfehlungBestaetigtKurz": "Empfehlung bestätigt",
+  "readinessEigeneEntscheidungKurz": "eigene Entscheidung"
+}

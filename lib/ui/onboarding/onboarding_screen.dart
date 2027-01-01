@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/makro.dart';
 import '../../core/profil.dart';
+import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/settings.dart';
 import '../common.dart';
@@ -33,12 +34,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   String? _fehler;
   bool _arbeit = false;
 
-  static const _schrittNamen = [
-    'Dein Profil',
-    'Dein Training',
-    'Dein Körper',
-    'Deine Ernährung',
-    'Dein Start',
+  AppLocalizations get _l10n => AppLocalizations.of(context);
+
+  List<String> get _schrittNamen => [
+    _l10n.onboardingSchrittProfil,
+    _l10n.onboardingSchrittTraining,
+    _l10n.onboardingSchrittKoerper,
+    _l10n.onboardingSchrittErnaehrung,
+    _l10n.onboardingSchrittStart,
   ];
 
   @override
@@ -128,14 +131,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (_schritt == 0) {
       fehler = nameFehler(_name.text);
       if (fehler == null && _ziel == null) {
-        fehler = 'Bitte wähle dein Hauptziel.';
+        fehler = _l10n.onboardingFehlerHauptziel;
       }
     }
     if (_schritt == 1) {
       if (_level == null) {
-        fehler = 'Bitte wähle deine Trainingserfahrung.';
+        fehler = _l10n.onboardingFehlerTrainingserfahrung;
       } else if (_trainingstage == null) {
-        fehler = 'Bitte wähle deine Trainingstage pro Woche.';
+        fehler = _l10n.onboardingFehlerTrainingstage;
       }
     }
     if (_schritt == 2) {
@@ -145,13 +148,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         alter: _int(_alter.text),
       );
       if (fehler == null && _geschlecht == null) {
-        fehler = 'Bitte wähle das Geschlecht für die Kalorienformel.';
+        fehler = _l10n.onboardingFehlerGeschlecht;
       }
     }
     if (_schritt == 4) {
       final kalorien = _int(_kalorien.text);
       if (kalorien == null || kalorien < 1200 || kalorien > 6000) {
-        fehler = 'Das Kalorienziel muss zwischen 1200 und 6000 kcal liegen.';
+        fehler = _l10n.onboardingFehlerKalorienzielBereich;
       }
     }
     setState(() => _fehler = fehler);
@@ -165,8 +168,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         final profil = _profil(mitKalorien: false);
         if (profil == null) {
           setState(
-            () => _fehler =
-                'Bitte prüfe deine Angaben in den vorherigen Schritten.',
+            () => _fehler = _l10n.onboardingFehlerVorherigeSchritte,
           );
           return;
         }
@@ -192,7 +194,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
     final profil = _profil();
     if (profil == null) {
-      setState(() => _fehler = 'Bitte prüfe deine Angaben in allen Schritten.');
+      setState(() => _fehler = _l10n.onboardingFehlerAlleSchritte);
       return;
     }
     setState(() => _arbeit = true);
@@ -203,7 +205,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => _fehler = 'Das Profil konnte nicht gespeichert werden. Bitte versuche es erneut.',
+          () => _fehler = _l10n.onboardingFehlerSpeichern,
         );
       }
     } finally {
@@ -254,9 +256,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                         ),
-                        child: const Tooltip(
-                          message: 'Anmeldung wechseln',
-                          child: Text('Wechseln'),
+                        child: Tooltip(
+                          message: _l10n.onboardingAnmeldungWechseln,
+                          child: Text(_l10n.onboardingWechseln),
                         ),
                       ),
                     ],
@@ -301,7 +303,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             padding: const EdgeInsets.symmetric(horizontal: 8),
                           ),
                           icon: const Icon(Icons.arrow_back),
-                          label: const Text('Zurück'),
+                          label: Text(_l10n.onboardingZurueck),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -326,7 +328,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                       : Icons.arrow_forward,
                                 ),
                           label: Text(
-                            _schritt == 4 ? 'VRTX starten' : 'Weiter',
+                            _schritt == 4
+                                ? _l10n.onboardingVrtxStarten
+                                : _l10n.einstellungenWeiter,
                           ),
                         ),
                       ),
@@ -356,8 +360,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final vorschlag = e.garminProfilVorschlag?.displayName;
     if (vorschlag == null) return null;
     return _name.text.trim() == vorschlag
-        ? 'Vorschlag aus Garmin. Bitte bestätigen oder ändern.'
-        : 'Garmin schlug vor: $vorschlag. Dein Eintrag wird verwendet.';
+        ? _l10n.onboardingGarminVorschlagBestaetigen
+        : _l10n.onboardingGarminVorschlagName(vorschlag);
   }
 
   static String _datumKurz(String wert) {
@@ -375,11 +379,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (vorschlag == null || gewicht == null) return null;
     final datum = vorschlag.gewichtDatum;
     final quelle = datum == null
-        ? 'Garmin-Wiegung'
-        : 'Garmin-Wiegung vom ${_datumKurz(datum)}';
+        ? _l10n.onboardingGarminWiegung
+        : _l10n.onboardingGarminWiegungVom(_datumKurz(datum));
     return _double(_gewicht.text) == gewicht
-        ? '$quelle: ${gewicht.toStringAsFixed(1)} kg. Bitte bestätigen oder ändern.'
-        : '$quelle: ${gewicht.toStringAsFixed(1)} kg. Dein Eintrag wird verwendet.';
+        ? _l10n.onboardingGarminGewichtBestaetigen(
+            quelle,
+            gewicht.toStringAsFixed(1),
+          )
+        : _l10n.onboardingGarminGewichtEigenerEintrag(
+            quelle,
+            gewicht.toStringAsFixed(1),
+          );
   }
 
   String? _groesseHerkunft(Einstellungen e) {
@@ -387,8 +397,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final groesse = e.garminProfilVorschlag?.groesseCm;
     if (groesse == null) return null;
     return _double(_groesse.text) == groesse
-        ? 'Vorschlag aus Garmin. Bitte bestätigen oder ändern.'
-        : 'Garmin schlug ${groesse.toStringAsFixed(0)} cm vor. Dein Eintrag wird verwendet.';
+        ? _l10n.onboardingGarminVorschlagBestaetigen
+        : _l10n.onboardingGarminGroesseVorschlag(
+            groesse.toStringAsFixed(0),
+          );
   }
 
   String? _alterHerkunft(Einstellungen e) {
@@ -398,19 +410,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final alter = alterAusGeburtsdatum(geburtsdatum);
     if (alter == null) return null;
     return _int(_alter.text) == alter
-        ? 'Vorschlag aus Garmin (Geburtsdatum ${_datumKurz(geburtsdatum)}). Bitte bestätigen oder ändern.'
-        : 'Garmin schlug $alter Jahre vor. Dein Eintrag wird verwendet.';
+        ? _l10n.onboardingGarminAlterBestaetigen(_datumKurz(geburtsdatum))
+        : _l10n.onboardingGarminAlterVorschlag(alter);
   }
 
   Widget _ernaehrungSeite() => _seitenKoerper([
     Text(
-      'Wie möchtest du dich ernähren?',
+      _l10n.onboardingErnaehrungFrage,
       style: Theme.of(context).textTheme.headlineMedium,
     ),
     const SizedBox(height: 12),
-    const Text(
-      'Der Stil legt deine Tagesziele für Eiweiß, Kohlenhydrate und Fett fest. Carb Cycling unterscheidet Trainings- und Ruhetage. Alles ist später änderbar.',
-    ),
+    Text(_l10n.onboardingErnaehrungBeschreibung),
     const SizedBox(height: 24),
     Wrap(
       spacing: 8,
@@ -435,24 +445,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Widget _profilSeite(Einstellungen e) => _seitenKoerper([
     Text(
-      'Wie dürfen wir dich nennen?',
+      _l10n.onboardingNameFrage,
       style: Theme.of(context).textTheme.headlineMedium,
     ),
     const SizedBox(height: 12),
-    const Text(
-      'Dein Name und dein Ziel personalisieren Startseite und Tagesübersicht.',
-    ),
+    Text(_l10n.onboardingNameBeschreibung),
     if (e.authModus == AuthModus.garmin && !e.profilHatEigeneAngaben) ...[
       const SizedBox(height: 20),
       VrtxStatusBand(
         art: VrtxStatusArt.info,
         text: e.garminProfilVorschauFehler
             ? (e.garminProfilVorschlag?.hatAngaben ?? false)
-                  ? 'Einige Garmin-Profildaten konnten nicht geladen werden. Dein Login bleibt bestehen. Vorhandene Vorschläge sind editierbar; bitte ergänze die fehlenden Angaben.'
-                  : 'Die Garmin-Profildaten konnten nicht geladen werden. Dein Login bleibt bestehen. Bitte gib die Angaben selbst ein oder melde dich erneut an.'
+                  ? _l10n.onboardingGarminTeilweiseFehler
+                  : _l10n.onboardingGarminFehler
             : (e.garminProfilVorschlag?.hatAngaben ?? false)
-            ? 'Vorhandene Garmin-Werte sind editierbare Vorschläge. Bitte prüfe und bestätige sie.'
-            : 'Garmin hat keine verwertbaren Profilwerte geliefert. Bitte gib deine Angaben selbst ein.',
+            ? _l10n.onboardingGarminVorschlaegeVorhanden
+            : _l10n.onboardingGarminKeineWerte,
       ),
     ],
     const SizedBox(height: 24),
@@ -465,8 +473,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       autofillHints: const [AutofillHints.name],
       onChanged: (_) => setState(() {}),
       decoration: InputDecoration(
-        labelText: 'Anzeigename',
-        hintText: 'Zum Beispiel Tim',
+        labelText: _l10n.onboardingAnzeigename,
+        hintText: _l10n.onboardingNameBeispiel,
         prefixIcon: const Icon(Icons.person_outline),
         helperText: _nameHerkunft(e),
         helperMaxLines: 2,
@@ -474,7 +482,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     ),
     const SizedBox(height: 20),
     Text(
-      'Was ist dein Hauptziel?',
+      _l10n.onboardingHauptzielFrage,
       style: Theme.of(context).textTheme.titleLarge,
     ),
     const SizedBox(height: 12),
@@ -495,15 +503,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Widget _trainingSeite() => _seitenKoerper([
     Text(
-      'Wie sieht dein Training aus?',
+      _l10n.onboardingTrainingFrage,
       style: Theme.of(context).textTheme.headlineMedium,
     ),
     const SizedBox(height: 12),
-    const Text(
-      'Diese Angaben steuern den Kalorienvorschlag und die spätere Trainingsplanung.',
-    ),
+    Text(_l10n.onboardingTrainingBeschreibung),
     const SizedBox(height: 24),
-    Text('Deine Erfahrung', style: Theme.of(context).textTheme.titleLarge),
+    Text(
+      _l10n.onboardingDeineErfahrung,
+      style: Theme.of(context).textTheme.titleLarge,
+    ),
     const SizedBox(height: 12),
     Wrap(
       spacing: 8,
@@ -520,7 +529,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     ),
     const SizedBox(height: 28),
     Text(
-      'Trainingstage pro Woche',
+      _l10n.onboardingTrainingstageProWoche,
       style: Theme.of(context).textTheme.titleLarge,
     ),
     const SizedBox(height: 12),
@@ -530,7 +539,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       children: [
         for (var tag = 0; tag <= 7; tag += 1)
           ChoiceChip(
-            label: Text(tag == 1 ? '1 Tag' : '$tag Tage'),
+            label: Text(
+              tag == 1
+                  ? _l10n.onboardingEinTag
+                  : _l10n.onboardingTageAnzahl(tag),
+            ),
             selected: _trainingstage == tag,
             materialTapTargetSize: MaterialTapTargetSize.padded,
             onSelected: (_) => setState(() => _trainingstage = tag),
@@ -540,10 +553,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     const SizedBox(height: 12),
     Text(
       _trainingstage == null
-          ? 'Bitte wähle die Tage, die du realistisch einplanen kannst.'
+          ? _l10n.onboardingTrainingstageHinweisLeer
           : _trainingstage == 0
-          ? 'Du startest ohne feste Trainingstage. Du kannst jederzeit ein Training erfassen.'
-          : 'Du kannst diese Planung später in den Einstellungen ändern.',
+          ? _l10n.onboardingTrainingstageHinweisNull
+          : _l10n.onboardingTrainingstageHinweis,
       style: Theme.of(context).textTheme.bodySmall
           ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
     ),
@@ -551,20 +564,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Widget _koerperSeite(Einstellungen e) => _seitenKoerper([
     Text(
-      'Deine Ausgangsdaten',
+      _l10n.onboardingAusgangsdaten,
       style: Theme.of(context).textTheme.headlineMedium,
     ),
     const SizedBox(height: 12),
-    const Text(
-      'Die Angaben werden nur für Kalorien- und Fortschrittsberechnungen verwendet. Sie sind keine medizinische Diagnose.',
-    ),
+    Text(_l10n.onboardingAusgangsdatenBeschreibung),
     if (e.authModus == AuthModus.garmin && !e.profilHatEigeneAngaben) ...[
       const SizedBox(height: 16),
       Text(
         (e.garminProfilVorschlag?.groesseCm != null ||
                 e.garminProfilVorschlag?.geburtsdatum != null)
-            ? 'Größe und Alter sind editierbare Vorschläge aus Garmin. Geschlecht wird nicht übernommen; bitte wähle es selbst.'
-            : 'Größe, Alter und Geschlecht werden aus Garmin hier nicht zuverlässig übernommen. Bitte ergänze und bestätige alle Angaben.',
+            ? _l10n.onboardingGarminGroesseAlterHinweis
+            : _l10n.onboardingGarminGroesseAlterFehlt,
       ),
     ],
     const SizedBox(height: 24),
@@ -575,8 +586,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
       onChanged: (_) => setState(() {}),
       decoration: InputDecoration(
-        labelText: 'Gewicht',
-        suffixText: 'kg',
+        labelText: _l10n.gesundheitGewichtLabel,
+        suffixText: _l10n.onboardingEinheitKg,
         helperText: _gewichtHerkunft(e),
         helperMaxLines: 3,
       ),
@@ -589,8 +600,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
       onChanged: (_) => setState(() {}),
       decoration: InputDecoration(
-        labelText: 'Größe',
-        suffixText: 'cm',
+        labelText: _l10n.onboardingGroesse,
+        suffixText: _l10n.onboardingEinheitCm,
         helperText: _groesseHerkunft(e),
         helperMaxLines: 3,
       ),
@@ -603,20 +614,20 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       onChanged: (_) => setState(() {}),
       decoration: InputDecoration(
-        labelText: 'Alter',
-        suffixText: 'Jahre',
+        labelText: _l10n.onboardingAlter,
+        suffixText: _l10n.onboardingEinheitJahre,
         helperText: _alterHerkunft(e),
         helperMaxLines: 3,
       ),
     ),
     const SizedBox(height: 20),
     Text(
-      'Geschlecht für die Kalorienformel',
+      _l10n.onboardingGeschlechtFormel,
       style: Theme.of(context).textTheme.titleLarge,
     ),
     const SizedBox(height: 8),
     Text(
-      'Bei divers wird der Mittelwert der beiden Formelkonstanten verwendet.',
+      _l10n.onboardingGeschlechtDiversHinweis,
       style: Theme.of(context).textTheme.bodySmall,
     ),
     const SizedBox(height: 12),
@@ -641,23 +652,23 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (profil == null) {
       return _seitenKoerper([
         Text(
-          'Dein VRTX ist bereit',
+          _l10n.onboardingBereit,
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 12),
-        const Text('Bitte prüfe deine Angaben in allen vorherigen Schritten.'),
+        Text(_l10n.onboardingPruefeAngaben),
       ]);
     }
     return _seitenKoerper([
       Text(
-        'Dein VRTX ist bereit',
+        _l10n.onboardingBereit,
         style: Theme.of(context).textTheme.headlineMedium,
       ),
       const SizedBox(height: 12),
       Text(
         e.authModus == AuthModus.lokal
-            ? 'Dein Profil wird lokal auf diesem Gerät gespeichert. Ein Server ist nicht erforderlich.'
-            : 'Dein Profil wird lokal gespeichert und anschließend mit deinem VRTX-Konto synchronisiert.',
+            ? _l10n.onboardingProfilLokal
+            : _l10n.onboardingProfilSynchronisiert,
         style: Theme.of(context).textTheme.bodyLarge
             ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
@@ -667,23 +678,29 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           padding: const EdgeInsets.all(20),
           child: Column(
             children: [
-              _zusammenfassung('Name', profil.displayName),
-              _zusammenfassung('Ziel', zielNamen[profil.ziel] ?? profil.ziel),
+              _zusammenfassung(_l10n.ernaehrungName, profil.displayName),
               _zusammenfassung(
-                'Erfahrung',
+                _l10n.onboardingZiel,
+                zielNamen[profil.ziel] ?? profil.ziel,
+              ),
+              _zusammenfassung(
+                _l10n.einstellungenErfahrung,
                 trainingLevelNamen[profil.trainingLevel] ??
                     profil.trainingLevel,
               ),
               _zusammenfassung(
-                'Trainingstage',
-                '${profil.trainingDays} pro Woche',
+                _l10n.einstellungenTrainingstage,
+                _l10n.onboardingProWoche(profil.trainingDays),
               ),
               _zusammenfassung(
-                'Ernährung',
+                _l10n.navErnaehrung,
                 makroStyleVonSchluessel(profil.makroStyle)?.name ??
                     MakroStyle.standard.name,
               ),
-              _zusammenfassung('Nutzungsart', e.authModus.bezeichnung),
+              _zusammenfassung(
+                _l10n.onboardingNutzungsart,
+                e.authModus.bezeichnung,
+              ),
             ],
           ),
         ),
@@ -695,12 +712,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         keyboardType: TextInputType.number,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         decoration: InputDecoration(
-          labelText: 'Tägliches Kalorienziel',
-          suffixText: 'kcal',
+          labelText: _l10n.onboardingTaeglichesKalorienziel,
+          suffixText: _l10n.onboardingEinheitKcal,
           helperMaxLines: 3,
           helperText: messung != null
-              ? 'Grundlage: dein gemessener Garmin-Verbrauch (Ø ${messung.round()} kcal), angepasst um dein Ziel. Du kannst den Wert ändern.'
-              : 'Vorschlag nach Mifflin-St Jeor und deinem Aktivitätslevel. Du kannst ihn ändern.',
+              ? _l10n.onboardingKalorienGemessen(messung.round())
+              : _l10n.onboardingKalorienVorschlagHinweis,
         ),
       ),
       const SizedBox(height: 20),

@@ -68,6 +68,28 @@ jobs:
             exit 1
           fi
 
+      - name: compileSdk 37 und minSdk 26 setzen (Health Connect)
+        run: |
+          set -euo pipefail
+          # Das health-Plugin (Health Connect, connect-client 1.2.0) verlangt
+          # compileSdk >= 37, das Flutter-Geruest liefert 36. Ohne die Anhebung
+          # bricht :app:checkReleaseAarMetadata ab (so geschehen bei v2.3.0).
+          # Zusaetzlich verlangt die Health-Bibliothek minSdk 26 (Manifest-Merger).
+          if [ -f android/app/build.gradle.kts ]; then
+            sed -i 's/compileSdk = flutter\.compileSdkVersion/compileSdk = 37/' android/app/build.gradle.kts
+            grep -q 'compileSdk = 37' android/app/build.gradle.kts
+            sed -i 's/minSdk = flutter\.minSdkVersion/minSdk = 26/' android/app/build.gradle.kts
+            grep -q 'minSdk = 26' android/app/build.gradle.kts
+          elif [ -f android/app/build.gradle ]; then
+            sed -i 's/compileSdkVersion flutter\.compileSdkVersion/compileSdkVersion 37/' android/app/build.gradle
+            grep -q 'compileSdkVersion 37' android/app/build.gradle
+            sed -i 's/minSdkVersion flutter\.minSdkVersion/minSdkVersion 26/' android/app/build.gradle
+            grep -q 'minSdkVersion 26' android/app/build.gradle
+          else
+            echo "Kein Gradle-Buildscript gefunden" >&2
+            exit 1
+          fi
+
       - name: MLKit und CameraX auf 16-KB-Versionen erzwingen
         run: |
           set -euo pipefail

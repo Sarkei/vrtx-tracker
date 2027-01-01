@@ -9,6 +9,7 @@ import '../common.dart';
 import 'package:clock/clock.dart';
 
 import '../../data/db.dart';
+import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 
 class TemplateEditorScreen extends ConsumerStatefulWidget {
@@ -108,7 +109,7 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
       if (mounted) {
         setState(() {
           _laden = false;
-          _fehler = 'Vorlage nicht gefunden.';
+          _fehler = AppLocalizations.of(context).trainingVorlageNichtGefunden;
         });
       }
       return;
@@ -159,12 +160,10 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
   }
 
   Future<void> _save() async {
+    final l10n = AppLocalizations.of(context);
     final name = _name.text.trim();
     if (name.isEmpty || _uebungen.isEmpty) {
-      setState(
-        () => _fehler =
-            'Vergib einen Namen und füge mindestens eine Übung hinzu.',
-      );
+      setState(() => _fehler = l10n.trainingVorlageNameFehlt);
       return;
     }
     for (final u in _uebungen) {
@@ -173,8 +172,7 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
       final max = int.tryParse(u.repsMax.text) ?? 0;
       if (sets < 1 || sets > 20 || min < 1 || max < min || max > 100) {
         setState(
-          () => _fehler =
-              'Bitte prüfe Sätze und Wiederholungsbereiche bei ${u.name}.',
+          () => _fehler = l10n.trainingVorlageSaetzePruefen(u.name),
         );
         return;
       }
@@ -256,9 +254,7 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
       Navigator.pop(context);
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _fehler = 'Die Vorlage konnte nicht gespeichert werden.',
-        );
+        setState(() => _fehler = l10n.trainingVorlageSpeichernFehler);
       }
     } finally {
       if (mounted) setState(() => _sichern = false);
@@ -278,10 +274,13 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          _vorlage == null ? 'Neue Trainingsvorlage' : 'Vorlage bearbeiten',
+          _vorlage == null
+              ? l10n.trainingNeueTrainingsvorlage
+              : l10n.trainingVorlageBearbeiten,
         ),
       ),
       body: SafeArea(
@@ -292,23 +291,23 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
                 children: [
                   TextField(
                     controller: _name,
-                    decoration: const InputDecoration(
-                      labelText: 'Name der Vorlage',
+                    decoration: InputDecoration(
+                      labelText: l10n.ernaehrungNameDerVorlage,
                     ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _description,
-                    decoration: const InputDecoration(
-                      labelText: 'Beschreibung (optional)',
+                    decoration: InputDecoration(
+                      labelText: l10n.trainingBeschreibungOptional,
                     ),
                     maxLines: 2,
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _minutes,
-                    decoration: const InputDecoration(
-                      labelText: 'Geschätzte Minuten',
+                    decoration: InputDecoration(
+                      labelText: l10n.trainingGeschaetzteMinuten,
                     ),
                     keyboardType: TextInputType.number,
                   ),
@@ -317,24 +316,24 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          'Übungen',
+                          l10n.trainingUebungen,
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                       ),
                       FilledButton.tonalIcon(
                         onPressed: () => _addOrEdit(),
                         icon: const Icon(Icons.add),
-                        label: const Text('Übung'),
+                        label: Text(l10n.trainingUebung),
                       ),
                     ],
                   ),
                   const SizedBox(height: 12),
                   if (_uebungen.isEmpty)
-                    const Card(
+                    Card(
                       child: Padding(
-                        padding: EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(20),
                         child: Text(
-                          'Noch keine Übungen. Füge die erste Übung hinzu.',
+                          l10n.trainingNochKeineUebungenErsteHinzufuegen,
                         ),
                       ),
                     ),
@@ -357,24 +356,24 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
                                   ),
                                 ),
                                 IconButton(
-                                  tooltip: 'Nach oben',
+                                  tooltip: l10n.trainingNachOben,
                                   onPressed: i == 0 ? null : () => _move(i, -1),
                                   icon: const Icon(Icons.arrow_upward),
                                 ),
                                 IconButton(
-                                  tooltip: 'Nach unten',
+                                  tooltip: l10n.trainingNachUnten,
                                   onPressed: i == _uebungen.length - 1
                                       ? null
                                       : () => _move(i, 1),
                                   icon: const Icon(Icons.arrow_downward),
                                 ),
                                 IconButton(
-                                  tooltip: 'Bearbeiten',
+                                  tooltip: l10n.trainingBearbeiten,
                                   onPressed: () => _addOrEdit(index: i),
                                   icon: const Icon(Icons.edit_outlined),
                                 ),
                                 IconButton(
-                                  tooltip: 'Löschen',
+                                  tooltip: l10n.cardioLoeschen,
                                   onPressed: () => setState(() {
                                     final alt = _uebungen.removeAt(i);
                                     alt.dispose();
@@ -384,7 +383,12 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
                               ],
                             ),
                             Text(
-                              '${_uebungen[i].sets.text} Sätze  ·  ${_uebungen[i].repsMin.text}–${_uebungen[i].repsMax.text} Wdh.  ·  ${_uebungen[i].rest.text} s Pause',
+                              l10n.trainingVorlageUebungInfoKurz(
+                                _uebungen[i].sets.text,
+                                _uebungen[i].repsMin.text,
+                                _uebungen[i].repsMax.text,
+                                _uebungen[i].rest.text,
+                              ),
                               style: Theme.of(context).textTheme.bodyMedium,
                             ),
                           ],
@@ -411,7 +415,7 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.save_outlined),
-                    label: const Text('Vorlage speichern'),
+                    label: Text(l10n.trainingVorlageSpeichern),
                   ),
                 ],
               ),
@@ -481,10 +485,13 @@ class _TemplateExerciseDialogState
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final uebungen = ref.watch(uebungenProvider);
     return VrtxAlertDialog(
       title: Text(
-        widget.vorhanden == null ? 'Übung hinzufügen' : 'Übung bearbeiten',
+        widget.vorhanden == null
+            ? l10n.trainingUebungHinzufuegen
+            : l10n.trainingUebungBearbeiten,
       ),
       content: LayoutBuilder(
         builder: (context, constraints) {
@@ -523,8 +530,8 @@ class _TemplateExerciseDialogState
                 data: (liste) => DropdownButtonFormField<Exercise>(
                   initialValue: null,
                   isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Aus Bibliothek wählen',
+                  decoration: InputDecoration(
+                    labelText: l10n.trainingAusBibliothekWaehlen,
                   ),
                   items: liste
                       .map(
@@ -541,28 +548,28 @@ class _TemplateExerciseDialogState
                   onChanged: _select,
                 ),
                 loading: () => const LinearProgressIndicator(),
-                error: (e, s) => const Text('Bibliothek nicht verfügbar'),
+                error: (e, s) => Text(l10n.trainingBibliothekNichtVerfuegbar),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: _name,
-                decoration: const InputDecoration(labelText: 'Übungsname'),
+                decoration: InputDecoration(labelText: l10n.trainingUebungsname),
               ),
               const SizedBox(height: 12),
               gruppe([
                 TextField(
                   controller: _sets,
-                  decoration: const InputDecoration(labelText: 'Sätze'),
+                  decoration: InputDecoration(labelText: l10n.trainingSaetze),
                   keyboardType: TextInputType.number,
                 ),
                 TextField(
                   controller: _min,
-                  decoration: const InputDecoration(labelText: 'Wdh. min'),
+                  decoration: InputDecoration(labelText: l10n.trainingWdhMin),
                   keyboardType: TextInputType.number,
                 ),
                 TextField(
                   controller: _max,
-                  decoration: const InputDecoration(labelText: 'Wdh. max'),
+                  decoration: InputDecoration(labelText: l10n.trainingWdhMax),
                   keyboardType: TextInputType.number,
                 ),
               ]),
@@ -570,9 +577,9 @@ class _TemplateExerciseDialogState
               gruppe([
                 TextField(
                   controller: _weight,
-                  decoration: const InputDecoration(
-                    labelText: 'Gewicht',
-                    hintText: 'kg, optional',
+                  decoration: InputDecoration(
+                    labelText: l10n.gesundheitGewichtLabel,
+                    hintText: l10n.trainingKgOptionalText,
                   ),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
@@ -580,9 +587,9 @@ class _TemplateExerciseDialogState
                 ),
                 TextField(
                   controller: _rpe,
-                  decoration: const InputDecoration(
-                    labelText: 'RPE',
-                    hintText: 'optional',
+                  decoration: InputDecoration(
+                    labelText: l10n.trainingRpe,
+                    hintText: l10n.trainingOptional,
                   ),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
@@ -590,14 +597,14 @@ class _TemplateExerciseDialogState
                 ),
                 TextField(
                   controller: _rest,
-                  decoration: const InputDecoration(labelText: 'Pause s'),
+                  decoration: InputDecoration(labelText: l10n.trainingPauseS),
                   keyboardType: TextInputType.number,
                 ),
               ]),
               const SizedBox(height: 12),
               TextField(
                 controller: _notes,
-                decoration: const InputDecoration(labelText: 'Hinweise'),
+                decoration: InputDecoration(labelText: l10n.trainingHinweise),
                 maxLines: 2,
               ),
             ],
@@ -607,7 +614,7 @@ class _TemplateExerciseDialogState
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          child: Text(l10n.trainingAbbrechen),
         ),
         FilledButton(
           onPressed: () {
@@ -629,7 +636,7 @@ class _TemplateExerciseDialogState
               ),
             );
           },
-          child: const Text('Übernehmen'),
+          child: Text(l10n.trainingUebernehmen),
         ),
       ],
     );

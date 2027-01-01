@@ -111,7 +111,7 @@ List<WorkoutStep> buildWorkoutSteps(List<WorkoutUebung> input) {
                 workSec: arbeit,
                 restSec: intervall - arbeit,
                 repsLabel:
-                    '${uebung.repsMin}-${uebung.repsMax} Wdh. im ${intervall}-Sekunden-Intervall',
+                    '${uebung.repsMin}-${uebung.repsMax} Wdh. im $intervall-Sekunden-Intervall',
               ),
             );
           }

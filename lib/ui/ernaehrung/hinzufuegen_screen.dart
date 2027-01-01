@@ -19,6 +19,7 @@ import '../../data/db.dart';
 import '../../state/app_state.dart';
 import '../../state/settings.dart';
 import '../../services/ernaehrung_ki_dienst.dart';
+import '../../l10n/app_localizations.dart';
 import '../common.dart';
 import 'entwurf_dialog.dart';
 
@@ -147,16 +148,17 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final online = ref.watch(einstellungenProvider).authModus.istKonto;
     final weg = online ? widget.weg : 'suche';
     _ansichtVorbereiten(weg);
     return Scaffold(
       appBar: AppBar(
         title: Text(switch (weg) {
-          'scan' => 'Barcode scannen',
-          'foto' => 'Foto vom Gericht',
-          'text' => 'Mahlzeit beschreiben',
-          _ => 'Lebensmittel suchen',
+          'scan' => l10n.ernaehrungBarcodeScannen,
+          'foto' => l10n.ernaehrungFotoVomGericht,
+          'text' => l10n.ernaehrungMahlzeitBeschreiben,
+          _ => l10n.ernaehrungLebensmittelSuchen,
         }),
       ),
       body: SafeArea(
@@ -174,12 +176,10 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
 
   Widget _scanAnsicht() {
     if (Platform.isWindows) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'Die Kamera-Erkennung ist auf Android verfügbar. Auf Windows bitte die Suche mit Barcodenummer verwenden.',
-          ),
+          padding: const EdgeInsets.all(24),
+          child: Text(AppLocalizations.of(context).ernaehrungKameraNurAndroid),
         ),
       );
     }
@@ -201,13 +201,13 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
     }
     final controller = _scannerController;
     if (controller == null) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 16),
-            Text('Kamera wird gestartet …'),
+            const CircularProgressIndicator(),
+            const SizedBox(height: 16),
+            Text(AppLocalizations.of(context).ernaehrungKameraStartet),
           ],
         ),
       );
@@ -232,15 +232,15 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
               unawaited(_barcodeSuchen(code));
             },
             errorBuilder: (context, error, child) => _scannerFehlerWidget(
-              'Die Kamera konnte nicht gestartet werden. Bitte prüfe die Kamera-Berechtigung und versuche es erneut.',
+              AppLocalizations.of(context).ernaehrungKameraFehler,
             ),
-            placeholderBuilder: (context, child) => const Center(
+            placeholderBuilder: (context, child) => Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('Kamerabild wird geladen …'),
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 16),
+                  Text(AppLocalizations.of(context).ernaehrungKamerabildLaedt),
                 ],
               ),
             ),
@@ -287,7 +287,9 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
                 FilledButton.icon(
                   onPressed: _scannerWiederholen,
                   icon: const Icon(Icons.refresh),
-                  label: const Text('Kamera erneut starten'),
+                  label: Text(
+                    AppLocalizations.of(context).ernaehrungKameraErneutStarten,
+                  ),
                 ),
               ],
             ),
@@ -335,7 +337,8 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
         setState(() {
           _scannerStartet = false;
           if (controller.value.error != null) {
-            _scannerFehler = 'Die Kamera konnte nicht gestartet werden. Bitte prüfe die Kamera-Berechtigung und versuche es erneut.';
+            _scannerFehler = AppLocalizations.of(context)
+                .ernaehrungKameraFehler;
           }
         });
       }
@@ -343,7 +346,7 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
       if (mounted) {
         setState(() {
           _scannerStartet = false;
-          _scannerFehler = 'Die Kamera konnte nicht gestartet werden. Bitte prüfe die Kamera-Berechtigung und versuche es erneut.';
+          _scannerFehler = AppLocalizations.of(context).ernaehrungKameraFehler;
         });
       }
     }
@@ -366,7 +369,8 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
       if (!mounted) return;
       gespeichert = await _portionFragen(
         name:
-            (antwort['lebensmittel'] as Map?)?['name'] as String? ?? 'Produkt',
+            (antwort['lebensmittel'] as Map?)?['name'] as String? ??
+            AppLocalizations.of(context).ernaehrungProdukt,
         kcal100: _d((antwort['lebensmittel'] as Map?)?['kcal100']),
         eiweiss100: _d((antwort['lebensmittel'] as Map?)?['eiweiss100']),
         kh100: _d((antwort['lebensmittel'] as Map?)?['kohlen100']),
@@ -404,13 +408,13 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
       return _gerichteListe();
     }
     final Widget inhalt = _fotoLaeuft
-        ? const Column(
+        ? Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircularProgressIndicator(),
-              SizedBox(height: 16),
+              const CircularProgressIndicator(),
+              const SizedBox(height: 16),
               Text(
-                'Foto wird geladen und analysiert …',
+                AppLocalizations.of(context).ernaehrungFotoWirdAnalysiert,
                 textAlign: TextAlign.center,
               ),
             ],
@@ -424,21 +428,26 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
                   VrtxStatusBand(art: VrtxStatusArt.fehler, text: _fehler!),
                   const SizedBox(height: 16),
                 ],
-                const Text(
-                  'Foto vom Gericht aufnehmen oder auswählen.',
+                Text(
+                  AppLocalizations.of(context)
+                      .ernaehrungFotoAufnehmenOderAuswaehlen,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 16),
                 FilledButton.icon(
                   onPressed: _fotoMachen,
                   icon: const Icon(Icons.photo_camera),
-                  label: const Text('Foto aufnehmen'),
+                  label: Text(
+                    AppLocalizations.of(context).ernaehrungFotoAufnehmen,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 FilledButton.tonalIcon(
                   onPressed: () => _fotoMachen(galerie: true),
                   icon: const Icon(Icons.photo_library),
-                  label: const Text('Aus Galerie'),
+                  label: Text(
+                    AppLocalizations.of(context).ernaehrungAusGalerie,
+                  ),
                 ),
               ],
             ),
@@ -489,19 +498,22 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
         _gerichte = gerichte;
         _hinweis = antwort['hinweis'] as String?;
         _fehler = gerichte.isEmpty
-            ? 'Auf dem Foto wurde kein Gericht erkannt. Bitte versuche es mit einem schärferen Foto erneut.'
+            ? AppLocalizations.of(context).ernaehrungKeinGerichtErkannt
             : null;
       });
     } on ApiException catch (e) {
       if (mounted) setState(() => _fehler = e.meldung);
     } on IOException {
       if (mounted) {
-        setState(() => _fehler = 'Foto konnte nicht gelesen werden.');
+        setState(
+          () =>
+              _fehler = AppLocalizations.of(context).ernaehrungFotoNichtLesbar,
+        );
       }
     } catch (_) {
       if (mounted) {
         setState(() {
-          _fehler = 'Das Foto konnte nicht verarbeitet werden. Bitte versuche es erneut.';
+          _fehler = AppLocalizations.of(context).ernaehrungFotoNichtVerarbeitet;
         });
       }
     } finally {
@@ -525,11 +537,15 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
     String? hinweis,
     Key? listenKey,
   }) {
-    String meta(ErnaehrungEntwurf entwurf) =>
-        '${entwurf.gramm?.toStringAsFixed(0) ?? entwurf.portionAmount?.toString() ?? '?'} '
-        '${entwurf.gramm != null ? 'g' : entwurf.portionUnit ?? ''} · '
-        '${entwurf.kcal?.toStringAsFixed(0) ?? '?'} kcal · '
-        '${ernaehrungQuellenLabel(entwurf.quelle)}';
+    final l10n = AppLocalizations.of(context);
+    String meta(ErnaehrungEntwurf entwurf) => l10n.ernaehrungEntwurfMeta(
+      entwurf.gramm?.toStringAsFixed(0) ??
+          entwurf.portionAmount?.toString() ??
+          '?',
+      entwurf.gramm != null ? 'g' : entwurf.portionUnit ?? '',
+      entwurf.kcal?.toStringAsFixed(0) ?? '?',
+      ernaehrungQuellenLabel(entwurf.quelle),
+    );
 
     return Align(
       alignment: Alignment.topCenter,
@@ -563,12 +579,12 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
 
                     final button = FilledButton(
                       onPressed: pruefen,
-                      child: const Text('Prüfen'),
+                      child: Text(l10n.ernaehrungPruefen),
                     );
                     final tile = ListTile(
                       title: Text(entwurf.name),
                       subtitle: Text(
-                        '${meta(entwurf)}${entwurf.kiKonfidenz != null ? ' · Konfidenz ${(entwurf.kiKonfidenz! * 100).round()} %' : ''}',
+                        '${meta(entwurf)}${entwurf.kiKonfidenz != null ? l10n.ernaehrungKonfidenzAnhang((entwurf.kiKonfidenz! * 100).round()) : ''}',
                       ),
                       trailing: kompakt ? null : button,
                       onTap: pruefen,
@@ -608,7 +624,9 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
               _textHinweis = null;
             }),
             icon: const Icon(Icons.edit_outlined),
-            label: const Text('Beschreibung ändern'),
+            label: Text(
+              AppLocalizations.of(context).ernaehrungBeschreibungAendern,
+            ),
           ),
           Expanded(
             child: _entwuerfeListe(_textEntwuerfe, hinweis: _textHinweis),
@@ -624,8 +642,8 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Beschreibe die Mahlzeit mit Mengen, zum Beispiel „80 g Haferflocken, 150 g Joghurt und ein Apfel“. Die KI liefert unsichere Entwürfe. Du musst alle Werte vor dem Speichern prüfen und fehlende Kalorien ergänzen.',
+              Text(
+                AppLocalizations.of(context).ernaehrungTextBeschreibungHinweis,
               ),
               const SizedBox(height: 12),
               TextField(
@@ -635,9 +653,10 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
                 maxLines: 8,
                 maxLength: 4000,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Mahlzeit beschreiben',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context)
+                      .ernaehrungMahlzeitBeschreiben,
+                  border: const OutlineInputBorder(),
                 ),
               ),
               if (_fehler != null) ...[
@@ -654,7 +673,9 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.auto_awesome),
-                label: const Text('Entwürfe erstellen'),
+                label: Text(
+                  AppLocalizations.of(context).ernaehrungEntwuerfeErstellen,
+                ),
               ),
             ],
           ),
@@ -675,14 +696,17 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
       if (!mounted) return;
       setState(() {
         _textEntwuerfe = entwuerfe;
-        _textHinweis = 'KI-Schätzung, keine vermessenen Laborwerte. Bitte Namen, Mengen und alle Nährwerte kontrollieren.';
+        _textHinweis = AppLocalizations.of(context)
+            .ernaehrungKiSchaetzungHinweis;
       });
     } on ApiException catch (e) {
       if (mounted) setState(() => _fehler = e.meldung);
     } catch (_) {
       if (mounted) {
         setState(
-          () => _fehler = 'Die Textanalyse ist derzeit nicht verfügbar.',
+          () =>
+              _fehler = AppLocalizations.of(context)
+                  .ernaehrungTextanalyseNichtVerfuegbar,
         );
       }
     } finally {
@@ -693,6 +717,7 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
   /* ----------------------------------------------------------- Suche */
 
   Widget _sucheAnsicht() {
+    final l10n = AppLocalizations.of(context);
     final online = ref.watch(einstellungenProvider).authModus.istKonto;
     return Column(
       children: [
@@ -707,10 +732,10 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
                   textInputAction: TextInputAction.search,
                   onSubmitted: (_) => _suchen(),
                   decoration: InputDecoration(
-                    labelText: 'Lebensmittel suchen',
-                    hintText: 'Name oder Barcodenummer',
+                    labelText: l10n.ernaehrungLebensmittelSuchen,
+                    hintText: l10n.ernaehrungSucheHinweis,
                     suffixIcon: IconButton(
-                      tooltip: 'Suchen',
+                      tooltip: l10n.ernaehrungSuchen,
                       icon: const Icon(Icons.search),
                       onPressed: () => _suchen(),
                     ),
@@ -721,7 +746,7 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
               FilledButton.tonalIcon(
                 onPressed: _manuellDialog,
                 icon: const Icon(Icons.add),
-                label: const Text('Manuell'),
+                label: Text(l10n.ernaehrungManuell),
               ),
             ],
           ),
@@ -743,10 +768,10 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
               if (_ergebnisse.isEmpty && !_laedt)
                 VrtxLeerZustand(
                   icon: Icons.search_outlined,
-                  titel: 'Lebensmittel finden',
+                  titel: l10n.ernaehrungLebensmittelFinden,
                   text: online
-                      ? 'Suche zuerst in deinen gespeicherten Lebensmitteln und anschließend online. Über „Manuell“ legst du einen wiederverwendbaren Eintrag an.'
-                      : 'Suche in deinen auf diesem Gerät gespeicherten Lebensmitteln. Über „Manuell“ legst du einen neuen wiederverwendbaren Eintrag an, ganz ohne Server.',
+                      ? l10n.ernaehrungSucheLeerOnline
+                      : l10n.ernaehrungSucheLeerOffline,
                 ),
               for (final e in _ergebnisse)
                 Card(
@@ -758,12 +783,12 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
                     }, color: Theme.of(context).colorScheme.primary),
                     title: Text(e['name'] as String? ?? ''),
                     subtitle: Text(
-                      '${_d(e['kcal100'])?.toStringAsFixed(0) ?? '?'} kcal je 100 g'
+                      '${l10n.ernaehrungKcalJe100g(_d(e['kcal100'])?.toStringAsFixed(0) ?? '?')}'
                       '${e['marke'] != null ? ' · ${e['marke']}' : ''}'
-                      '${e['quelle'] == 'lokal' ? ' · auf diesem Gerät' : ''}',
+                      '${e['quelle'] == 'lokal' ? l10n.ernaehrungAufDiesemGeraetAnhang : ''}',
                     ),
                     onTap: () => _portionFragen(
-                      name: e['name'] as String? ?? 'Lebensmittel',
+                      name: e['name'] as String? ?? l10n.ernaehrungLebensmittel,
                       kcal100: _d(e['kcal100']),
                       eiweiss100: _d(e['eiweiss100']),
                       kh100: _d(e['kohlen100']),
@@ -811,8 +836,9 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
       } catch (_) {
         if (aktuell()) {
           setState(
-            () => _fehler =
-                'Die lokalen Lebensmittel konnten nicht geladen werden.',
+            () =>
+                _fehler = AppLocalizations.of(context)
+                    .ernaehrungLokaleNichtGeladen,
           );
         }
         return;
@@ -857,7 +883,9 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
       } catch (_) {
         if (aktuell()) {
           setState(
-            () => _fehler = 'Die Online-Suche ist gerade nicht verfügbar. Deine lokalen Treffer bleiben nutzbar.',
+            () =>
+                _fehler = AppLocalizations.of(context)
+                    .ernaehrungOnlineSucheNichtVerfuegbar,
           );
         }
       }
@@ -929,7 +957,7 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
       salz: salz100 == null ? null : salz100 * faktor,
       quelle: quelle,
       kiHinweis: kcal100 == null
-          ? 'Die Kalorien fehlen in der Quelle und müssen ergänzt werden.'
+          ? AppLocalizations.of(context).ernaehrungKalorienFehlen
           : null,
     );
     final bearbeitet = await zeigeErnaehrungEntwurfDialog(context, initial);
@@ -983,7 +1011,9 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
     } catch (_) {
       if (mounted) {
         setState(
-          () => _fehler = 'Das Lebensmittel konnte nicht gespeichert werden.',
+          () =>
+              _fehler = AppLocalizations.of(context)
+                  .ernaehrungLebensmittelNichtGespeichert,
         );
       }
     }
@@ -1049,8 +1079,13 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
         );
     await pushUngesichert(ref);
     if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Eintrag hinzugefügt.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context).ernaehrungEintragHinzugefuegt,
+          ),
+        ),
+      );
       Navigator.of(context).pop(true);
     }
   }
@@ -1098,14 +1133,16 @@ class _PortionDialogState extends State<_PortionDialog> {
           controller: _gramm,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: 'Menge in Gramm'),
+          decoration: InputDecoration(
+            labelText: AppLocalizations.of(context).ernaehrungMengeInGramm,
+          ),
           validator: (wert) => _zahlValidierung(wert, positiv: true),
         ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          child: Text(AppLocalizations.of(context).ernaehrungAbbrechen),
         ),
         FilledButton(
           onPressed: () {
@@ -1113,7 +1150,7 @@ class _PortionDialogState extends State<_PortionDialog> {
               Navigator.pop(context, _parseZahl(_gramm.text));
             }
           },
-          child: const Text('Hinzufügen'),
+          child: Text(AppLocalizations.of(context).ernaehrungHinzufuegen),
         ),
       ],
     );
@@ -1216,8 +1253,9 @@ class _ManuellDialogState extends State<_ManuellDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return VrtxAlertDialog(
-      title: const Text('Lebensmittel manuell erfassen'),
+      title: Text(l10n.ernaehrungManuellErfassen),
       content: SizedBox(
         width: 500,
         child: Form(
@@ -1229,35 +1267,39 @@ class _ManuellDialogState extends State<_ManuellDialog> {
                 controller: _name,
                 autofocus: true,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(labelText: 'Name'),
+                decoration: InputDecoration(labelText: l10n.ernaehrungName),
                 validator: (wert) => (wert?.trim().isEmpty ?? true)
-                    ? 'Bitte gib einen Namen ein.'
+                    ? l10n.ernaehrungBitteNameEingeben
                     : null,
               ),
               const SizedBox(height: 12),
-              _zahlFeld(_kcal100, 'Kalorien pro 100 g', erforderlich: true),
+              _zahlFeld(
+                _kcal100,
+                l10n.ernaehrungKalorienPro100g,
+                erforderlich: true,
+              ),
               const SizedBox(height: 12),
               _zahlFeld(
                 _gramm,
-                'Übliche Portion in Gramm',
+                l10n.ernaehrungUeblichePortionGramm,
                 erforderlich: true,
                 positiv: true,
               ),
               const SizedBox(height: 12),
-              _zahlFeld(_eiweiss, 'Eiweiß in g pro 100 g'),
+              _zahlFeld(_eiweiss, l10n.ernaehrungEiweissPro100g),
               const SizedBox(height: 12),
-              _zahlFeld(_kh, 'Kohlenhydrate in g pro 100 g'),
+              _zahlFeld(_kh, l10n.ernaehrungKohlenhydratePro100g),
               const SizedBox(height: 12),
-              _zahlFeld(_fett, 'Fett in g pro 100 g'),
+              _zahlFeld(_fett, l10n.ernaehrungFettPro100g),
               const SizedBox(height: 12),
-              _zahlFeld(_ballaststoffe, 'Ballaststoffe in g pro 100 g'),
+              _zahlFeld(_ballaststoffe, l10n.ernaehrungBallaststoffePro100g),
               const SizedBox(height: 12),
-              _zahlFeld(_zucker, 'Zucker in g pro 100 g'),
+              _zahlFeld(_zucker, l10n.ernaehrungZuckerPro100g),
               const SizedBox(height: 12),
-              _zahlFeld(_salz, 'Salz in g pro 100 g'),
+              _zahlFeld(_salz, l10n.ernaehrungSalzPro100g),
               const SizedBox(height: 12),
               Text(
-                'Das Lebensmittel wird auf diesem Gerät gespeichert und steht bei der nächsten Suche wieder zur Verfügung.',
+                l10n.ernaehrungManuellGespeichertHinweis,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -1267,9 +1309,12 @@ class _ManuellDialogState extends State<_ManuellDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          child: Text(AppLocalizations.of(context).ernaehrungAbbrechen),
         ),
-        FilledButton(onPressed: _speichern, child: const Text('Speichern')),
+        FilledButton(
+          onPressed: _speichern,
+          child: Text(l10n.ernaehrungSpeichern),
+        ),
       ],
     );
   }

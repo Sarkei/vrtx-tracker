@@ -10,6 +10,7 @@ import '../../core/util.dart';
 import '../../core/ernaehrung_entwurf.dart';
 import '../../core/recipe_scaling.dart';
 import '../../data/db.dart';
+import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../common.dart';
 import 'einkaufsliste_screen.dart';
@@ -49,8 +50,13 @@ Future<void> diaryEntryBearbeiten(
   );
   unawaited(pushUngesichert(ref));
   if (context.mounted) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Eintrag aktualisiert.')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppLocalizations.of(context).ernaehrungEintragAktualisiert,
+        ),
+      ),
+    );
   }
 }
 
@@ -65,6 +71,7 @@ Future<void> diaryEntryLoeschen(
   // Stream den Screen neu auf; ein erst danach per context gesuchter
   // Messenger kann ins Leere laufen und die Undo-SnackBar ginge verloren.
   final messenger = ScaffoldMessenger.of(context);
+  final l10n = AppLocalizations.of(context);
   final db = ref.read(dbProvider);
   final jetzt = clock.now();
   await db.transaction(() async {
@@ -82,10 +89,10 @@ Future<void> diaryEntryLoeschen(
   unawaited(pushUngesichert(ref));
   messenger.showSnackBar(
     SnackBar(
-      content: Text('„${eintrag.name}“ gelöscht.'),
+      content: Text(l10n.ernaehrungEintragGeloescht(eintrag.name)),
       duration: const Duration(seconds: 5),
       action: SnackBarAction(
-        label: 'Rückgängig',
+        label: l10n.ernaehrungRueckgaengig,
         onPressed: () => unawaited(diaryEntryWiederherstellen(ref, eintrag)),
       ),
     ),
@@ -264,8 +271,9 @@ class _DiaryEntryDialogState extends State<_DiaryEntryDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return VrtxAlertDialog(
-      title: const Text('Eintrag bearbeiten'),
+      title: Text(l10n.ernaehrungEintragBearbeiten),
       content: LayoutBuilder(
         builder: (context, constraints) {
           final verfuegbar = constraints.maxWidth.isFinite
@@ -283,15 +291,22 @@ class _DiaryEntryDialogState extends State<_DiaryEntryDialog> {
                   VrtxStatusBand(
                     art: VrtxStatusArt.info,
                     text:
-                        'Quelle: ${ernaehrungQuellenLabel(widget.eintrag.quelle)}'
-                        '${widget.eintrag.kiKonfidenz != null ? ' · Konfidenz ${(widget.eintrag.kiKonfidenz! * 100).round()} %' : ''}',
+                        l10n.ernaehrungQuelleLabel(
+                          ernaehrungQuellenLabel(widget.eintrag.quelle),
+                        ) +
+                        (widget.eintrag.kiKonfidenz != null
+                            ? l10n.ernaehrungKonfidenzAnhang(
+                                (widget.eintrag.kiKonfidenz! * 100).round(),
+                              )
+                            : ''),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _name,
-                    decoration: const InputDecoration(labelText: 'Name'),
-                    validator: (wert) =>
-                        (wert?.trim().isEmpty ?? true) ? 'Name fehlt.' : null,
+                    decoration: InputDecoration(labelText: l10n.ernaehrungName),
+                    validator: (wert) => (wert?.trim().isEmpty ?? true)
+                        ? l10n.ernaehrungNameFehlt
+                        : null,
                   ),
                   const SizedBox(height: 12),
                   Wrap(
@@ -303,8 +318,8 @@ class _DiaryEntryDialogState extends State<_DiaryEntryDialog> {
                         child: DropdownButtonFormField<String>(
                           initialValue: _mahlzeit,
                           isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Mahlzeit',
+                          decoration: InputDecoration(
+                            labelText: l10n.ernaehrungMahlzeit,
                           ),
                           items: [
                             for (final m in mahlzeiten)
@@ -334,18 +349,21 @@ class _DiaryEntryDialogState extends State<_DiaryEntryDialog> {
                     children: [
                       SizedBox(
                         width: feldBreite,
-                        child: _feld(_gramm, 'Gramm'),
+                        child: _feld(_gramm, l10n.ernaehrungGramm),
                       ),
                       SizedBox(
                         width: feldBreite,
-                        child: _feld(_portionAmount, 'Portionsmenge'),
+                        child: _feld(
+                          _portionAmount,
+                          l10n.ernaehrungPortionsmenge,
+                        ),
                       ),
                       SizedBox(
                         width: feldBreite,
                         child: TextFormField(
                           controller: _portionUnit,
-                          decoration: const InputDecoration(
-                            labelText: 'Einheit',
+                          decoration: InputDecoration(
+                            labelText: l10n.ernaehrungEinheit,
                             isDense: true,
                           ),
                         ),
@@ -353,7 +371,7 @@ class _DiaryEntryDialogState extends State<_DiaryEntryDialog> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  _feld(_kcal, 'Kalorien in kcal', erforderlich: true),
+                  _feld(_kcal, l10n.ernaehrungKalorienKcal, erforderlich: true),
                   const SizedBox(height: 12),
                   Wrap(
                     spacing: 12,
@@ -361,15 +379,15 @@ class _DiaryEntryDialogState extends State<_DiaryEntryDialog> {
                     children: [
                       SizedBox(
                         width: feldBreite,
-                        child: _feld(_eiweiss, 'Eiweiß g'),
+                        child: _feld(_eiweiss, l10n.ernaehrungEiweissG),
                       ),
                       SizedBox(
                         width: feldBreite,
-                        child: _feld(_kh, 'Kohlenhydrate g'),
+                        child: _feld(_kh, l10n.ernaehrungKohlenhydrateG),
                       ),
                       SizedBox(
                         width: feldBreite,
-                        child: _feld(_fett, 'Fett g'),
+                        child: _feld(_fett, l10n.ernaehrungFettG),
                       ),
                     ],
                   ),
@@ -380,15 +398,18 @@ class _DiaryEntryDialogState extends State<_DiaryEntryDialog> {
                     children: [
                       SizedBox(
                         width: feldBreite,
-                        child: _feld(_ballaststoffe, 'Ballaststoffe g'),
+                        child: _feld(
+                          _ballaststoffe,
+                          l10n.ernaehrungBallaststoffeG,
+                        ),
                       ),
                       SizedBox(
                         width: feldBreite,
-                        child: _feld(_zucker, 'Zucker g'),
+                        child: _feld(_zucker, l10n.ernaehrungZuckerG),
                       ),
                       SizedBox(
                         width: feldBreite,
-                        child: _feld(_salz, 'Salz g'),
+                        child: _feld(_salz, l10n.ernaehrungSalzG),
                       ),
                     ],
                   ),
@@ -401,9 +422,12 @@ class _DiaryEntryDialogState extends State<_DiaryEntryDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          child: Text(l10n.ernaehrungAbbrechen),
         ),
-        FilledButton(onPressed: _speichern, child: const Text('Speichern')),
+        FilledButton(
+          onPressed: _speichern,
+          child: Text(l10n.ernaehrungSpeichern),
+        ),
       ],
     );
   }
@@ -417,9 +441,9 @@ Future<void> mahlzeitAlsVorlageSpeichern(
 ) async {
   if (eintraege.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text(
-          'Füge zuerst mindestens einen Eintrag zur Mahlzeit hinzu.',
+          AppLocalizations.of(context).ernaehrungZuerstEintragHinzufuegen,
         ),
       ),
     );
@@ -429,20 +453,22 @@ Future<void> mahlzeitAlsVorlageSpeichern(
   final name = await showDialog<String>(
     context: context,
     builder: (ctx) => VrtxAlertDialog(
-      title: const Text('Mahlzeit als Vorlage speichern'),
+      title: Text(AppLocalizations.of(ctx).ernaehrungAlsVorlageSpeichern),
       content: TextField(
         controller: controller,
         autofocus: true,
-        decoration: const InputDecoration(labelText: 'Name der Vorlage'),
+        decoration: InputDecoration(
+          labelText: AppLocalizations.of(ctx).ernaehrungNameDerVorlage,
+        ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx),
-          child: const Text('Abbrechen'),
+          child: Text(AppLocalizations.of(ctx).ernaehrungAbbrechen),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-          child: const Text('Speichern'),
+          child: Text(AppLocalizations.of(ctx).ernaehrungSpeichern),
         ),
       ],
     ),
@@ -593,7 +619,8 @@ class MahlzeitenVorlagenBereich extends ConsumerWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Rezept „${v.vorlage.name}“ mit ${eintraege.length} Zutaten hinzugefügt.',
+            AppLocalizations.of(context)
+                .ernaehrungRezeptHinzugefuegt(v.vorlage.name, eintraege.length),
           ),
         ),
       );
@@ -608,18 +635,19 @@ class MahlzeitenVorlagenBereich extends ConsumerWidget {
     final bestaetigt = await showDialog<bool>(
       context: context,
       builder: (ctx) => VrtxAlertDialog(
-        title: const Text('Mahlzeitenvorlage löschen?'),
+        title: Text(AppLocalizations.of(ctx).ernaehrungVorlageLoeschenFrage),
         content: Text(
-          '„${v.vorlage.name}“ wird entfernt. Tagebucheinträge bleiben erhalten.',
+          AppLocalizations.of(ctx)
+              .ernaehrungVorlageLoeschenText(v.vorlage.name),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Abbrechen'),
+            child: Text(AppLocalizations.of(ctx).ernaehrungAbbrechen),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Löschen'),
+            child: Text(AppLocalizations.of(ctx).ernaehrungLoeschen),
           ),
         ],
       ),
@@ -647,13 +675,14 @@ class MahlzeitenVorlagenBereich extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final vorlagen = ref.watch(mahlzeitenVorlagenProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const VrtxAbschnitt(
-          'Rezepte und Mahlzeitenvorlagen',
-          beschreibung: 'Rezepte bearbeiten, Portionen skalieren und vollständig auf das ausgewählte Datum anwenden.',
+        VrtxAbschnitt(
+          l10n.ernaehrungRezepteUndVorlagen,
+          beschreibung: l10n.ernaehrungRezepteBeschreibung,
         ),
         Wrap(
           spacing: 8,
@@ -663,32 +692,28 @@ class MahlzeitenVorlagenBereich extends ConsumerWidget {
               key: const Key('rezept_neu'),
               onPressed: () => _editor(context, ref),
               icon: const Icon(Icons.add),
-              label: const Text('Neues Rezept'),
+              label: Text(l10n.ernaehrungNeuesRezept),
             ),
             FilledButton.tonalIcon(
               key: const Key('einkaufsliste_oeffnen'),
               onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const EinkaufslisteScreen(),
-                ),
+                MaterialPageRoute(builder: (_) => const EinkaufslisteScreen()),
               ),
               icon: const Icon(Icons.shopping_cart_outlined),
-              label: const Text('Einkaufsliste'),
+              label: Text(l10n.ernaehrungEinkaufsliste),
             ),
           ],
         ),
         const SizedBox(height: 8),
         ...vorlagen.when(
           loading: () => [const LinearProgressIndicator()],
-          error: (e, s) => [
-            const Text('Mahlzeitenvorlagen konnten nicht geladen werden.'),
-          ],
+          error: (e, s) => [Text(l10n.ernaehrungVorlagenNichtGeladen)],
           data: (liste) => [
             if (liste.isEmpty)
-              const Card(
+              Card(
                 child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('Noch keine Rezepte gespeichert.'),
+                  padding: const EdgeInsets.all(16),
+                  child: Text(l10n.ernaehrungKeineRezepte),
                 ),
               ),
             for (final v in liste)
@@ -696,9 +721,12 @@ class MahlzeitenVorlagenBereich extends ConsumerWidget {
                 child: ListTile(
                   title: Text(v.vorlage.name),
                   subtitle: Text(
-                    '${v.items.length} Zutaten · ${v.vorlage.portionen.toString()} Portionen · '
-                    '${v.items.fold<double>(0, (s, i) => s + i.kcal).round()} kcal · '
-                    '${v.vorlage.quelle}',
+                    l10n.ernaehrungVorlageMeta(
+                      v.items.length,
+                      v.vorlage.portionen.toString(),
+                      v.items.fold<double>(0, (s, i) => s + i.kcal).round(),
+                      v.vorlage.quelle,
+                    ),
                   ),
                   trailing: PopupMenuButton<String>(
                     onSelected: (wert) {
@@ -706,18 +734,24 @@ class MahlzeitenVorlagenBereich extends ConsumerWidget {
                       if (wert == 'edit') _editor(context, ref, v);
                       if (wert == 'delete') _loeschen(context, ref, v);
                     },
-                    itemBuilder: (_) => const [
+                    itemBuilder: (ctx) => [
                       PopupMenuItem(
                         value: 'apply',
-                        child: Text('Auf Datum anwenden'),
+                        child: Text(
+                          AppLocalizations.of(ctx).ernaehrungAufDatumAnwenden,
+                        ),
                       ),
                       PopupMenuItem(
                         value: 'edit',
-                        child: Text('Rezept bearbeiten'),
+                        child: Text(
+                          AppLocalizations.of(ctx).ernaehrungRezeptBearbeiten,
+                        ),
                       ),
                       PopupMenuItem(
                         value: 'delete',
-                        child: Text('Vorlage löschen'),
+                        child: Text(
+                          AppLocalizations.of(ctx).ernaehrungVorlageLoeschen,
+                        ),
                       ),
                     ],
                   ),
@@ -763,8 +797,9 @@ class _MahlzeitZielDialogState extends State<_MahlzeitZielDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return VrtxAlertDialog(
-      title: const Text('Zielmahlzeit wählen'),
+      title: Text(l10n.ernaehrungZielmahlzeitWaehlen),
       content: Form(
         key: _formKey,
         child: Column(
@@ -788,15 +823,15 @@ class _MahlzeitZielDialogState extends State<_MahlzeitZielDialog> {
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              decoration: const InputDecoration(
-                labelText: 'Gewünschte Portionen',
+              decoration: InputDecoration(
+                labelText: l10n.ernaehrungGewuenschtePortionen,
               ),
               validator: (wert) {
                 final zahl = double.tryParse(
                   (wert ?? '').replaceFirst(',', '.'),
                 );
                 return zahl == null || zahl < 0.25 || zahl > 100
-                    ? '0,25 bis 100 Portionen'
+                    ? l10n.ernaehrungPortionenBereich
                     : null;
               },
             ),
@@ -806,7 +841,7 @@ class _MahlzeitZielDialogState extends State<_MahlzeitZielDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          child: Text(l10n.ernaehrungAbbrechen),
         ),
         FilledButton(
           onPressed: () {
@@ -819,7 +854,7 @@ class _MahlzeitZielDialogState extends State<_MahlzeitZielDialog> {
               ),
             );
           },
-          child: const Text('Anwenden'),
+          child: Text(l10n.ernaehrungAnwenden),
         ),
       ],
     );

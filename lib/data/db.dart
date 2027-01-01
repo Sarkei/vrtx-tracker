@@ -745,7 +745,7 @@ class AppDb extends _$AppDb {
     GeneratedColumn column,
   ) async {
     final spalten = await m.database
-        .customSelect('PRAGMA table_info(' + table.aliasedName + ')')
+        .customSelect('PRAGMA table_info(${table.aliasedName})')
         .get();
     if (spalten.any((zeile) => zeile.data['name'] == column.$name)) return;
     await m.addColumn(table, column);

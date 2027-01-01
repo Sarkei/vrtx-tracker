@@ -1,3 +1,6 @@
+// ignore_for_file: avoid_print
+// Begruendung: Der Integrationstest meldet seine Ergebnisse bewusst per
+// print an den Testtreiber; ein Logging-Framework gibt es hier nicht.
 import 'dart:async';
 import 'dart:convert';
 

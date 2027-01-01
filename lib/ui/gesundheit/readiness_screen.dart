@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/readiness.dart';
 import '../../core/util.dart';
 import '../../data/db.dart';
+import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/schema21_providers.dart';
 import '../common.dart';
@@ -79,11 +80,9 @@ class _ReadinessScreenState extends ConsumerState<ReadinessScreen> {
 
   Future<void> _speichern() async {
     if (_arbeit) return;
+    final l10n = AppLocalizations.of(context);
     if (_schlaf.text.trim().isNotEmpty && _schlafStunden() == null) {
-      setState(
-        () => _status =
-            'Schlafdauer als Zahl zwischen 0 und 24 Stunden eingeben.',
-      );
+      setState(() => _status = l10n.readinessSchlafdauerUngueltig);
       return;
     }
     final jetzt = clock.now();
@@ -103,9 +102,7 @@ class _ReadinessScreenState extends ConsumerState<ReadinessScreen> {
       jetzt: jetzt,
     );
     if (input.hatKeineAngaben) {
-      setState(
-        () => _status = 'Bitte erfasse mindestens eine Angabe. Fehlende Werte bleiben leer.',
-      );
+      setState(() => _status = l10n.readinessMindestensEineAngabe);
       return;
     }
     final result = evaluateReadiness(input);
@@ -155,21 +152,19 @@ class _ReadinessScreenState extends ConsumerState<ReadinessScreen> {
       }
       await pushUngesichert(ref);
       if (mounted) {
-        setState(
-          () => _status = 'Tagesform lokal gespeichert. Die Empfehlung wurde nicht automatisch auf Pläne angewandt.',
-        );
+        setState(() => _status = l10n.readinessLokalGespeichert);
       }
     } catch (_) {
-      if (mounted)
-        setState(
-          () => _status = 'Die Tagesform konnte nicht gespeichert werden. Bitte versuche es erneut.',
-        );
+      if (mounted) {
+        setState(() => _status = l10n.readinessSpeichernFehler);
+      }
     } finally {
       if (mounted) setState(() => _arbeit = false);
     }
   }
 
   Future<void> _entscheiden(String entscheidung) async {
+    final l10n = AppLocalizations.of(context);
     final check = ref.read(readinessHeuteProvider).valueOrNull;
     if (check == null || _arbeit) return;
     setState(() => _arbeit = true);
@@ -188,15 +183,14 @@ class _ReadinessScreenState extends ConsumerState<ReadinessScreen> {
       if (mounted) {
         setState(
           () => _status = entscheidung == 'empfehlung_bestaetigt'
-              ? 'Empfehlung bestätigt. Bestehende Pläne wurden nicht still verändert.'
-              : 'Eigene Entscheidung gespeichert.',
+              ? l10n.readinessEmpfehlungBestaetigtStatus
+              : l10n.readinessEigeneEntscheidungGespeichert,
         );
       }
     } catch (_) {
-      if (mounted)
-        setState(
-          () => _status = 'Die Entscheidung konnte nicht gespeichert werden.',
-        );
+      if (mounted) {
+        setState(() => _status = l10n.readinessEntscheidungSpeichernFehler);
+      }
     } finally {
       if (mounted) setState(() => _arbeit = false);
     }
@@ -207,14 +201,21 @@ class _ReadinessScreenState extends ConsumerState<ReadinessScreen> {
     required int? wert,
     required ValueChanged<int?> onChanged,
   }) {
+    final l10n = AppLocalizations.of(context);
     return DropdownButtonFormField<int?>(
       initialValue: wert,
       isExpanded: true,
       decoration: InputDecoration(labelText: label),
       items: [
-        const DropdownMenuItem<int?>(value: null, child: Text('Keine Angabe')),
+        DropdownMenuItem<int?>(
+          value: null,
+          child: Text(l10n.readinessKeineAngabe),
+        ),
         for (var i = 1; i <= 5; i++)
-          DropdownMenuItem<int?>(value: i, child: Text('$i von 5')),
+          DropdownMenuItem<int?>(
+            value: i,
+            child: Text(l10n.readinessVonFuenfWert(i)),
+          ),
       ],
       onChanged: onChanged,
     );
@@ -222,20 +223,21 @@ class _ReadinessScreenState extends ConsumerState<ReadinessScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final gespeicherterCheck = ref.watch(readinessHeuteProvider).valueOrNull;
     final result =
         _letztesResult ?? readinessResultAusCheck(gespeicherterCheck);
     final health = ref.watch(gesundheitHeuteProvider).valueOrNull;
     return Scaffold(
       key: const Key('readiness_page'),
-      appBar: AppBar(title: const Text('Tagesform')),
+      appBar: AppBar(title: Text(l10n.readinessTagesform)),
       body: SafeArea(
         child: VrtxPage(
           maxBreite: 760,
           children: [
-            const VrtxSeitenKopf(
-              titel: 'Wie ist deine Tagesform?',
-              beschreibung: 'Die Auswertung ist eine konservative, regelbasierte Empfehlung und keine medizinische Diagnose. Du entscheidest ausdrücklich über jede Anpassung.',
+            VrtxSeitenKopf(
+              titel: l10n.readinessFrageTitel,
+              beschreibung: l10n.readinessBeschreibung,
             ),
             if (health?.readiness != null) ...[
               Card(
@@ -245,7 +247,7 @@ class _ReadinessScreenState extends ConsumerState<ReadinessScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Garmin Readiness: ${health!.readiness}',
+                        l10n.readinessGarminWert('${health!.readiness}'),
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 8),
@@ -272,32 +274,32 @@ class _ReadinessScreenState extends ConsumerState<ReadinessScreen> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(
-                        labelText: 'Schlafdauer in Stunden',
-                        hintText: 'Leer lassen, wenn keine Angabe vorliegt',
+                      decoration: InputDecoration(
+                        labelText: l10n.readinessSchlafdauerStunden,
+                        hintText: l10n.readinessSchlafdauerHinweis,
                       ),
                     ),
                     const SizedBox(height: 12),
                     _skala(
-                      label: 'Subjektive Schlafqualität',
+                      label: l10n.readinessSchlafqualitaetSubjektiv,
                       wert: _schlafQualitaet,
                       onChanged: (v) => setState(() => _schlafQualitaet = v),
                     ),
                     const SizedBox(height: 12),
                     _skala(
-                      label: 'Stress',
+                      label: l10n.readinessStress,
                       wert: _stress,
                       onChanged: (v) => setState(() => _stress = v),
                     ),
                     const SizedBox(height: 12),
                     _skala(
-                      label: 'Muskelkater',
+                      label: l10n.readinessMuskelkater,
                       wert: _muskelkater,
                       onChanged: (v) => setState(() => _muskelkater = v),
                     ),
                     const SizedBox(height: 20),
                     Text(
-                      'Symptome',
+                      l10n.readinessSymptome,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 8),
@@ -324,7 +326,7 @@ class _ReadinessScreenState extends ConsumerState<ReadinessScreen> {
                       key: const Key('readiness_speichern'),
                       onPressed: _arbeit ? null : _speichern,
                       icon: const Icon(Icons.check_outlined),
-                      label: const Text('Tagesform auswerten und speichern'),
+                      label: Text(l10n.readinessAuswertenSpeichern),
                     ),
                   ],
                 ),
@@ -344,8 +346,8 @@ class _ReadinessScreenState extends ConsumerState<ReadinessScreen> {
                     children: [
                       Text(
                         result.score == null
-                            ? 'Keine automatische Anpassung'
-                            : 'Score ${result.score} von 100',
+                            ? l10n.readinessKeineAutomatischeAnpassung
+                            : l10n.readinessScoreVonHundert(result.score!),
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       const SizedBox(height: 8),
@@ -371,9 +373,9 @@ class _ReadinessScreenState extends ConsumerState<ReadinessScreen> {
                         DatenFrische(
                           datenStand: gespeicherterCheck.updatedAt,
                           jetzt: clock.now(),
-                          quelle: 'Lokale Tagesform',
+                          quelle: l10n.readinessLokaleTagesform,
                           maxAlter: const Duration(days: 365),
-                          fehlendText: 'Noch keine Tagesform gespeichert',
+                          fehlendText: l10n.readinessNochKeineGespeichert,
                         ),
                       ],
                       if (result.bestaetigungErforderlich &&
@@ -390,14 +392,14 @@ class _ReadinessScreenState extends ConsumerState<ReadinessScreen> {
                               onPressed: _arbeit
                                   ? null
                                   : () => _entscheiden('empfehlung_bestaetigt'),
-                              child: const Text('Empfehlung bestätigen'),
+                              child: Text(l10n.readinessEmpfehlungBestaetigen),
                             ),
                             OutlinedButton(
                               key: const Key('readiness_eigene_entscheidung'),
                               onPressed: _arbeit
                                   ? null
                                   : () => _entscheiden('eigene_entscheidung'),
-                              child: const Text('Eigene Entscheidung'),
+                              child: Text(l10n.readinessEigeneEntscheidung),
                             ),
                           ],
                         ),
@@ -419,6 +421,7 @@ class ReadinessZusammenfassung extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final check = ref.watch(readinessHeuteProvider).valueOrNull;
     final result = readinessResultAusCheck(check);
     return Card(
@@ -431,7 +434,7 @@ class ReadinessZusammenfassung extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'Tagesform',
+                    l10n.readinessTagesform,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
@@ -440,13 +443,17 @@ class ReadinessZusammenfassung extends ConsumerWidget {
                     MaterialPageRoute(builder: (_) => const ReadinessScreen()),
                   ),
                   icon: const Icon(Icons.edit_outlined),
-                  label: Text(check == null ? 'Erfassen' : 'Bearbeiten'),
+                  label: Text(
+                    check == null
+                        ? l10n.readinessErfassen
+                        : l10n.trainingBearbeiten,
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 8),
             Text(
-              result?.empfehlungLabel ?? 'Noch keine Tagesform erfasst. Ohne Angaben bleibt dein Plan unverändert.',
+              result?.empfehlungLabel ?? l10n.readinessNochKeineErfasst,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             if (result != null) ...[
@@ -455,8 +462,12 @@ class ReadinessZusammenfassung extends ConsumerWidget {
               const SizedBox(height: 8),
               Text(
                 check?.nutzerEntscheidung == null
-                    ? 'Entscheidung noch offen'
-                    : 'Entscheidung: ${check!.nutzerEntscheidung == 'empfehlung_bestaetigt' ? 'Empfehlung bestätigt' : 'eigene Entscheidung'}',
+                    ? l10n.readinessEntscheidungOffen
+                    : l10n.readinessEntscheidungWert(
+                        check!.nutzerEntscheidung == 'empfehlung_bestaetigt'
+                            ? l10n.readinessEmpfehlungBestaetigtKurz
+                            : l10n.readinessEigeneEntscheidungKurz,
+                      ),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],

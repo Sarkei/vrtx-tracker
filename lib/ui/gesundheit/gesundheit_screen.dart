@@ -62,26 +62,21 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
   int? _int(String wert) => int.tryParse(wert.trim());
 
   Future<void> _koerperSpeichern() async {
+    final l10n = AppLocalizations.of(context);
     final gewicht = _double(_gewicht.text);
     final wasser = _int(_wasser.text);
     if (gewicht != null && (gewicht < 30 || gewicht > 300)) {
-      _zeigeStatus(
-        VrtxStatusArt.fehler,
-        'Gewicht muss zwischen 30 und 300 kg liegen.',
-      );
+      _zeigeStatus(VrtxStatusArt.fehler, l10n.gesundheitGewichtBereichFehler);
       return;
     }
     if (wasser != null && (wasser < 0 || wasser > 20000)) {
-      _zeigeStatus(
-        VrtxStatusArt.fehler,
-        'Wasser muss zwischen 0 und 20000 ml liegen.',
-      );
+      _zeigeStatus(VrtxStatusArt.fehler, l10n.gesundheitWasserBereichFehler);
       return;
     }
     if (gewicht == null && wasser == null) {
       _zeigeStatus(
         VrtxStatusArt.fehler,
-        'Bitte erfasse mindestens Gewicht oder Wasser.',
+        l10n.gesundheitMindestensEinWertFehler,
       );
       return;
     }
@@ -122,16 +117,13 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
       _zeigeStatus(
         synchronisiert ? VrtxStatusArt.erfolg : VrtxStatusArt.info,
         synchronisiert
-            ? 'Körperdaten lokal und im VRTX-Konto gespeichert.'
+            ? l10n.gesundheitKoerperKontoGespeichert
             : e.authModus.istKonto
-            ? 'Lokal gespeichert. Die Server-Synchronisation war nicht möglich.'
-            : 'Körperdaten lokal auf diesem Gerät gespeichert.',
+            ? l10n.gesundheitKoerperSyncFehler
+            : l10n.gesundheitKoerperLokalGespeichert,
       );
     } catch (_) {
-      _zeigeStatus(
-        VrtxStatusArt.fehler,
-        'Die Körperdaten konnten nicht gespeichert werden.',
-      );
+      _zeigeStatus(VrtxStatusArt.fehler, l10n.gesundheitKoerperSpeichernFehler);
     } finally {
       if (mounted) setState(() => _speichert = false);
     }
@@ -149,13 +141,11 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
   /// bewusst weder garminSynchronisieren noch garminHistorieLaden auf.
   Future<void> _serverVerlauf() async {
     if (_serverLaedt) return;
+    final l10n = AppLocalizations.of(context);
     final e = ref.read(einstellungenProvider);
     final api = ref.read(apiClientProvider);
     if (!e.authModus.istKonto || !api.bereit) {
-      _zeigeStatus(
-        VrtxStatusArt.info,
-        'Für den Serververlauf wird ein verbundenes VRTX-Konto benötigt.',
-      );
+      _zeigeStatus(VrtxStatusArt.info, l10n.gesundheitSerververlaufKontoNoetig);
       return;
     }
     setState(() {
@@ -167,25 +157,30 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
       final ergebnis = await garminReiheUebernehmen(ref);
       if (!mounted) return;
       if (ergebnis.tage == 0) {
-        _zeigeStatus(
-          VrtxStatusArt.info,
-          'Auf dem Server sind für die letzten zwölf Monate keine Garmin-Tage gespeichert. Es wurde kein externer Garmin-Abruf gestartet.',
-        );
+        _zeigeStatus(VrtxStatusArt.info, l10n.gesundheitSerververlaufLeer);
       } else {
         _zeigeStatus(
           VrtxStatusArt.erfolg,
-          '${ergebnis.tage} ${ergebnis.tage == 1 ? 'Tag' : 'Tage'} lokal übernommen, davon ${ergebnis.schlafTage} mit Schlafdaten. Zeitraum: ${_datum(ergebnis.erstesDatum)} bis ${_datum(ergebnis.letztesDatum)}. Es wurde kein externer Garmin-Abruf gestartet.',
+          l10n.gesundheitSerververlaufUebernommen(
+            ergebnis.tage,
+            ergebnis.tage == 1
+                ? l10n.gesundheitTagSingular
+                : l10n.gesundheitTagePlural,
+            ergebnis.schlafTage,
+            _datum(context, ergebnis.erstesDatum),
+            _datum(context, ergebnis.letztesDatum),
+          ),
         );
       }
     } on ApiException catch (fehler) {
       _zeigeStatus(
         VrtxStatusArt.fehler,
-        'Serververlauf nicht geladen: ${fehler.meldung} Es wurde kein externer Garmin-Abruf gestartet.',
+        l10n.gesundheitSerververlaufFehler(fehler.meldung),
       );
     } catch (_) {
       _zeigeStatus(
         VrtxStatusArt.fehler,
-        'Der Serververlauf ist derzeit nicht erreichbar. Lokale Daten bleiben verfügbar. Es wurde kein externer Garmin-Abruf gestartet.',
+        l10n.gesundheitSerververlaufNichtErreichbar,
       );
     } finally {
       if (mounted) setState(() => _serverLaedt = false);
@@ -194,6 +189,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
 
   Future<void> _garminSync() async {
     if (_synchronisiert) return;
+    final l10n = AppLocalizations.of(context);
     setState(() {
       _synchronisiert = true;
       _status = null;
@@ -201,10 +197,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
     try {
       final ergebnis = await garminSynchronisieren(ref);
       if (ergebnis == null) {
-        _zeigeStatus(
-          VrtxStatusArt.info,
-          'Garmin ist nicht verbunden oder der Server ist nicht konfiguriert.',
-        );
+        _zeigeStatus(VrtxStatusArt.info, l10n.gesundheitGarminNichtVerbunden);
       } else {
         _zeigeStatus(
           ergebnis.ok ? VrtxStatusArt.erfolg : VrtxStatusArt.info,
@@ -214,7 +207,9 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
     } catch (fehler) {
       _zeigeStatus(
         VrtxStatusArt.fehler,
-        fehler is ApiException ? fehler.meldung : 'Garmin ist derzeit nicht erreichbar. Lokale Daten bleiben verfügbar.',
+        fehler is ApiException
+            ? fehler.meldung
+            : l10n.gesundheitGarminNichtErreichbar,
       );
     } finally {
       if (mounted) setState(() => _synchronisiert = false);
@@ -223,6 +218,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
 
   Future<void> _garminHistorie() async {
     if (_historieArbeit) return;
+    final l10n = AppLocalizations.of(context);
     setState(() {
       _historieArbeit = true;
       _historieMeldung = null;
@@ -238,11 +234,12 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
     setState(() => _historieArbeit = false);
     _zeigeStatus(
       fehler == null ? VrtxStatusArt.erfolg : VrtxStatusArt.fehler,
-      fehler ?? 'Externe Garmin-Historie geladen und lokal übernommen.',
+      fehler ?? l10n.gesundheitHistorieGeladen,
     );
   }
 
   Future<void> _aktualisieren() async {
+    final l10n = AppLocalizations.of(context);
     final e = ref.read(einstellungenProvider);
     final api = ref.read(apiClientProvider);
     if (!e.authModus.istKonto || !api.bereit) return;
@@ -260,15 +257,12 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
       }
       _zeigeStatus(
         VrtxStatusArt.erfolg,
-        '${reihe.tage} Server-Tage lokal übernommen. Lokaler Datenbestand aktualisiert.',
+        l10n.gesundheitServerTageUebernommen(reihe.tage),
       );
     } on ApiException catch (fehler) {
       _zeigeStatus(VrtxStatusArt.fehler, fehler.meldung);
     } catch (_) {
-      _zeigeStatus(
-        VrtxStatusArt.fehler,
-        'Die Aktualisierung war nicht möglich. Lokale Daten bleiben verfügbar.',
-      );
+      _zeigeStatus(VrtxStatusArt.fehler, l10n.gesundheitAktualisierungFehler);
     }
   }
 
@@ -285,6 +279,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
     final tage = reihe.valueOrNull ?? const <HealthDay>[];
     final gespeicherteGarminDaten = tag != null || tage.isNotEmpty;
     final serverVerfuegbar = e.authModus.istKonto && api.bereit;
+    final l10n = AppLocalizations.of(context);
     final garminBereich =
         e.garminVerbunden || gespeicherteGarminDaten || serverVerfuegbar;
 
@@ -308,7 +303,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
             children: [
               VrtxSeitenKopf(
                 titel: AppLocalizations.of(context).navVital,
-                beschreibung: 'Alle Garmin-Tagesdaten mit Vollbilddetails und Historien. Eigene Messungen bleiben ein separater Bereich.',
+                beschreibung: l10n.gesundheitSeitenBeschreibung,
                 aktion: const EinstellungenAction(),
               ),
               if (_status != null)
@@ -324,21 +319,22 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                     text: garminFehler,
                   ),
                 ),
-              const VrtxAbschnitt(
-                'Heute',
-                beschreibung:
-                    'Gespeicherte Werte für den aktuellen Kalendertag.',
+              VrtxAbschnitt(
+                l10n.gesundheitAbschnittHeute,
+                beschreibung: l10n.gesundheitHeuteBeschreibung,
               ),
               if (tag == null)
                 VrtxLeerZustand(
                   icon: Icons.monitor_heart_outlined,
-                  titel: 'Noch keine Tageswerte für heute',
+                  titel: l10n.gesundheitHeuteLeerTitel,
                   text: serverVerfuegbar
-                      ? 'Lade den vorhandenen Serververlauf im Abschnitt Garmin. Dabei wird nicht erneut bei Garmin abgefragt. Ältere Werte erscheinen nach der Übernahme in den Historien dieser Seite.'
+                      ? l10n.gesundheitHeuteLeerServer
                       : tage.isNotEmpty
-                      ? 'Für heute ist nichts gespeichert. Ältere Werte findest du in den Historien der Messwerte.'
-                      : 'Sobald Tageswerte vorhanden sind, erscheinen sie hier. Eigene Körperdaten kannst du unabhängig davon erfassen.',
-                  aktionsText: serverVerfuegbar ? 'Serververlauf laden' : null,
+                      ? l10n.gesundheitHeuteLeerMitHistorie
+                      : l10n.gesundheitHeuteLeerStandard,
+                  aktionsText: serverVerfuegbar
+                      ? l10n.gesundheitSerververlaufLaden
+                      : null,
                   onPressed: serverVerfuegbar ? _serverVerlauf : null,
                 )
               else ...[
@@ -355,33 +351,37 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                     children: [
                       _WertKarte(
                         icon: Icons.local_fire_department_outlined,
-                        titel: 'Gesamtverbrauch',
+                        titel: l10n.gesundheitGesamtverbrauch,
                         messart: GarminMessart.kalorienGesamt,
                         wert: tag.kcalGesamt == null
                             ? '-'
-                            : '${ganzzahlText(tag.kcalGesamt!)} kcal',
-                        beschreibung: 'Garmin-Gesamtverbrauch inklusive Grund- und Aktivumsatz.',
+                            : l10n.gesundheitKcalWert(
+                                ganzzahlText(tag.kcalGesamt!),
+                              ),
+                        beschreibung:
+                            l10n.gesundheitGesamtverbrauchBeschreibung,
                         tag: tag,
                       ),
                       _WertKarte(
                         icon: Icons.local_fire_department_outlined,
-                        titel: 'Aktivkalorien',
+                        titel: l10n.gesundheitAktivkalorien,
                         messart: GarminMessart.kalorienAktiv,
                         wert: tag.kcalAktiv == null
                             ? '-'
-                            : '${ganzzahlText(tag.kcalAktiv!)} kcal',
-                        beschreibung:
-                            'Aktiver Anteil des Garmin-Gesamtverbrauchs.',
+                            : l10n.gesundheitKcalWert(
+                                ganzzahlText(tag.kcalAktiv!),
+                              ),
+                        beschreibung: l10n.gesundheitAktivkalorienBeschreibung,
                         tag: tag,
                       ),
                       _WertKarte(
                         icon: Icons.bedtime_outlined,
-                        titel: 'Schlafscore',
+                        titel: l10n.gesundheitSchlafscore,
                         messart: GarminMessart.schlafScore,
                         wert: tag.schlafScore == null
                             ? '-'
                             : '${tag.schlafScore}',
-                        beschreibung: 'Von Garmin berechneter Schlafscore.',
+                        beschreibung: l10n.gesundheitSchlafscoreBeschreibung,
                         tag: tag,
                       ),
                       _WertKarte(
@@ -390,38 +390,39 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                         messart: GarminMessart.readiness,
                         wert: tag.readiness == null
                             ? '-'
-                            : '${tag.readiness} / 100',
-                        beschreibung: 'Garmin-Bereitschaftswert des Tages.',
+                            : l10n.gesundheitVonHundertWert('${tag.readiness}'),
+                        beschreibung: l10n.gesundheitReadinessBeschreibung,
                         tag: tag,
                       ),
                       _WertKarte(
                         icon: Icons.route_outlined,
-                        titel: 'Distanz',
+                        titel: l10n.gesundheitDistanz,
                         messart: GarminMessart.distanz,
                         wert: tag.distanzM == null
                             ? '-'
                             : _distanz(tag.distanzM!.toDouble()),
-                        beschreibung:
-                            'Täglich zurückgelegte Distanz laut Garmin.',
+                        beschreibung: l10n.gesundheitDistanzBeschreibung,
                         tag: tag,
                       ),
                       _WertKarte(
                         icon: Icons.favorite_outline,
-                        titel: 'Ruhepuls',
+                        titel: l10n.gesundheitRuhepuls,
                         messart: GarminMessart.ruhepuls,
-                        wert: tag.hfRuhe == null ? '-' : '${tag.hfRuhe} bpm',
-                        beschreibung: 'Herzfrequenz in Ruhe.',
+                        wert: tag.hfRuhe == null
+                            ? '-'
+                            : l10n.gesundheitBpmWert('${tag.hfRuhe}'),
+                        beschreibung: l10n.gesundheitRuhepulsBeschreibung,
                         tag: tag,
                         zusatz: [
                           if (tag.hfMin != null)
                             VrtxDetailEintrag(
-                              'Niedrigste Herzfrequenz',
-                              '${tag.hfMin} bpm',
+                              l10n.gesundheitNiedrigsteHerzfrequenz,
+                              l10n.gesundheitBpmWert('${tag.hfMin}'),
                             ),
                           if (tag.hfMax != null)
                             VrtxDetailEintrag(
-                              'Höchste Herzfrequenz',
-                              '${tag.hfMax} bpm',
+                              l10n.gesundheitHoechsteHerzfrequenz,
+                              l10n.gesundheitBpmWert('${tag.hfMax}'),
                             ),
                         ],
                       ),
@@ -431,26 +432,30 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                         messart: GarminMessart.hrv,
                         wert: tag.hrv == null
                             ? '-'
-                            : '${tag.hrv!.toStringAsFixed(0)} ms',
-                        beschreibung: 'Herzfrequenzvariabilität.',
+                            : l10n.gesundheitMsWert(
+                                tag.hrv!.toStringAsFixed(0),
+                              ),
+                        beschreibung: l10n.gesundheitHrvBeschreibung,
                         tag: tag,
                         zusatz: [
                           if (tag.hrvStatus != null)
-                            VrtxDetailEintrag('Status', tag.hrvStatus!),
+                            VrtxDetailEintrag(
+                              l10n.gesundheitStatusLabel,
+                              tag.hrvStatus!,
+                            ),
                         ],
                       ),
                       _WertKarte(
                         icon: Icons.psychology_alt_outlined,
-                        titel: 'Stress Ø',
+                        titel: l10n.gesundheitStressMittel,
                         messart: GarminMessart.stress,
                         wert: tag.stressAvg == null ? '-' : '${tag.stressAvg}',
-                        beschreibung:
-                            'Durchschnittlicher Stresswert laut Garmin.',
+                        beschreibung: l10n.gesundheitStressBeschreibung,
                         tag: tag,
                         zusatz: [
                           if (tag.stressMax != null)
                             VrtxDetailEintrag(
-                              'Maximaler Stresswert',
+                              l10n.gesundheitMaximalerStresswert,
                               '${tag.stressMax}',
                             ),
                         ],
@@ -459,48 +464,54 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                         icon: Icons.battery_charging_full_outlined,
                         titel: 'Body Battery',
                         messart: GarminMessart.bodyBattery,
-                        wert: tag.bbMax == null ? '-' : '${tag.bbMax} / 100',
-                        beschreibung: 'Höchster Body-Battery-Wert des Tages auf einer Skala von 0 bis 100.',
+                        wert: tag.bbMax == null
+                            ? '-'
+                            : l10n.gesundheitVonHundertWert('${tag.bbMax}'),
+                        beschreibung: l10n.gesundheitBodyBatteryBeschreibung,
                         tag: tag,
                         zusatz: [
                           if (tag.bbMin != null)
                             VrtxDetailEintrag(
-                              'Niedrigster Wert',
-                              '${tag.bbMin} / 100',
+                              l10n.gesundheitNiedrigsterWert,
+                              l10n.gesundheitVonHundertWert('${tag.bbMin}'),
                             ),
                         ],
                       ),
                       _WertKarte(
                         icon: Icons.directions_walk_outlined,
-                        titel: 'Schritte',
+                        titel: l10n.gesundheitSchritte,
                         messart: GarminMessart.schritte,
                         wert: tag.schritte == null
                             ? '-'
                             : ganzzahlText(tag.schritte!),
-                        beschreibung: 'Tägliche Schrittzahl.',
+                        beschreibung: l10n.gesundheitSchritteBeschreibung,
                         tag: tag,
                         zusatz: [
                           if (tag.distanzM != null)
                             VrtxDetailEintrag(
-                              'Distanz',
+                              l10n.gesundheitDistanz,
                               _distanz(tag.distanzM!.toDouble()),
                             ),
                           if (tag.kcalAktiv != null)
                             VrtxDetailEintrag(
-                              'Aktivkalorien',
-                              '${ganzzahlText(tag.kcalAktiv!)} kcal',
+                              l10n.gesundheitAktivkalorien,
+                              l10n.gesundheitKcalWert(
+                                ganzzahlText(tag.kcalAktiv!),
+                              ),
                             ),
                           if (tag.etagen != null)
-                            VrtxDetailEintrag('Etagen', '${tag.etagen}'),
+                            VrtxDetailEintrag(
+                              l10n.gesundheitEtagen,
+                              '${tag.etagen}',
+                            ),
                         ],
                       ),
                       _WertKarte(
                         icon: Icons.stairs_outlined,
-                        titel: 'Etagen',
+                        titel: l10n.gesundheitEtagen,
                         messart: GarminMessart.etagen,
                         wert: tag.etagen == null ? '-' : '${tag.etagen}',
-                        beschreibung:
-                            'Erfasste Etagen beziehungsweise Stockwerke.',
+                        beschreibung: l10n.gesundheitEtagenBeschreibung,
                         tag: tag,
                       ),
                       _WertKarte(
@@ -509,31 +520,39 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                         messart: GarminMessart.spo2,
                         wert: tag.spo2 == null
                             ? '-'
-                            : '${_dezimal(tag.spo2!, 1)} %',
-                        beschreibung: 'Durchschnittliche Sauerstoffsättigung laut Garmin.',
+                            : l10n.gesundheitProzentWert(
+                                _dezimal(tag.spo2!, 1),
+                              ),
+                        beschreibung: l10n.gesundheitSpo2Beschreibung,
                         tag: tag,
                         zusatz: [
                           if (tag.spo2Nacht != null)
                             VrtxDetailEintrag(
-                              'Nächtlicher Wert',
-                              '${_dezimal(tag.spo2Nacht!, 1)} %',
+                              l10n.gesundheitNaechtlicherWert,
+                              l10n.gesundheitProzentWert(
+                                _dezimal(tag.spo2Nacht!, 1),
+                              ),
                             ),
                         ],
                       ),
                       _WertKarte(
                         icon: Icons.monitor_outlined,
-                        titel: 'Atemfrequenz',
+                        titel: l10n.gesundheitAtemfrequenz,
                         messart: GarminMessart.atem,
                         wert: tag.atem == null
                             ? '-'
-                            : '${_dezimal(tag.atem!, 1)} /min',
-                        beschreibung: 'Atemzüge pro Minute laut Garmin.',
+                            : l10n.gesundheitProMinuteWert(
+                                _dezimal(tag.atem!, 1),
+                              ),
+                        beschreibung: l10n.gesundheitAtemBeschreibung,
                         tag: tag,
                         zusatz: [
                           if (tag.atemNacht != null)
                             VrtxDetailEintrag(
-                              'Nächtlicher Wert',
-                              '${_dezimal(tag.atemNacht!, 1)} /min',
+                              l10n.gesundheitNaechtlicherWert,
+                              l10n.gesundheitProMinuteWert(
+                                _dezimal(tag.atemNacht!, 1),
+                              ),
                             ),
                         ],
                       ),
@@ -543,18 +562,20 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                         messart: GarminMessart.vo2max,
                         wert: tag.vo2max == null
                             ? '-'
-                            : '${_dezimal(tag.vo2max!, 1)} ml/kg/min',
-                        beschreibung: 'Von Garmin geschätzte maximale Sauerstoffaufnahme in ml/kg/min.',
+                            : l10n.gesundheitMlKgMinWert(
+                                _dezimal(tag.vo2max!, 1),
+                              ),
+                        beschreibung: l10n.gesundheitVo2maxBeschreibung,
                         tag: tag,
                         zusatz: [
                           if (tag.fitnessAlter != null)
                             VrtxDetailEintrag(
-                              'Fitnessalter',
-                              '${tag.fitnessAlter} Jahre',
+                              l10n.gesundheitFitnessalter,
+                              l10n.gesundheitJahreWert('${tag.fitnessAlter}'),
                             ),
                           if (tag.fitnessTrend != null)
                             VrtxDetailEintrag(
-                              'Fitness-Trend',
+                              l10n.gesundheitFitnessTrend,
                               _dezimal(tag.fitnessTrend!, 1),
                             ),
                         ],
@@ -569,10 +590,8 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                     children: [
                       ListTile(
                         leading: const Icon(Icons.list_alt_outlined),
-                        title: const Text('Alle Gesundheitswerte'),
-                        subtitle: const Text(
-                          'Vollständige Tagesdetails und Schlafphasen',
-                        ),
+                        title: Text(l10n.gesundheitAlleWerte),
+                        subtitle: Text(l10n.gesundheitAlleWerteUntertitel),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => _alleWerteAnzeigen(context, tag),
                       ),
@@ -583,17 +602,17 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
               const SizedBox(height: 24),
               const ReadinessZusammenfassung(),
               const SizedBox(height: 24),
-              const VrtxAbschnitt(
-                'Eigene Messungen',
-                beschreibung: 'Gewicht, Wasser, Umfänge und Rückübertragung. Dieser Bereich ist von den Garmin-Tageswerten getrennt.',
+              VrtxAbschnitt(
+                l10n.gesundheitEigeneMessungen,
+                beschreibung: l10n.gesundheitEigeneMessungenBeschreibung,
               ),
               Card(
                 clipBehavior: Clip.antiAlias,
                 child: ExpansionTile(
                   key: const Key('koerper_daten_expansion'),
                   leading: const Icon(Icons.monitor_weight_outlined),
-                  title: const Text('Körperdaten erfassen'),
-                  subtitle: Text(_koerperZusammenfassung(koerper)),
+                  title: Text(l10n.gesundheitKoerperdatenErfassen),
+                  subtitle: Text(_koerperZusammenfassung(context, koerper)),
                   children: [
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -601,7 +620,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
-                            'Leere Felder bleiben unverändert. Wasser kann auch 0 ml sein.',
+                            l10n.gesundheitLeereFelderHinweis,
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                           const SizedBox(height: 16),
@@ -621,10 +640,10 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                                     ),
                                   ],
                                   onChanged: (_) => _bearbeitet = true,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Gewicht',
+                                  decoration: InputDecoration(
+                                    labelText: l10n.gesundheitGewichtLabel,
                                     suffixText: 'kg',
-                                    prefixIcon: Icon(
+                                    prefixIcon: const Icon(
                                       Icons.monitor_weight_outlined,
                                     ),
                                   ),
@@ -637,10 +656,12 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                                     FilteringTextInputFormatter.digitsOnly,
                                   ],
                                   onChanged: (_) => _bearbeitet = true,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Wasser',
+                                  decoration: InputDecoration(
+                                    labelText: l10n.gesundheitWasserLabel,
                                     suffixText: 'ml',
-                                    prefixIcon: Icon(Icons.water_drop_outlined),
+                                    prefixIcon: const Icon(
+                                      Icons.water_drop_outlined,
+                                    ),
                                   ),
                                 ),
                               ];
@@ -676,7 +697,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                                       ),
                                     )
                                   : const Icon(Icons.save_outlined),
-                              label: const Text('Körperdaten speichern'),
+                              label: Text(l10n.gesundheitKoerperdatenSpeichern),
                             ),
                           ),
                         ],
@@ -692,9 +713,9 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
               const SizedBox(height: 12),
               const WritebackPanel(),
               if (garminBereich) ...[
-                const VrtxAbschnitt(
-                  'Garmin',
-                  beschreibung: 'Serverbestand und externer Garmin-Abruf sind getrennte Aktionen.',
+                VrtxAbschnitt(
+                  l10n.gesundheitAbschnittGarmin,
+                  beschreibung: l10n.gesundheitGarminBeschreibung,
                 ),
                 if (e.garminVerbunden) ...[
                   const GarminStatusPanel(),
@@ -722,7 +743,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                                         ),
                                       )
                                     : const Icon(Icons.cloud_download_outlined),
-                                label: const Text('Serververlauf laden'),
+                                label: Text(l10n.gesundheitSerververlaufLaden),
                               ),
                             if (e.garminVerbunden)
                               OutlinedButton.icon(
@@ -736,15 +757,17 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                                         ),
                                       )
                                     : const Icon(Icons.sync),
-                                label: const Text('Bei Garmin aktualisieren'),
+                                label: Text(
+                                  l10n.gesundheitBeiGarminAktualisieren,
+                                ),
                               ),
                           ],
                         ),
                         const SizedBox(height: 12),
                         Text(
                           serverVerfuegbar
-                              ? 'Serververlauf laden übernimmt nur vorhandene Daten vom VRTX-Server. Bei Garmin aktualisieren startet dagegen einen externen Abruf.'
-                              : 'Für den Serververlauf wird ein VRTX-Konto benötigt. Lokal gespeicherte Werte bleiben sichtbar.',
+                              ? l10n.gesundheitSerververlaufErklaerung
+                              : l10n.gesundheitSerververlaufKontoHinweis,
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
                                 color: Theme.of(context)
@@ -755,7 +778,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                         if (!e.garminVerbunden && serverVerfuegbar) ...[
                           const SizedBox(height: 8),
                           Text(
-                            'Garmin ist in der App nicht verbunden. Vorhandene Serverdaten können trotzdem übernommen werden.',
+                            l10n.gesundheitGarminNichtVerbundenHinweis,
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
@@ -764,11 +787,9 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                             key: const Key('garmin_extern_expansion'),
                             tilePadding: EdgeInsets.zero,
                             childrenPadding: EdgeInsets.zero,
-                            title: const Text(
-                              'Externen Garmin-Verlauf abrufen',
-                            ),
-                            subtitle: const Text(
-                              'Optional bis zu ein Jahr direkt bei Garmin abfragen.',
+                            title: Text(l10n.gesundheitExternenVerlaufAbrufen),
+                            subtitle: Text(
+                              l10n.gesundheitExternenVerlaufUntertitel,
                             ),
                             children: [
                               Align(
@@ -786,9 +807,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                                           ),
                                         )
                                       : const Icon(Icons.history),
-                                  label: const Text(
-                                    '1 Jahr bei Garmin abrufen',
-                                  ),
+                                  label: Text(l10n.gesundheitEinJahrAbrufen),
                                 ),
                               ),
                             ],
@@ -817,104 +836,182 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
     );
   }
 
-  static String _koerperZusammenfassung(KoerperLog? koerper) {
-    if (koerper == null) return 'Gewicht und Wasser für heute';
+  static String _koerperZusammenfassung(
+    BuildContext context,
+    KoerperLog? koerper,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    if (koerper == null) return l10n.gesundheitGewichtWasserHeute;
     final teile = <String>[
       if (koerper.gewichtKg != null)
-        'Gewicht ${_dezimal(koerper.gewichtKg!, 1)} kg',
+        l10n.gesundheitGewichtWertKg(_dezimal(koerper.gewichtKg!, 1)),
       if (koerper.wasserMl != null)
-        'Wasser ${ganzzahlText(koerper.wasserMl!)} ml',
+        l10n.gesundheitWasserWertMl(ganzzahlText(koerper.wasserMl!)),
     ];
-    return teile.isEmpty ? 'Gewicht und Wasser für heute' : teile.join(', ');
+    return teile.isEmpty ? l10n.gesundheitGewichtWasserHeute : teile.join(', ');
   }
 
   static Future<void> _alleWerteAnzeigen(BuildContext context, HealthDay tag) {
     return vrtxDetailsAnzeigen(
       context,
-      titel: 'Alle Gesundheitswerte',
-      untertitel:
-          '${_datum(tag.tagYmd)}, aktualisiert ${_zeit(tag.aktualisiert)}',
-      eintraege: _alleEintraege(tag),
+      titel: AppLocalizations.of(context).gesundheitAlleWerte,
+      untertitel: AppLocalizations.of(context)
+          .gesundheitAlleWerteUntertitelMitDatum(
+            _datum(context, tag.tagYmd),
+            _zeit(context, tag.aktualisiert),
+          ),
+      eintraege: _alleEintraege(context, tag),
     );
   }
 
-  static List<VrtxDetailEintrag> _alleEintraege(HealthDay tag) => [
-    if (tag.schritte != null)
-      VrtxDetailEintrag('Schritte', ganzzahlText(tag.schritte!)),
-    if (tag.distanzM != null)
-      VrtxDetailEintrag('Distanz', _distanz(tag.distanzM!.toDouble())),
-    if (tag.etagen != null) VrtxDetailEintrag('Etagen', '${tag.etagen}'),
-    if (tag.kcalAktiv != null)
-      VrtxDetailEintrag(
-        'Aktivkalorien',
-        '${ganzzahlText(tag.kcalAktiv!)} kcal',
-      ),
-    if (tag.kcalGesamt != null)
-      VrtxDetailEintrag(
-        'Gesamtverbrauch',
-        '${ganzzahlText(tag.kcalGesamt!)} kcal',
-      ),
-    if (tag.kcalRuhe != null)
-      VrtxDetailEintrag('Ruheverbrauch', '${ganzzahlText(tag.kcalRuhe!)} kcal'),
-    if (tag.hfRuhe != null) VrtxDetailEintrag('Ruhepuls', '${tag.hfRuhe} bpm'),
-    if (tag.hfMin != null)
-      VrtxDetailEintrag('Niedrigste Herzfrequenz', '${tag.hfMin} bpm'),
-    if (tag.hfMax != null)
-      VrtxDetailEintrag('Höchste Herzfrequenz', '${tag.hfMax} bpm'),
-    if (tag.hrv != null)
-      VrtxDetailEintrag('HRV', '${_dezimal(tag.hrv!, 0)} ms'),
-    if (tag.hrvStatus != null) VrtxDetailEintrag('HRV-Status', tag.hrvStatus!),
-    if (tag.stressAvg != null)
-      VrtxDetailEintrag('Stress durchschnittlich', '${tag.stressAvg}'),
-    if (tag.stressMax != null)
-      VrtxDetailEintrag('Stress maximal', '${tag.stressMax}'),
-    if (tag.bbMax != null)
-      VrtxDetailEintrag('Body Battery maximal', '${tag.bbMax} / 100'),
-    if (tag.bbMin != null)
-      VrtxDetailEintrag('Body Battery minimal', '${tag.bbMin} / 100'),
-    if (tag.spo2 != null)
-      VrtxDetailEintrag('SpO₂ Tag', '${_dezimal(tag.spo2!, 1)} %'),
-    if (tag.spo2Nacht != null)
-      VrtxDetailEintrag('SpO₂ Nacht', '${_dezimal(tag.spo2Nacht!, 1)} %'),
-    if (tag.atem != null)
-      VrtxDetailEintrag('Atemfrequenz Tag', '${_dezimal(tag.atem!, 1)} /min'),
-    if (tag.atemNacht != null)
-      VrtxDetailEintrag(
-        'Atemfrequenz Nacht',
-        '${_dezimal(tag.atemNacht!, 1)} /min',
-      ),
-    if (tag.vo2max != null)
-      VrtxDetailEintrag('VO₂max', '${_dezimal(tag.vo2max!, 1)} ml/kg/min'),
-    if (tag.fitnessAlter != null)
-      VrtxDetailEintrag('Fitnessalter', '${tag.fitnessAlter} Jahre'),
-    if (tag.fitnessTrend != null)
-      VrtxDetailEintrag('Fitness-Trend', _dezimal(tag.fitnessTrend!, 1)),
-    if (tag.readiness != null)
-      VrtxDetailEintrag('Readiness', '${tag.readiness}'),
-    if (tag.readinessLevel != null)
-      VrtxDetailEintrag('Readiness-Level', tag.readinessLevel!),
-    if (tag.trainingsStatus != null)
-      VrtxDetailEintrag('Trainingsstatus', tag.trainingsStatus!),
-    if (tag.schlafDauerS != null)
-      VrtxDetailEintrag('Schlafdauer', _dauer(tag.schlafDauerS!)),
-    if (tag.schlafScore != null)
-      VrtxDetailEintrag('Schlafscore', '${tag.schlafScore}'),
-    if (tag.schlafQualitaet != null)
-      VrtxDetailEintrag('Schlafqualität', tag.schlafQualitaet!),
-    if (tag.tiefS != null)
-      VrtxDetailEintrag('Tiefschlaf', _minuten(tag.tiefS!)),
-    if (tag.leichtS != null)
-      VrtxDetailEintrag('Leichtschlaf', _minuten(tag.leichtS!)),
-    if (tag.remS != null) VrtxDetailEintrag('REM-Schlaf', _minuten(tag.remS!)),
-    if (tag.wachS != null) VrtxDetailEintrag('Wachzeit', _minuten(tag.wachS!)),
-    if (tag.schlafStress != null)
-      VrtxDetailEintrag('Stress im Schlaf', _dezimal(tag.schlafStress!, 1)),
-    if (tag.schlafHf != null)
-      VrtxDetailEintrag(
-        'Herzfrequenz im Schlaf',
-        '${_dezimal(tag.schlafHf!, 1)} bpm',
-      ),
-  ];
+  static List<VrtxDetailEintrag> _alleEintraege(
+    BuildContext context,
+    HealthDay tag,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    return [
+      if (tag.schritte != null)
+        VrtxDetailEintrag(l10n.gesundheitSchritte, ganzzahlText(tag.schritte!)),
+      if (tag.distanzM != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitDistanz,
+          _distanz(tag.distanzM!.toDouble()),
+        ),
+      if (tag.etagen != null)
+        VrtxDetailEintrag(l10n.gesundheitEtagen, '${tag.etagen}'),
+      if (tag.kcalAktiv != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitAktivkalorien,
+          l10n.gesundheitKcalWert(ganzzahlText(tag.kcalAktiv!)),
+        ),
+      if (tag.kcalGesamt != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitGesamtverbrauch,
+          l10n.gesundheitKcalWert(ganzzahlText(tag.kcalGesamt!)),
+        ),
+      if (tag.kcalRuhe != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitRuheverbrauch,
+          l10n.gesundheitKcalWert(ganzzahlText(tag.kcalRuhe!)),
+        ),
+      if (tag.hfRuhe != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitRuhepuls,
+          l10n.gesundheitBpmWert('${tag.hfRuhe}'),
+        ),
+      if (tag.hfMin != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitNiedrigsteHerzfrequenz,
+          l10n.gesundheitBpmWert('${tag.hfMin}'),
+        ),
+      if (tag.hfMax != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitHoechsteHerzfrequenz,
+          l10n.gesundheitBpmWert('${tag.hfMax}'),
+        ),
+      if (tag.hrv != null)
+        VrtxDetailEintrag('HRV', l10n.gesundheitMsWert(_dezimal(tag.hrv!, 0))),
+      if (tag.hrvStatus != null)
+        VrtxDetailEintrag(l10n.gesundheitHrvStatus, tag.hrvStatus!),
+      if (tag.stressAvg != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitStressDurchschnittlich,
+          '${tag.stressAvg}',
+        ),
+      if (tag.stressMax != null)
+        VrtxDetailEintrag(l10n.gesundheitStressMaximal, '${tag.stressMax}'),
+      if (tag.bbMax != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitBodyBatteryMaximal,
+          l10n.gesundheitVonHundertWert('${tag.bbMax}'),
+        ),
+      if (tag.bbMin != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitBodyBatteryMinimal,
+          l10n.gesundheitVonHundertWert('${tag.bbMin}'),
+        ),
+      if (tag.spo2 != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitSpo2Tag,
+          l10n.gesundheitProzentWert(_dezimal(tag.spo2!, 1)),
+        ),
+      if (tag.spo2Nacht != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitSpo2Nacht,
+          l10n.gesundheitProzentWert(_dezimal(tag.spo2Nacht!, 1)),
+        ),
+      if (tag.atem != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitAtemfrequenzTag,
+          l10n.gesundheitProMinuteWert(_dezimal(tag.atem!, 1)),
+        ),
+      if (tag.atemNacht != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitAtemfrequenzNacht,
+          l10n.gesundheitProMinuteWert(_dezimal(tag.atemNacht!, 1)),
+        ),
+      if (tag.vo2max != null)
+        VrtxDetailEintrag(
+          'VO₂max',
+          l10n.gesundheitMlKgMinWert(_dezimal(tag.vo2max!, 1)),
+        ),
+      if (tag.fitnessAlter != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitFitnessalter,
+          l10n.gesundheitJahreWert('${tag.fitnessAlter}'),
+        ),
+      if (tag.fitnessTrend != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitFitnessTrend,
+          _dezimal(tag.fitnessTrend!, 1),
+        ),
+      if (tag.readiness != null)
+        VrtxDetailEintrag('Readiness', '${tag.readiness}'),
+      if (tag.readinessLevel != null)
+        VrtxDetailEintrag(l10n.gesundheitReadinessLevel, tag.readinessLevel!),
+      if (tag.trainingsStatus != null)
+        VrtxDetailEintrag(l10n.gesundheitTrainingsstatus, tag.trainingsStatus!),
+      if (tag.schlafDauerS != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitSchlafdauer,
+          _dauer(context, tag.schlafDauerS!),
+        ),
+      if (tag.schlafScore != null)
+        VrtxDetailEintrag(l10n.gesundheitSchlafscore, '${tag.schlafScore}'),
+      if (tag.schlafQualitaet != null)
+        VrtxDetailEintrag(l10n.gesundheitSchlafqualitaet, tag.schlafQualitaet!),
+      if (tag.tiefS != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitTiefschlaf,
+          _minuten(context, tag.tiefS!),
+        ),
+      if (tag.leichtS != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitLeichtschlaf,
+          _minuten(context, tag.leichtS!),
+        ),
+      if (tag.remS != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitRemSchlaf,
+          _minuten(context, tag.remS!),
+        ),
+      if (tag.wachS != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitWachzeit,
+          _minuten(context, tag.wachS!),
+        ),
+      if (tag.schlafStress != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitStressImSchlaf,
+          _dezimal(tag.schlafStress!, 1),
+        ),
+      if (tag.schlafHf != null)
+        VrtxDetailEintrag(
+          l10n.gesundheitHerzfrequenzImSchlaf,
+          l10n.gesundheitBpmWert(_dezimal(tag.schlafHf!, 1)),
+        ),
+    ];
+  }
 }
 
 class _SchlafKarte extends StatelessWidget {
@@ -940,7 +1037,7 @@ class _SchlafKarte extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Schlaf',
+                      AppLocalizations.of(context).gesundheitSchlaf,
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
@@ -951,7 +1048,7 @@ class _SchlafKarte extends StatelessWidget {
               SchlafUebersicht(tag: tag, kompakt: true),
               const SizedBox(height: 12),
               Text(
-                'Details antippen',
+                AppLocalizations.of(context).gesundheitDetailsAntippen,
                 style: Theme.of(context).textTheme.bodySmall
                     ?.copyWith(color: scheme.onSurfaceVariant),
               ),
@@ -1002,16 +1099,18 @@ class _WertKarte extends StatelessWidget {
   }
 }
 
-String _datum(String? wert) {
+String _datum(BuildContext context, String? wert) {
   final datum = datumKurz(wert);
-  if (datum == null) return 'Datum unbekannt';
+  if (datum == null) {
+    return AppLocalizations.of(context).gesundheitDatumUnbekannt;
+  }
   final teile = datum.split('-');
   return '${teile[2]}.${teile[1]}.${teile[0]}';
 }
 
-String _zeit(DateTime wert) {
+String _zeit(BuildContext context, DateTime wert) {
   final lokal = wert.toLocal();
-  return '${_datum(ymd(lokal))}, ${lokal.hour.toString().padLeft(2, '0')}:${lokal.minute.toString().padLeft(2, '0')}';
+  return '${_datum(context, ymd(lokal))}, ${lokal.hour.toString().padLeft(2, '0')}:${lokal.minute.toString().padLeft(2, '0')}';
 }
 
 String _dezimal(double wert, int stellen) => dezimalText(wert, stellen);
@@ -1020,10 +1119,16 @@ String _distanz(double meter) => meter >= 1000
     ? '${dezimalText(meter / 1000, meter >= 10000 ? 1 : 2)} km'
     : '${ganzzahlText(meter)} m';
 
-String _minuten(int sekunden) => '${(sekunden / 60).round()} min';
+String _minuten(BuildContext context, int sekunden) =>
+    AppLocalizations.of(context)
+        .gesundheitMinutenWert('${(sekunden / 60).round()}');
 
-String _dauer(int sekunden) {
+String _dauer(BuildContext context, int sekunden) {
   final stunden = sekunden ~/ 3600;
   final minuten = (sekunden % 3600) ~/ 60;
-  return '${_dezimal(stunden + minuten / 60, 1)} h ($stunden h ${minuten.toString().padLeft(2, '0')} min)';
+  return AppLocalizations.of(context).gesundheitDauerFormat(
+    _dezimal(stunden + minuten / 60, 1),
+    stunden,
+    minuten.toString().padLeft(2, '0'),
+  );
 }
