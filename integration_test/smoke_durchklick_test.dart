@@ -578,6 +578,13 @@ void main() {
         }),
       );
       addTearDown(api.dispose);
+      // Der echte apiClientProvider verdrahtet den Client per
+      // Settings-Listener mit konfiguriere() (settings.dart). Der Override
+      // hier umgeht diese Verdrahtung — ohne die manuelle Konfiguration
+      // bliebe die Basis-URL leer und jede Anfrage liefe in
+      // „Bitte konfiguriere zuerst die Server-Adresse.", bevor der
+      // MockClient überhaupt aufgerufen wird (Befund 2027-01-01).
+      api.konfiguriere(url: 'https://vrtx.test', token: 'smoke-token');
 
       await tester.pumpWidget(
         ProviderScope(
@@ -673,8 +680,10 @@ void main() {
       // --- Station g: Gesundheit -> Garmin-Status-Panel (P4) --------------
       await _tabTippen(
         tester,
-        ['Gesundheit'],
-        meldung: 'Tab „Gesundheit“ nicht gefunden.',
+        // Der Reiter heißt in der App „Vital" (navVital), der Screen
+        // dahinter ist der GesundheitScreen (Befund 2027-01-01).
+        ['Vital', 'Gesundheit'],
+        meldung: 'Tab „Vital“ nicht gefunden.',
       );
       await _warteBis(
         tester,
