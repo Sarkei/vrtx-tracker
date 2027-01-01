@@ -15,6 +15,7 @@ class ErnaehrungEntwurf {
   final double? zucker;
   final double? salz;
   final String quelle;
+  final bool mengeGeschaetzt;
   final String? rezeptClientId;
   final double? kiKonfidenz;
   final String? kiHinweis;
@@ -32,6 +33,7 @@ class ErnaehrungEntwurf {
     this.zucker,
     this.salz,
     this.quelle = 'manuell',
+    this.mengeGeschaetzt = false,
     this.rezeptClientId,
     this.kiKonfidenz,
     this.kiHinweis,
@@ -55,6 +57,7 @@ class ErnaehrungEntwurf {
       zucker: _zahl(json['zucker'] ?? json['zucker_g']),
       salz: _zahl(json['salz'] ?? json['salz_g']),
       quelle: json['quelle']?.toString() ?? 'manuell',
+      mengeGeschaetzt: json['mengeGeschaetzt'] == true,
       rezeptClientId: json['rezeptClientId']?.toString(),
       kiKonfidenz: _zahl(json['kiKonfidenz'] ?? json['konfidenz']),
       kiHinweis: (json['kiHinweis'] ?? json['hinweis'])?.toString(),
@@ -92,6 +95,64 @@ class ErnaehrungEntwurf {
     return fehler;
   }
 
+  ErnaehrungEntwurf kopie({
+    String? name,
+    double? gramm,
+    double? portionAmount,
+    String? portionUnit,
+    double? kcal,
+    double? eiweiss,
+    double? kohlenhydrate,
+    double? fett,
+    double? ballaststoffe,
+    double? zucker,
+    double? salz,
+    String? quelle,
+    bool? mengeGeschaetzt,
+    String? rezeptClientId,
+    double? kiKonfidenz,
+    String? kiHinweis,
+  }) => ErnaehrungEntwurf(
+    name: name ?? this.name,
+    gramm: gramm ?? this.gramm,
+    portionAmount: portionAmount ?? this.portionAmount,
+    portionUnit: portionUnit ?? this.portionUnit,
+    kcal: kcal ?? this.kcal,
+    eiweiss: eiweiss ?? this.eiweiss,
+    kohlenhydrate: kohlenhydrate ?? this.kohlenhydrate,
+    fett: fett ?? this.fett,
+    ballaststoffe: ballaststoffe ?? this.ballaststoffe,
+    zucker: zucker ?? this.zucker,
+    salz: salz ?? this.salz,
+    quelle: quelle ?? this.quelle,
+    mengeGeschaetzt: mengeGeschaetzt ?? this.mengeGeschaetzt,
+    rezeptClientId: rezeptClientId ?? this.rezeptClientId,
+    kiKonfidenz: kiKonfidenz ?? this.kiKonfidenz,
+    kiHinweis: kiHinweis ?? this.kiHinweis,
+  );
+
+  /// Skaliert alle Nährwerte proportional auf eine neue Gramm-Menge
+  /// (für die direkte Mengen-Korrektur in der Ergebnisliste). Ohne
+  /// bekannte Ausgangsmenge bleibt der Entwurf unverändert.
+  ErnaehrungEntwurf mitGramm(double neueGramm) {
+    final alt = gramm;
+    if (alt == null || alt <= 0 || neueGramm <= 0) return this;
+    final faktor = neueGramm / alt;
+    double? skaliere(double? wert) =>
+        wert == null ? null : (wert * faktor * 10).round() / 10;
+    return kopie(
+      gramm: neueGramm,
+      kcal: skaliere(kcal),
+      eiweiss: skaliere(eiweiss),
+      kohlenhydrate: skaliere(kohlenhydrate),
+      fett: skaliere(fett),
+      ballaststoffe: skaliere(ballaststoffe),
+      zucker: skaliere(zucker),
+      salz: skaliere(salz),
+      mengeGeschaetzt: false,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
     'name': name,
     'gramm': gramm,
@@ -105,6 +166,7 @@ class ErnaehrungEntwurf {
     'zucker': zucker,
     'salz': salz,
     'quelle': quelle,
+    'mengeGeschaetzt': mengeGeschaetzt,
     'rezeptClientId': rezeptClientId,
     'kiKonfidenz': kiKonfidenz,
     'kiHinweis': kiHinweis,

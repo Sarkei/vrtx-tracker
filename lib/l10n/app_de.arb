@@ -2043,5 +2043,17 @@
     }
   },
   "readinessEmpfehlungBestaetigtKurz": "Empfehlung bestätigt",
-  "readinessEigeneEntscheidungKurz": "eigene Entscheidung"
+  "readinessEigeneEntscheidungKurz": "eigene Entscheidung",
+  "ernaehrungKameraBerechtigungFehlt": "Die Kamera-Berechtigung fehlt. Erlaube den Kamera-Zugriff in den App-Einstellungen, damit Barcodes gescannt werden können.",
+  "ernaehrungEinstellungenOeffnen": "App-Einstellungen öffnen",
+  "ernaehrungFotoErneutVersuchen": "Analyse erneut versuchen",
+  "ernaehrungTextEingabeBeispiel": "z. B. Zwei Scheiben Vollkornbrot mit Käse, ein Apfel und ein Glas Milch",
+  "ernaehrungTextBeispielEins": "Spaghetti Bolognese und ein gemischter Salat",
+  "ernaehrungTextBeispielZwei": "Naturjoghurt mit Haferflocken, Banane und Honig",
+  "ernaehrungMengeGeschaetzt": "Menge geschätzt",
+  "ernaehrungMengeAnpassen": "Anpassen",
+  "ernaehrungMengeGrammLabel": "Menge (g)",
+  "ernaehrungMakroEiweiss": "Eiweiß",
+  "ernaehrungMakroKohlenhydrate": "Kohlenhydrate",
+  "ernaehrungMakroFett": "Fett"
 }

@@ -1924,5 +1924,17 @@
     }
   },
   "readinessEmpfehlungBestaetigtKurz": "Recommendation confirmed",
-  "readinessEigeneEntscheidungKurz": "own decision"
+  "readinessEigeneEntscheidungKurz": "own decision",
+  "ernaehrungKameraBerechtigungFehlt": "Camera permission is missing. Allow camera access in the app settings so barcodes can be scanned.",
+  "ernaehrungEinstellungenOeffnen": "Open app settings",
+  "ernaehrungFotoErneutVersuchen": "Retry analysis",
+  "ernaehrungTextEingabeBeispiel": "e.g. Two slices of whole-grain bread with cheese, an apple and a glass of milk",
+  "ernaehrungTextBeispielEins": "Spaghetti bolognese and a mixed salad",
+  "ernaehrungTextBeispielZwei": "Plain yogurt with oats, banana and honey",
+  "ernaehrungMengeGeschaetzt": "Amount estimated",
+  "ernaehrungMengeAnpassen": "Apply",
+  "ernaehrungMengeGrammLabel": "Amount (g)",
+  "ernaehrungMakroEiweiss": "Protein",
+  "ernaehrungMakroKohlenhydrate": "Carbs",
+  "ernaehrungMakroFett": "Fat"
 }

@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import 'package:clock/clock.dart';
 
@@ -34,6 +36,9 @@ class HinzufuegenScreen extends ConsumerStatefulWidget {
   final ImagePicker? imagePicker;
   final MobileScannerController? scannerController;
   final MobileScannerController Function()? scannerControllerFactory;
+  final Future<PermissionStatus> Function()? kameraBerechtigungStatus;
+  final Future<PermissionStatus> Function()? kameraBerechtigungAnfordern;
+  final Future<bool> Function()? appEinstellungenOeffnen;
 
   const HinzufuegenScreen({
     super.key,
@@ -43,6 +48,9 @@ class HinzufuegenScreen extends ConsumerStatefulWidget {
     this.imagePicker,
     this.scannerController,
     this.scannerControllerFactory,
+    this.kameraBerechtigungStatus,
+    this.kameraBerechtigungAnfordern,
+    this.appEinstellungenOeffnen,
   });
 
   @override
@@ -60,6 +68,7 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
   Timer? _debounce;
   int _suchRevision = 0;
   MobileScannerController? _scannerController;
+  bool _kameraEinstellungenAnzeigen = false;
   bool _scannerControllerGehoertUns = false;
   bool _scannerAngefordert = false;
   bool _scannerStartet = false;
@@ -97,7 +106,10 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
-      unawaited(_scannerController?.stop());
+      // Ein laufender Start darf nicht durch stop() abgewuergt werden —
+      // das liess den Controller in mobile_scanner haengen (Kamera blieb
+      // danach dauerhaft „nicht startbar").
+      if (!_scannerStartet) unawaited(_scannerController?.stop());
     } else if (state == AppLifecycleState.resumed &&
         _aktiverWeg == 'scan' &&
         _scannerAngefordert &&
@@ -197,7 +209,10 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
 
   Widget _scannerInhalt() {
     if (_scannerFehler != null) {
-      return _scannerFehlerWidget(_scannerFehler!);
+      return _scannerFehlerWidget(
+        _scannerFehler!,
+        einstellungen: _kameraEinstellungenAnzeigen,
+      );
     }
     final controller = _scannerController;
     if (controller == null) {
@@ -232,7 +247,13 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
               unawaited(_barcodeSuchen(code));
             },
             errorBuilder: (context, error, child) => _scannerFehlerWidget(
-              AppLocalizations.of(context).ernaehrungKameraFehler,
+              error.errorCode == MobileScannerErrorCode.permissionDenied
+                  ? AppLocalizations.of(
+                      context,
+                    ).ernaehrungKameraBerechtigungFehlt
+                  : AppLocalizations.of(context).ernaehrungKameraFehler,
+              einstellungen:
+                  error.errorCode == MobileScannerErrorCode.permissionDenied,
             ),
             placeholderBuilder: (context, child) => Center(
               child: Column(
@@ -268,7 +289,7 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
     );
   }
 
-  Widget _scannerFehlerWidget(String text) {
+  Widget _scannerFehlerWidget(String text, {bool einstellungen = false}) {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
@@ -291,6 +312,18 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
                     AppLocalizations.of(context).ernaehrungKameraErneutStarten,
                   ),
                 ),
+                if (einstellungen) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _appEinstellungenOeffnen,
+                    icon: const Icon(Icons.settings_outlined),
+                    label: Text(
+                      AppLocalizations.of(
+                        context,
+                      ).ernaehrungEinstellungenOeffnen,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -301,6 +334,7 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
 
   Future<void> _scannerWiederholen() async {
     if (!mounted) return;
+    setState(() => _kameraEinstellungenAnzeigen = false);
     if (_scannerControllerGehoertUns) {
       final alterController = _scannerController;
       _scannerController = _neuerScannerController();
@@ -314,6 +348,22 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
       }
     }
     await _scannerStarten();
+  }
+
+  Future<PermissionStatus> _kameraStatus() =>
+      widget.kameraBerechtigungStatus?.call() ?? Permission.camera.status;
+
+  Future<PermissionStatus> _kameraAnfordern() =>
+      widget.kameraBerechtigungAnfordern?.call() ??
+      Permission.camera.request();
+
+  Future<void> _appEinstellungenOeffnen() async {
+    final oeffnen = widget.appEinstellungenOeffnen;
+    if (oeffnen != null) {
+      await oeffnen();
+    } else {
+      await openAppSettings();
+    }
   }
 
   Future<void> _scannerStarten({bool trotzVerarbeitung = false}) async {
@@ -331,24 +381,63 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
       _fehler = null;
     });
     final controller = _scannerController ??= _neuerScannerController();
+    var gestartet = await _startVersuch(controller);
+    if (!mounted) return;
+    if (!gestartet) {
+      // Der Start ist fehlgeschlagen. Haeufigste Ursache auf echten
+      // Geraeten: die Kamera-Berechtigung fehlt — bisher war das nicht
+      // von einem echten Kamera-Fehler zu unterscheiden und endete in
+      // der generischen Meldung „Kamera konnte nicht gestartet werden"
+      // (Geraete-Test 2027-01-01). Deshalb jetzt die Berechtigung
+      // pruefen, ggf. einmal anfragen und den Start wiederholen.
+      PermissionStatus? status;
+      try {
+        status = await _kameraStatus();
+      } catch (_) {
+        status = null; // Pruefung nicht moeglich: generische Meldung.
+      }
+      if (!mounted) return;
+      if (status != null && status.isDenied) {
+        try {
+          status = await _kameraAnfordern();
+        } catch (_) {
+          // Anfrage nicht moeglich: generische Meldung unten.
+        }
+        if (!mounted) return;
+        if (status != null &&
+            (status.isGranted || status.isLimited || status.isProvisional)) {
+          gestartet = await _startVersuch(controller);
+          if (!mounted) return;
+        }
+      }
+      if (!gestartet && mounted) {
+        final verweigert =
+            status != null &&
+            (status.isDenied ||
+                status.isPermanentlyDenied ||
+                status.isRestricted);
+        setState(() {
+          _kameraEinstellungenAnzeigen =
+              status != null &&
+              (status.isPermanentlyDenied || status.isRestricted);
+          _scannerFehler = verweigert
+              ? AppLocalizations.of(context).ernaehrungKameraBerechtigungFehlt
+              : AppLocalizations.of(context).ernaehrungKameraFehler;
+        });
+      }
+    }
+    if (mounted) setState(() => _scannerStartet = false);
+  }
+
+  /// Ein einzelner Startversuch; true bei Erfolg. Fehler (Exception oder
+  /// gesetzter Controller-Fehler) werden als false gemeldet, damit der
+  /// Aufrufer die Ursache (Berechtigung?) klaeren kann.
+  Future<bool> _startVersuch(MobileScannerController controller) async {
     try {
       await controller.start();
-      if (mounted) {
-        setState(() {
-          _scannerStartet = false;
-          if (controller.value.error != null) {
-            _scannerFehler = AppLocalizations.of(context)
-                .ernaehrungKameraFehler;
-          }
-        });
-      }
+      return controller.value.error == null;
     } catch (_) {
-      if (mounted) {
-        setState(() {
-          _scannerStartet = false;
-          _scannerFehler = AppLocalizations.of(context).ernaehrungKameraFehler;
-        });
-      }
+      return false;
     }
   }
 
@@ -402,6 +491,8 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
   bool _fotoLaeuft = false;
   List<Map<String, dynamic>> _gerichte = [];
   String? _hinweis;
+  Uint8List? _letztesFotoBytes;
+  String? _letztesFotoMime;
 
   Widget _fotoAnsicht() {
     if (_gerichte.isNotEmpty) {
@@ -427,6 +518,19 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
                 if (_fehler != null) ...[
                   VrtxStatusBand(art: VrtxStatusArt.fehler, text: _fehler!),
                   const SizedBox(height: 16),
+                  if (_letztesFotoBytes != null) ...[
+                    FilledButton.tonalIcon(
+                      key: const Key('foto_erneut_versuchen'),
+                      onPressed: _fotoWiederholen,
+                      icon: const Icon(Icons.refresh),
+                      label: Text(
+                        AppLocalizations.of(
+                          context,
+                        ).ernaehrungFotoErneutVersuchen,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                 ],
                 Text(
                   AppLocalizations.of(context)
@@ -488,19 +592,11 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
           'unsupported_image',
         );
       }
-      final api = ref.read(apiClientProvider);
-      final antwort = await api.foto(base64Encode(bytes), mimeType: mimeType);
-      final gerichte = ((antwort['gerichte'] as List?) ?? [])
-          .map((g) => Map<String, dynamic>.from(g as Map))
-          .toList();
-      if (!mounted) return;
-      setState(() {
-        _gerichte = gerichte;
-        _hinweis = antwort['hinweis'] as String?;
-        _fehler = gerichte.isEmpty
-            ? AppLocalizations.of(context).ernaehrungKeinGerichtErkannt
-            : null;
-      });
+      // Bild behalten, damit ein transienter Serverfehler (z. B. 502)
+      // per „Erneut versuchen" ohne neue Aufnahme wiederholt werden kann.
+      _letztesFotoBytes = bytes;
+      _letztesFotoMime = mimeType;
+      await _fotoAnfrage(bytes, mimeType);
     } on ApiException catch (e) {
       if (mounted) setState(() => _fehler = e.meldung);
     } on IOException {
@@ -521,6 +617,52 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
     }
   }
 
+  /// Sendet ein bereits vorliegendes Bild an die Foto-Analyse und
+  /// uebernimmt das Ergebnis. Fehler landen in [_fehler]; das Bild bleibt
+  /// in [_letztesFotoBytes] fuer [_fotoWiederholen] erhalten.
+  Future<void> _fotoAnfrage(Uint8List bytes, String mimeType) async {
+    try {
+      final api = ref.read(apiClientProvider);
+      final antwort = await api.foto(base64Encode(bytes), mimeType: mimeType);
+      final gerichte = ((antwort['gerichte'] as List?) ?? [])
+          .map((g) => Map<String, dynamic>.from(g as Map))
+          .toList();
+      if (!mounted) return;
+      setState(() {
+        _gerichte = gerichte;
+        _hinweis = antwort['hinweis'] as String?;
+        _fehler = gerichte.isEmpty
+            ? AppLocalizations.of(context).ernaehrungKeinGerichtErkannt
+            : null;
+      });
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _fehler = e.meldung);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _fehler = AppLocalizations.of(context).ernaehrungFotoNichtVerarbeitet;
+        });
+      }
+    }
+  }
+
+  /// Wiederholt die Analyse mit dem zuletzt aufgenommenen Bild — ohne
+  /// neue Aufnahme (z. B. nach einem transienten 502 des Servers).
+  Future<void> _fotoWiederholen() async {
+    final bytes = _letztesFotoBytes;
+    final mimeType = _letztesFotoMime;
+    if (bytes == null || mimeType == null || _fotoLaeuft || !mounted) return;
+    setState(() {
+      _fotoLaeuft = true;
+      _fehler = null;
+    });
+    try {
+      await _fotoAnfrage(bytes, mimeType);
+    } finally {
+      if (mounted) setState(() => _fotoLaeuft = false);
+    }
+  }
+
   Widget _gerichteListe() {
     final entwuerfe = _gerichte
         .map((g) => ErnaehrungEntwurf.fromJson({...g, 'quelle': 'ki-foto'}))
@@ -529,6 +671,11 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
       entwuerfe,
       hinweis: _hinweis,
       listenKey: const Key('foto_ergebnis_liste'),
+      onEntwurfGeaendert: (index, neu) {
+        setState(() {
+          _gerichte[index] = {...neu.toJson(), 'quelle': 'ki-foto'};
+        });
+      },
     );
   }
 
@@ -536,17 +683,8 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
     List<ErnaehrungEntwurf> entwuerfe, {
     String? hinweis,
     Key? listenKey,
+    void Function(int index, ErnaehrungEntwurf neu)? onEntwurfGeaendert,
   }) {
-    final l10n = AppLocalizations.of(context);
-    String meta(ErnaehrungEntwurf entwurf) => l10n.ernaehrungEntwurfMeta(
-      entwurf.gramm?.toStringAsFixed(0) ??
-          entwurf.portionAmount?.toString() ??
-          '?',
-      entwurf.gramm != null ? 'g' : entwurf.portionUnit ?? '',
-      entwurf.kcal?.toStringAsFixed(0) ?? '?',
-      ernaehrungQuellenLabel(entwurf.quelle),
-    );
-
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -562,46 +700,22 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
                   child: Text(hinweis),
                 ),
               ),
-            for (final entwurf in entwuerfe)
-              Card(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final kompakt = constraints.maxWidth < 600;
-                    Future<void> pruefen() async {
-                      final bearbeitet = await zeigeErnaehrungEntwurfDialog(
-                        context,
-                        entwurf,
-                      );
-                      if (bearbeitet != null && mounted) {
-                        await _entwurfEinfuegen(bearbeitet);
-                      }
-                    }
-
-                    final button = FilledButton(
-                      onPressed: pruefen,
-                      child: Text(l10n.ernaehrungPruefen),
-                    );
-                    final tile = ListTile(
-                      title: Text(entwurf.name),
-                      subtitle: Text(
-                        '${meta(entwurf)}${entwurf.kiKonfidenz != null ? l10n.ernaehrungKonfidenzAnhang((entwurf.kiKonfidenz! * 100).round()) : ''}',
-                      ),
-                      trailing: kompakt ? null : button,
-                      onTap: pruefen,
-                    );
-                    if (!kompakt) return tile;
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        tile,
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                          child: button,
-                        ),
-                      ],
-                    );
-                  },
-                ),
+            for (var i = 0; i < entwuerfe.length; i++)
+              _EntwurfKarte(
+                key: ValueKey('entwurf_${entwuerfe[i].name}_$i'),
+                entwurf: entwuerfe[i],
+                onPruefen: () async {
+                  final bearbeitet = await zeigeErnaehrungEntwurfDialog(
+                    context,
+                    entwuerfe[i],
+                  );
+                  if (bearbeitet != null && mounted) {
+                    await _entwurfEinfuegen(bearbeitet);
+                  }
+                },
+                onGeaendert: onEntwurfGeaendert == null
+                    ? null
+                    : (neu) => onEntwurfGeaendert(i, neu),
               ),
           ],
         ),
@@ -629,7 +743,14 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
             ),
           ),
           Expanded(
-            child: _entwuerfeListe(_textEntwuerfe, hinweis: _textHinweis),
+            child: _entwuerfeListe(
+              _textEntwuerfe,
+              hinweis: _textHinweis,
+              listenKey: const Key('text_ergebnis_liste'),
+              onEntwurfGeaendert: (index, neu) {
+                setState(() => _textEntwuerfe[index] = neu);
+              },
+            ),
           ),
         ],
       );
@@ -656,8 +777,26 @@ class _HinzufuegenScreenState extends ConsumerState<HinzufuegenScreen>
                 decoration: InputDecoration(
                   labelText: AppLocalizations.of(context)
                       .ernaehrungMahlzeitBeschreiben,
+                  hintText: AppLocalizations.of(context)
+                      .ernaehrungTextEingabeBeispiel,
                   border: const OutlineInputBorder(),
                 ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final beispiel in [
+                    AppLocalizations.of(context).ernaehrungTextBeispielEins,
+                    AppLocalizations.of(context).ernaehrungTextBeispielZwei,
+                  ])
+                    ActionChip(
+                      label: Text(beispiel),
+                      onPressed: () =>
+                          setState(() => _textEingabe.text = beispiel),
+                    ),
+                ],
               ),
               if (_fehler != null) ...[
                 const SizedBox(height: 8),
@@ -1342,4 +1481,189 @@ String? _zahlValidierung(
         : 'Bitte gib eine gültige Zahl ein.';
   }
   return null;
+}
+
+/// Ergebnis-Karte eines KI-Entwurfs (Foto/Text): Name, Portion und
+/// Nährwerte auf einen Blick. Geschätzte Mengen sind sichtbar markiert;
+/// die Menge lässt sich direkt in der Karte korrigieren, die Nährwerte
+/// skalieren proportional mit (siehe [ErnaehrungEntwurf.mitGramm]).
+class _EntwurfKarte extends StatefulWidget {
+  final ErnaehrungEntwurf entwurf;
+  final VoidCallback onPruefen;
+  final ValueChanged<ErnaehrungEntwurf>? onGeaendert;
+
+  const _EntwurfKarte({
+    super.key,
+    required this.entwurf,
+    required this.onPruefen,
+    this.onGeaendert,
+  });
+
+  @override
+  State<_EntwurfKarte> createState() => _EntwurfKarteState();
+}
+
+class _EntwurfKarteState extends State<_EntwurfKarte> {
+  late final TextEditingController _gramm = TextEditingController(
+    text: widget.entwurf.gramm?.toStringAsFixed(0) ?? '',
+  );
+
+  @override
+  void didUpdateWidget(_EntwurfKarte alt) {
+    super.didUpdateWidget(alt);
+    final neu = widget.entwurf.gramm?.toStringAsFixed(0) ?? '';
+    if (alt.entwurf.gramm != widget.entwurf.gramm && _gramm.text != neu) {
+      _gramm.text = neu;
+    }
+  }
+
+  @override
+  void dispose() {
+    _gramm.dispose();
+    super.dispose();
+  }
+
+  void _mengeAnwenden() {
+    final wert = double.tryParse(_gramm.text.replaceAll(',', '.'));
+    final onGeaendert = widget.onGeaendert;
+    if (wert == null || wert <= 0 || onGeaendert == null) return;
+    final alt = widget.entwurf.gramm;
+    if (alt != null && (wert - alt).abs() < 0.01) return;
+    onGeaendert(widget.entwurf.mitGramm(wert));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final e = widget.entwurf;
+    final theme = Theme.of(context);
+    String zahl(double? v) => v == null ? '?' : v.toStringAsFixed(0);
+    final menge =
+        e.gramm?.toStringAsFixed(0) ?? e.portionAmount?.toString() ?? '?';
+    final einheit = e.gramm != null ? 'g' : (e.portionUnit ?? '');
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(e.name, style: theme.textTheme.titleMedium),
+                ),
+                if (e.mengeGeschaetzt) ...[
+                  const SizedBox(width: 8),
+                  Chip(
+                    label: Text(l10n.ernaehrungMengeGeschaetzt),
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              l10n.ernaehrungEntwurfMeta(
+                menge,
+                einheit,
+                zahl(e.kcal),
+                ernaehrungQuellenLabel(e.quelle),
+              ),
+              style: theme.textTheme.bodyMedium,
+            ),
+            if (e.eiweiss != null ||
+                e.kohlenhydrate != null ||
+                e.fett != null) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  if (e.eiweiss != null)
+                    _MakroChip(
+                      label: l10n.ernaehrungMakroEiweiss,
+                      wert: e.eiweiss!,
+                    ),
+                  if (e.kohlenhydrate != null)
+                    _MakroChip(
+                      label: l10n.ernaehrungMakroKohlenhydrate,
+                      wert: e.kohlenhydrate!,
+                    ),
+                  if (e.fett != null)
+                    _MakroChip(label: l10n.ernaehrungMakroFett, wert: e.fett!),
+                ],
+              ),
+            ],
+            if (e.kiKonfidenz != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                l10n.ernaehrungKonfidenzAnhang(
+                  (e.kiKonfidenz! * 100).round(),
+                ).trim(),
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (widget.onGeaendert != null && e.gramm != null)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 120,
+                        child: TextField(
+                          key: ValueKey('menge_feld_${e.name}'),
+                          controller: _gramm,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: InputDecoration(
+                            labelText: l10n.ernaehrungMengeGrammLabel,
+                            isDense: true,
+                            border: const OutlineInputBorder(),
+                          ),
+                          onSubmitted: (_) => _mengeAnwenden(),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        onPressed: _mengeAnwenden,
+                        child: Text(l10n.ernaehrungMengeAnpassen),
+                      ),
+                    ],
+                  ),
+                FilledButton(
+                  onPressed: widget.onPruefen,
+                  child: Text(l10n.ernaehrungPruefen),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MakroChip extends StatelessWidget {
+  final String label;
+  final double wert;
+
+  const _MakroChip({required this.label, required this.wert});
+
+  @override
+  Widget build(BuildContext context) {
+    return Chip(
+      label: Text('$label ${wert.toStringAsFixed(0)} g'),
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+  }
 }
