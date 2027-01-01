@@ -850,6 +850,38 @@ Datum: 31.12.2026.
   Login-Antworten bei unbekannter E-Mail/falschem Passwort identisch;
   Dummy-Hash-Format/Kosten und Vergleichsverhalten über den Export).
 
+## Durchklick-Smoketest auf dem Emulator (CI, 01.01.2027)
+
+- Der Android-Smoketest (`.github/workflows/android-smoke.yml`) fährt nach
+  dem bisherigen Lebenscheck (Release-APK, 30 Sekunden am Leben, kein
+  FATAL EXCEPTION) zusätzlich einen echten Durchklick-Test per
+  `flutter drive` auf demselben Emulator. Der Job ist nur grün, wenn
+  beide Teile bestehen (`status.txt` und `drive-status.txt` jeweils OK).
+- `integration_test/smoke_durchklick_test.dart` startet die echte
+  `VrtxApp` mit In-Memory-Datenbank und Mock-HTTP-Client (Antwort `{}`
+  mit Status 200, keine `server_url` konfiguriert) und klickt
+  deterministisch durch: Onboarding komplett bis zur AppShell, Tab
+  Training, Tab Ernährung mit Hinzufügen-Flow der ersten
+  Mahlzeit-Sektion (BottomSheet `erfassen_mahlzeit_sheet` →
+  „Suchen oder manuell“ → `HinzufuegenScreen`), Training → Cardio →
+  Aktivitäts-Kachel → `TrackingScreen` (nur geöffnet, kein GPS-Fix). Die
+  Einstellungen-Prüfung (Gruppe „konto“ bis zum Button
+  `settings_daten_wiederherstellen`) läuft in einem zweiten Szenario im
+  Konto-Modus, weil dieser Button nur bei einem Konto existiert; im
+  Lokal-Modus zeigt die Konto-Gruppe nur einen Lokale-Nutzung-Hinweis.
+  Jede Station wird per Finder
+  verifiziert, gewartet wird über Pump-Schleifen statt fester Sleeps.
+- Der Driver `test_driver/integration_test.dart` schreibt acht
+  Screenshots (`01-onboarding-start`, `02-start`, `03-training`,
+  `04-ernaehrung`, `05-hinzufuegen`, `06-cardio-tracking`,
+  `07-einstellungen`, `08-einstellungen-konto`) nach `screenshots/`;
+  sie liegen zusammen mit `logcat.txt`, `screen.png`, `status.txt`,
+  `drive-log.txt` und `drive-status.txt` 14 Tage im Artefakt
+  `smoke-ergebnis`. Job-Timeout dafür auf 75 Minuten erhöht.
+- Keine neuen pub-Abhängigkeiten: `integration_test` war bereits
+  dev_dependency, `pubspec.lock` bleibt unverändert. Der Test ersetzt
+  keinen physischen Gerätetest und keine echte Server-/Kamera-Prüfung.
+
 ## Umgesetzt
 
 - Zentraler Einstieg mit Garmin-Login und MFA sowie VRTX-Registrierung,
