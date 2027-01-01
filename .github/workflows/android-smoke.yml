@@ -3,11 +3,14 @@ name: Android-Smoketest
 # Baut die APK, prueft die 16-KB-Ausrichtung aller nativen arm64-
 # Bibliotheken (Pixel-10-Anforderung) und startet die App auf einem
 # stabilen AOSP-Emulator: Start, 30 Sekunden am Leben, kein
-# FATAL EXCEPTION. Laeuft bei jedem Push auf main.
+# FATAL EXCEPTION. Anschliessend klickt der Durchklick-Test
+# (integration_test/smoke_durchklick_test.dart) per flutter drive einmal
+# durch Onboarding, Training, Ernaehrung, Cardio und Einstellungen und
+# liefert Screenshots als Artefakt. Laeuft bei jedem Push auf main.
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/smoke-strava]
   workflow_dispatch:
 
 permissions:
@@ -16,7 +19,7 @@ permissions:
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
 
@@ -183,7 +186,11 @@ jobs:
             if awk '/FATAL EXCEPTION:/{f=1} f && /Process: com\.sarkei\.vrtx_tracker/{c=1} END{exit c?0:1}' logcat.txt 2>/dev/null; then echo CRASH > status.txt; elif test -s pid.txt; then echo OK > status.txt; else echo APP_TOT > status.txt; fi
             echo "SMOKE-STATUS: $(cat status.txt)"
             if test "$(cat status.txt)" != "OK"; then grep -E "FATAL EXCEPTION|AndroidRuntime|Force finishing|signal" logcat.txt | head -80 || true; fi
-            test "$(cat status.txt)" = "OK"
+            echo "--- Durchklick-Test (flutter drive) ---"
+            if flutter drive --driver=test_driver/integration_test.dart --target=integration_test/smoke_durchklick_test.dart > drive-log.txt 2>&1; then echo OK > drive-status.txt; else echo FEHL > drive-status.txt; fi
+            tail -60 drive-log.txt || true
+            echo "DRIVE-STATUS: $(cat drive-status.txt)"
+            test "$(cat status.txt)" = "OK" && test "$(cat drive-status.txt)" = "OK"
       - name: Ergebnisse hochladen
         if: always()
         uses: actions/upload-artifact@v4
@@ -193,7 +200,11 @@ jobs:
             logcat.txt
             screen.png
             status.txt
+            drive-log.txt
+            drive-status.txt
+            screenshots/
           if-no-files-found: ignore
+          retention-days: 14
 
       - name: Bewertung
         if: always()
@@ -208,4 +219,13 @@ jobs:
             echo "Smoketest FEHLGESCHLAGEN ($ST), Details im Artefakt smoke-ergebnis."
             exit 1
           fi
-          echo "Smoketest OK: App lebt nach 30 Sekunden, kein FATAL EXCEPTION."
+          if [ ! -f drive-status.txt ]; then
+            echo "FEHLER: Durchklick-Test hat kein Ergebnis geliefert (siehe Artefakt)."
+            exit 1
+          fi
+          DT="$(cat drive-status.txt)"
+          if [ "$DT" != "OK" ]; then
+            echo "Durchklick-Test FEHLGESCHLAGEN ($DT), Details in drive-log.txt im Artefakt smoke-ergebnis."
+            exit 1
+          fi
+          echo "Smoketest OK: App lebt nach 30 Sekunden, kein FATAL EXCEPTION, Durchklick-Test bestanden."
