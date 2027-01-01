@@ -46,6 +46,10 @@ export interface Konfig {
   pg: { host: string; port: number; user: string; password: string; database: string };
   vision: { url: string; key: string | null; modell: string; timeoutMs?: number };
   routing?: { url: string; allowedHosts: string[]; timeoutMs: number };
+  /** Strava-Anbindung (Paket 2): nur gesetzt, wenn alle drei
+   *  STRAVA_*-Variablen vorliegen; sonst bleibt die Anbindung dormant
+   *  (null) und alle Strava-Routen melden „nicht konfiguriert". */
+  strava?: { clientId: string; clientSecret: string; callbackUrl: string } | null;
   textAi?: { url: string; key: string | null; modell: string; timeoutMs: number; allowedHosts: string[] };
   version: string;
   sha: string;
@@ -84,6 +88,9 @@ export function liesKonfig(): Konfig {
   const routingTimeoutMs = Number.isFinite(routingTimeoutRoh) && routingTimeoutRoh > 0
     ? routingTimeoutRoh
     : 20000;
+  const stravaClientId = process.env.STRAVA_CLIENT_ID?.trim() || null;
+  const stravaClientSecret = process.env.STRAVA_CLIENT_SECRET?.trim() || null;
+  const stravaCallbackUrl = process.env.STRAVA_CALLBACK_URL?.trim() || null;
   return {
     port: Number(process.env.PORT ?? 3000),
     jwtSecret,
@@ -115,6 +122,9 @@ export function liesKonfig(): Konfig {
         .split(',').map((wert) => wert.trim()).filter((wert) => wert.length > 0),
       timeoutMs: routingTimeoutMs,
     },
+    strava: stravaClientId && stravaClientSecret && stravaCallbackUrl
+      ? { clientId: stravaClientId, clientSecret: stravaClientSecret, callbackUrl: stravaCallbackUrl }
+      : null,
     version: process.env.APP_VERSION ?? 'dev',
     sha: process.env.GIT_SHA ?? 'dev',
   };
