@@ -323,7 +323,14 @@ void main() {
     );
     expect(find.byType(HinzufuegenScreen), findsOneWidget);
     await _foto(binding, tester, '05-hinzufuegen');
-    await tester.pageBack();
+    // Nicht tester.pageBack(): Das sucht den Back-Button über den
+    // englischen Tooltip „Back“ und läuft mit deutscher Material-Locale
+    // ins Leere. Der BackButton-Typ ist sprachunabhängig.
+    await _tippe(
+      tester,
+      find.byType(BackButton),
+      meldung: 'Zurück-Button des HinzufuegenScreen nicht gefunden.',
+    );
     await _warteBis(
       tester,
       () => find.byType(HinzufuegenScreen).evaluate().isEmpty,
