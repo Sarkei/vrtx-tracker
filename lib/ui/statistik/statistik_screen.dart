@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/util.dart';
 import '../../data/db.dart';
+import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../common.dart';
 import '../einstellungen/einstellungen_action.dart';
@@ -46,10 +47,10 @@ class _StatistikScreenState extends ConsumerState<StatistikScreen> {
       body: SafeArea(
         child: VrtxPage(
           children: [
-            const VrtxSeitenKopf(
-              titel: 'Statistiken',
+            VrtxSeitenKopf(
+              titel: AppLocalizations.of(context).navStatistiken,
               beschreibung: 'Trainingseinheiten, Trainingszeit, Muskelgruppen und Wochenumfang im gewählten Zeitraum.',
-              aktion: EinstellungenAction(),
+              aktion: const EinstellungenAction(),
             ),
             Wrap(
               spacing: 8,

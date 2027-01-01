@@ -7,6 +7,7 @@ import '../../core/calorie_budget.dart';
 import '../../core/profil.dart';
 import '../../core/version.dart';
 import '../../data/api.dart';
+import '../../l10n/app_localizations.dart';
 import '../../main.dart';
 import '../../state/app_state.dart';
 import '../../state/backup_sync.dart';
@@ -573,55 +574,56 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final e = ref.watch(einstellungenProvider);
     final ben = ref.watch(benachrichtigungsProvider);
     final messung = ref.watch(umsatzMessungProvider).valueOrNull;
     final gruppen = <_EinstellungsGruppe>[
       _EinstellungsGruppe(
         id: 'profil',
-        titel: 'Profil und Ziele',
+        titel: l10n.einstellungenProfil,
         beschreibung: 'Ziele, Körperdaten und Onboarding',
         icon: Icons.person_outline,
         inhalt: () => _profilInhalt(context, e, messung),
       ),
       _EinstellungsGruppe(
         id: 'konto',
-        titel: 'Konto und Synchronisation',
+        titel: l10n.einstellungenKonto,
         beschreibung: 'Anmeldung, Server und Datenaustausch',
         icon: Icons.cloud_outlined,
         inhalt: () => _kontoInhalt(context, e),
       ),
       _EinstellungsGruppe(
         id: 'garmin',
-        titel: 'Garmin und Datenquellen',
+        titel: l10n.einstellungenGarmin,
         beschreibung: 'Verbindung und optionale Gesundheitsdaten',
         icon: Icons.watch_outlined,
         inhalt: () => _garminInhalt(context, e),
       ),
       _EinstellungsGruppe(
         id: 'funktionen',
-        titel: 'Funktionen und Grenzen',
+        titel: l10n.einstellungenFunktionen,
         beschreibung: 'Routing, Sprachausgabe und Plattformhinweise',
         icon: Icons.tune_outlined,
         inhalt: () => const [FunktionenKarte()],
       ),
       _EinstellungsGruppe(
         id: 'erinnerungen',
-        titel: 'Erinnerungen und Pausen',
+        titel: l10n.einstellungenErinnerungen,
         beschreibung: 'Training, Wasser und Urlaubsmodus',
         icon: Icons.notifications_outlined,
         inhalt: () => _erinnerungenInhalt(context, e, ben),
       ),
       _EinstellungsGruppe(
         id: 'darstellung',
-        titel: 'Darstellung',
+        titel: l10n.einstellungenDarstellung,
         beschreibung: 'Hell oder dunkel und Akzentfarbe',
         icon: Icons.palette_outlined,
         inhalt: () => _darstellungInhalt(context, e),
       ),
       _EinstellungsGruppe(
         id: 'sitzung',
-        titel: 'Sitzung und Info',
+        titel: l10n.einstellungenSitzung,
         beschreibung: 'Abmelden und App-Information',
         icon: Icons.logout,
         inhalt: () => _sitzungInhalt(context, e),
@@ -648,7 +650,7 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
               leading: mobilDetail
                   ? BackButton(onPressed: _zurueckZurUebersicht)
                   : null,
-              title: const Text('Einstellungen'),
+              title: Text(l10n.einstellungenTitel),
             ),
             body: SafeArea(
               child: breit

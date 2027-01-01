@@ -12,6 +12,7 @@ import '../../core/calorie_budget.dart';
 import '../../core/makro.dart';
 import '../../core/util.dart';
 import '../../data/db.dart';
+import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/schema21_providers.dart';
 import '../../state/settings.dart';
@@ -102,10 +103,10 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
         child: VrtxPage(
           maxBreite: 980,
           children: [
-            const VrtxSeitenKopf(
-              titel: 'Ernährung',
+            VrtxSeitenKopf(
+              titel: AppLocalizations.of(context).navErnaehrung,
               beschreibung: 'Tagebuch mit zentraler Erfassung, Mahlzeiten und Nährwerten. Alle Kernfunktionen arbeiten lokal.',
-              aktion: EinstellungenAction(),
+              aktion: const EinstellungenAction(),
             ),
             Card(
               child: Padding(
@@ -113,7 +114,9 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                 child: Row(
                   children: [
                     IconButton(
-                      tooltip: 'Vorheriger Tag',
+                      tooltip: AppLocalizations.of(
+                        context,
+                      ).ernaehrungVorherigerTag,
                       onPressed: () => _verschieben(-1),
                       icon: const Icon(Icons.chevron_left),
                     ),
@@ -128,13 +131,19 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                             TextButton(
                               onPressed: () =>
                                   setState(() => _datum = clock.now()),
-                              child: const Text('Zu heute springen'),
+                              child: Text(
+                                AppLocalizations.of(
+                                  context,
+                                ).ernaehrungZuHeuteSpringen,
+                              ),
                             ),
                         ],
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Nächster Tag',
+                      tooltip: AppLocalizations.of(
+                        context,
+                      ).ernaehrungNaechsterTag,
                       onPressed: () => _verschieben(1),
                       icon: const Icon(Icons.chevron_right),
                     ),
@@ -151,7 +160,9 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                   child: FilledButton.icon(
                     onPressed: _erfassenZentral,
                     icon: const Icon(Icons.restaurant_menu),
-                    label: const Text('Essen erfassen'),
+                    label: Text(
+                      AppLocalizations.of(context).ernaehrungEssenErfassen,
+                    ),
                   ),
                 ),
               ),

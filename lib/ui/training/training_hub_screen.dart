@@ -7,6 +7,7 @@ import 'package:clock/clock.dart';
 
 import '../../core/util.dart';
 import '../../data/db.dart';
+import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/settings.dart';
 import '../cardio/cardio_screen.dart';
@@ -157,6 +158,7 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -165,16 +167,16 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: SegmentedButton<String>(
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: 'kraft',
-                    icon: Icon(Icons.fitness_center_outlined),
-                    label: Text('Kraft'),
+                    icon: const Icon(Icons.fitness_center_outlined),
+                    label: Text(l10n.trainingKraft),
                   ),
                   ButtonSegment(
                     value: 'cardio',
-                    icon: Icon(Icons.directions_run_outlined),
-                    label: Text('Cardio'),
+                    icon: const Icon(Icons.directions_run_outlined),
+                    label: Text(l10n.trainingCardio),
                   ),
                 ],
                 selected: {_bereich},
@@ -195,6 +197,7 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
   }
 
   Widget _kraftSeite(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final e = ref.watch(einstellungenProvider);
     final aktiv = ref.watch(aktiveSessionProvider);
     final vorlagen = ref.watch(trainingsVorlagenProvider);
@@ -206,10 +209,10 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
     return VrtxPage(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
-        const VrtxSeitenKopf(
-          titel: 'Training',
+        VrtxSeitenKopf(
+          titel: l10n.navTraining,
           beschreibung: 'Trainiere frei, nach Vorlage oder mit einem adaptiven Wochenplan. Deine aktive Einheit bleibt gespeichert.',
-          aktion: EinstellungenAction(),
+          aktion: const EinstellungenAction(),
         ),
         if (e.urlaubsModus)
           const VrtxStatusBand(
@@ -260,7 +263,7 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
                       onPressed: () =>
                           _open(context, sessionScreenFuer(aktiveSession)),
                       icon: const Icon(Icons.play_arrow),
-                      label: const Text('Training fortsetzen'),
+                      label: Text(l10n.trainingFortsetzen),
                     ),
                   ),
                 ],
@@ -296,7 +299,7 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
                         const SessionScreen(freeName: 'Freies Workout'),
                       ),
                       icon: const Icon(Icons.play_arrow),
-                      label: const Text('Training starten'),
+                      label: Text(l10n.trainingStarten),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -310,12 +313,12 @@ class _TrainingHubScreenState extends ConsumerState<TrainingHubScreen> {
                           const StructuredTemplateEditorScreen(),
                         ),
                         icon: const Icon(Icons.add),
-                        label: const Text('Neue Vorlage'),
+                        label: Text(l10n.trainingNeueVorlage),
                       ),
                       OutlinedButton.icon(
                         onPressed: () => _generator(context),
                         icon: const Icon(Icons.auto_awesome_outlined),
-                        label: const Text('Plan erzeugen'),
+                        label: Text(l10n.trainingPlanErzeugen),
                       ),
                     ],
                   ),

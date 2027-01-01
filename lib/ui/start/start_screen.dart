@@ -10,6 +10,7 @@ import '../../core/profil.dart';
 import '../../core/util.dart';
 import '../../data/api.dart';
 import '../../data/db.dart';
+import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/dienste.dart';
 import '../../state/settings.dart';
@@ -60,9 +61,8 @@ class StartScreen extends ConsumerWidget {
       datenStand: tag?.aktualisiert,
       jetzt: heute,
     );
-    final name = e.displayName.isEmpty
-        ? 'schön, dass du da bist'
-        : e.displayName;
+    final l10n = AppLocalizations.of(context);
+    final name = e.displayName.isEmpty ? l10n.grussOhneName : e.displayName;
 
     final trainingHeute = plaene.maybeWhen(
       data: (liste) => [
@@ -74,10 +74,10 @@ class StartScreen extends ConsumerWidget {
     );
     final stunde = heute.hour;
     final gruss = stunde < 11
-        ? 'Guten Morgen'
+        ? l10n.grussMorgen
         : stunde < 18
-        ? 'Guten Tag'
-        : 'Guten Abend';
+        ? l10n.grussTag
+        : l10n.grussAbend;
 
     return Scaffold(
       body: SafeArea(
@@ -120,7 +120,7 @@ class StartScreen extends ConsumerWidget {
               const SizedBox(height: 16),
               const MomentumKarte(),
               if (cardio.valueOrNull?.isNotEmpty == true) ...[
-                const VrtxAbschnitt('Letzte Aktivität'),
+                VrtxAbschnitt(l10n.startLetzteAktivitaet),
                 _LetzteAktivitaet(
                   aktivitaet: cardio.valueOrNull!.first,
                   onPressed: () => ref.read(appTabProvider.notifier).state = 1,

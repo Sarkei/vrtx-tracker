@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/app_localizations.dart';
 import 'einstellungen_screen.dart';
 
 Future<void> einstellungenOeffnen(BuildContext context) {
@@ -16,7 +17,7 @@ class EinstellungenAction extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton.filledTonal(
       key: const Key('einstellungen_action'),
-      tooltip: 'Einstellungen öffnen',
+      tooltip: AppLocalizations.of(context).einstellungenOeffnen,
       onPressed: () => einstellungenOeffnen(context),
       icon: const Icon(Icons.settings_outlined),
     );

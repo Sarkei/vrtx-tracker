@@ -1,0 +1,10 @@
+# i18n-Geruest (C10): ARB-Dateien in lib/l10n, Deutsch ist die Vorlage.
+# Die generierte Datei lib/l10n/app_localizations.dart entsteht per
+# `flutter gen-l10n` (laeuft in der CI bei `flutter pub get` mit, weil in der
+# pubspec `flutter: generate: true` gesetzt ist) und ist per .gitignore vom
+# Repo ausgenommen - nicht von Hand anlegen oder einchecken.
+arb-dir: lib/l10n
+template-arb-file: app_de.arb
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+nullable-getter: false

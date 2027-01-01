@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vrtx_tracker/core/akzent.dart';
 import 'package:vrtx_tracker/core/theme.dart';
+import 'package:vrtx_tracker/l10n/app_localizations.dart';
 import 'package:vrtx_tracker/data/api.dart';
 import 'package:vrtx_tracker/state/settings.dart';
 
@@ -87,6 +89,18 @@ Future<void> pumpMitEinstellungen(
           final e = ref.watch(einstellungenProvider);
           final akzent = VrtxAkzent.ausSchluessel(e.akzent) ?? VrtxAkzent.gruen;
           return MaterialApp(
+            // Tests laufen bewusst auf Deutsch: Die migrierten Strings
+            // (C10) kommen aus AppLocalizations, die Bestandstexte in den
+            // Assertions sind deutsch. Ohne festes Locale wuerde die
+            // Testumgebung auf en_US aufloesen.
+            locale: const Locale('de'),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('de'), Locale('en')],
             theme: vrtxThemeLight(akzent),
             darkTheme: vrtxThemeDark(akzent),
             themeMode: dunkel ? ThemeMode.dark : ThemeMode.light,

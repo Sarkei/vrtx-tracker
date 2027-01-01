@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'l10n/app_localizations.dart';
 import 'core/routing.dart';
 import 'core/akzent.dart';
 import 'core/theme.dart';
@@ -101,8 +102,13 @@ class _VrtxAppState extends ConsumerState<VrtxApp> with WidgetsBindingObserver {
       theme: vrtxThemeLight(akzent),
       darkTheme: vrtxThemeDark(akzent),
       themeMode: modus,
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      supportedLocales: const [Locale('de')],
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [Locale('de'), Locale('en')],
       home: AnimatedSwitcher(
         duration: const Duration(milliseconds: 220),
         child: start,

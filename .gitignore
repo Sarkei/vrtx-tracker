@@ -9,6 +9,9 @@ build/
 # Generierter Drift-Code (CI erzeugt ihn je Lauf neu)
 lib/**/*.g.dart
 
+# Generierte Lokalisierung (flutter gen-l10n, CI erzeugt sie je Lauf neu)
+lib/l10n/app_localizations*.dart
+
 # Von CI erzeugte Plattform-Gerueste (Overlays liegen in platform-overlays/)
 /android/
 /windows/

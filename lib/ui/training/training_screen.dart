@@ -6,6 +6,7 @@ import 'package:clock/clock.dart';
 
 import '../../core/util.dart';
 import '../../data/db.dart';
+import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/settings.dart';
 import '../common.dart';
@@ -34,8 +35,8 @@ class TrainingScreen extends ConsumerWidget {
           maxBreite: 1180,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
           children: [
-            const VrtxSeitenKopf(
-              titel: 'Training',
+            VrtxSeitenKopf(
+              titel: AppLocalizations.of(context).navTraining,
               beschreibung: 'Plane deine Woche und starte eine Einheit. Alle Pläne und Verläufe funktionieren lokal.',
             ),
             const VrtxAbschnitt('Trainingspläne'),

@@ -655,6 +655,71 @@ Datum: 31.12.2026.
   (`platform-overlays/android/app/src/main/AndroidManifest.xml`), kein
   Dart-Code betroffen.
 
+## i18n-Gerüst mit ARB/l10n (C10, App, 01.01.2027)
+
+- Gerüst angelegt, bewusst KEINE Vollübersetzung: `l10n.yaml`
+  (arb-dir `lib/l10n`, Vorlage `app_de.arb`, Ausgabe
+  `app_localizations.dart`, `nullable-getter: false`) plus
+  `lib/l10n/app_de.arb` und `lib/l10n/app_en.arb` mit je 30 Schlüsseln.
+  In der `pubspec.yaml` steht jetzt `flutter: generate: true`;
+  `flutter_localizations` (SDK) und `intl` waren bereits vorhanden, die
+  Lockfile ändert sich dadurch nicht. Die generierte Datei wird in der
+  CI bei `flutter pub get` per `flutter gen-l10n` erzeugt und ist über
+  `.gitignore` (`lib/l10n/app_localizations*.dart`) vom Repo
+  ausgenommen — keine handgeschriebene generierte Datei im Repo.
+- Eingehängt: `lib/main.dart` registriert `AppLocalizations.delegate`
+  plus die drei Global-Delegates und `supportedLocales: [de, en]`
+  (vorher nur `de` über `GlobalMaterialLocalizations.delegates`).
+  Zugriffsmuster wegen `nullable-getter: false` ohne `!`:
+  `AppLocalizations.of(context).<schluessel>` bzw. einmalig pro build()
+  als `final l10n = AppLocalizations.of(context);`.
+- Migriert (30 Schlüssel, rund 40 Verwendungsstellen): die fünf
+  Navigationsbeschriftungen der Shell (Rail und Bottom-Bar, inkl.
+  Kurzbeschriftung „Essen"), der Tooltip „Einstellungen öffnen"
+  (Shell-Rail und `EinstellungenAction`), die drei Tageszeit-Grüße und
+  der Namens-Ersatztext auf dem Start-Screen, Abschnitt „Letzte
+  Aktivität", im Training die Segmentwahl Kraft/Cardio, die
+  Kopf-Titel (Hub und Alt-Screen) und die Buttons „Training
+  fortsetzen/starten", „Neue Vorlage", „Plan erzeugen", in der
+  Ernährung der Kopf-Titel, „Essen erfassen", die Tagesnavigation
+  (Tooltips vorheriger/nächster Tag, „Zu heute springen"), die
+  Kopf-Titel von Vital und Statistiken (über die Nav-Schlüssel) sowie
+  in den Einstellungen der AppBar-Titel und alle sieben Gruppentitel.
+  Englisch ist für genau diese 30 Strings übersetzt, Deutsch bleibt
+  wortgleich der Bestandstext.
+- Test-Harness angepasst (kritischer Punkt): `pumpMitEinstellungen`
+  in `test/widget/test_harness.dart` baut die MaterialApp jetzt mit
+  denselben Delegates, `supportedLocales: [de, en]` und festem
+  `locale: Locale('de')`. Ohne das feste Locale würde die
+  Testumgebung auf en_US auflösen und die deutschen Text-Assertions
+  brechen; ohne die Delegates würde `AppLocalizations.of` in den
+  migrierten Screens fehlschlagen. Alle Screen-Tests laufen über
+  dieses Harness (auch der Integrationstest importiert es); die
+  wenigen Tests mit eigener MaterialApp (Akzent-Kreis,
+  Schlaf-Übersicht, Dialoge, Werte-Verlauf) bauen keine migrierten
+  Screens.
+- Ehrliche Bezifferung: Migriert sind 30 zentrale Strings. Hartkodiert
+  deutsch verbleiben per grobem grep rund 510 String-Literale an
+  typischen Label-Stellen (`Text(`, `titel:`, `label:`, `tooltip:`,
+  `beschreibung:`) allein in `lib/ui`, dazu interpolierte Texte,
+  Karten-/Dialoginhalte, Fehlermeldungen und Strings in `lib/core`,
+  `lib/data` und `lib/services` (Benachrichtigungen, Widget-Dienst,
+  Sprachausgabe). Die App ist damit zweisprachig lauffähig, aber
+  inhaltlich weiterhin fast vollständig deutsch.
+- Vorgehen für den Rest: bereichsweise in Folgepaketen migrieren
+  (zuerst gemeinsame Bausteine in `lib/ui/common.dart` und die
+  Karten der vier Hauptbereiche, dann Dialoge und Fehlermeldungen,
+  zuletzt Services mit eigenem Kontext-Problem: Benachrichtigungs-
+  und Widget-Texte laufen ohne BuildContext und brauchen eine
+  eigene Übergabe der Locale). Neue Strings ab jetzt nur noch als
+  ARB-Schlüssel anlegen. Sprachwahl in den Einstellungen ist nicht
+  Teil von C10; die App folgt der Gerätesprache (Fallback Deutsch).
+- Verifikation hier nur statisch (kein Flutter-SDK lokal): ARB-Dateien
+  als JSON geparst (30 = 30 Schlüssel, deckungsgleich), jede
+  Verwendung gegen die Schlüssel geprüft, `git diff --check` sauber.
+  `flutter analyze`/`flutter test` laufen in der CI; dort erzeugt
+  `flutter pub get` zuerst die Lokalisierung.
+
 ## Auth-Lebenszyklus (F6, Server, 01.01.2027)
 
 - Refresh-Tokens in `server/src/refresh-tokens.ts`: Login/Register (alle
