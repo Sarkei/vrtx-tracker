@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/trainingslast.dart';
+import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../common.dart';
 import '../widgets/werte_verlauf.dart';
@@ -12,24 +13,28 @@ class TrainingslastKarte extends ConsumerWidget {
 
   const TrainingslastKarte({super.key, required this.tage});
 
-  static const _beschreibung =
-      'Summe aus Gewicht × Wiederholungen erledigter lokaler Sätze. Offene Sätze sowie fehlende oder unplausible Angaben sind ausgeschlossen. Kein Garmin-Wert.';
-
   Future<void> _details(BuildContext context, TrainingslastDaten daten) {
+    final l10n = AppLocalizations.of(context);
     return vrtxDetailsAnzeigen(
       context,
-      titel: 'Trainingslast (Volumen)',
-      untertitel: _beschreibung,
+      titel: l10n.trainingslastTitel,
+      untertitel: l10n.trainingslastBeschreibung,
       eintraege: [
-        VrtxDetailEintrag('Einbezogene Sätze', '${daten.einbezogeneSaetze}'),
         VrtxDetailEintrag(
-          'Ausgeschlossene Sätze',
+          l10n.statistikEinbezogeneSaetze,
+          '${daten.einbezogeneSaetze}',
+        ),
+        VrtxDetailEintrag(
+          l10n.statistikAusgeschlosseneSaetze,
           '${daten.ausgeschlosseneSaetze}',
         ),
-        const VrtxDetailEintrag('Formel', 'Gewicht in kg × Wiederholungen'),
-        const VrtxDetailEintrag(
-          'Ausschluss',
-          'Nur erledigte Sätze mit Gewicht über 0 kg und Wiederholungen über 0.',
+        VrtxDetailEintrag(
+          l10n.trainingslastFormelLabel,
+          l10n.trainingslastFormelWert,
+        ),
+        VrtxDetailEintrag(
+          l10n.trainingslastAusschlussLabel,
+          l10n.trainingslastAusschlussWert,
         ),
         for (final wert in daten.werte.reversed)
           VrtxDetailEintrag(
@@ -42,13 +47,14 @@ class TrainingslastKarte extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final async = ref.watch(trainingslastProvider(tage));
     return async.when(
       data: (daten) => WerteVerlaufKarte(
         key: const Key('trainingslast_karte'),
-        titel: 'Trainingslast (Volumen)',
+        titel: l10n.trainingslastTitel,
         einheit: 'kg',
-        beschreibung: _beschreibung,
+        beschreibung: l10n.trainingslastBeschreibung,
         werte: daten.werte,
         nullBasis: true,
         onDetails: daten.werte.isEmpty ? null : () => _details(context, daten),
@@ -61,20 +67,20 @@ class TrainingslastKarte extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Trainingslast (Volumen)',
+                l10n.trainingslastTitel,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 8),
-              const Text(_beschreibung),
+              Text(l10n.trainingslastBeschreibung),
               const SizedBox(height: 20),
               const LinearProgressIndicator(minHeight: 6),
             ],
           ),
         ),
       ),
-      error: (_, __) => const VrtxStatusBand(
+      error: (_, __) => VrtxStatusBand(
         art: VrtxStatusArt.fehler,
-        text: 'Die Trainingslast konnte nicht geladen werden. Die lokalen Trainingsdaten bleiben erhalten. Öffne die Statistiken erneut, um es zu versuchen.',
+        text: l10n.trainingslastFehler,
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/pr_verlauf.dart';
+import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../common.dart';
 import '../widgets/werte_verlauf.dart';
@@ -21,36 +22,40 @@ class PrHistorieKarte extends ConsumerStatefulWidget {
 class _PrHistorieKarteState extends ConsumerState<PrHistorieKarte> {
   String? _uebung;
 
-  static const _beschreibung =
-      'Bestes geschätztes 1RM (Epley) je Trainingstag aus erledigten Sätzen. Nur Sätze mit Gewicht und 1 bis 20 Wiederholungen zählen.';
-
   Future<void> _details(
     BuildContext context,
     String uebung,
     PrHistorie historie,
   ) {
+    final l10n = AppLocalizations.of(context);
     String kg(double wert) => '${vrtxZahlText(wert, dezimalstellen: 1)} kg';
     return vrtxDetailsAnzeigen(
       context,
-      titel: 'PR-Verlauf: $uebung',
-      untertitel: _beschreibung,
+      titel: l10n.prHistorieVerlaufTitel(uebung),
+      untertitel: l10n.prHistorieBeschreibung,
       eintraege: [
         if (historie.prE1RmKg != null)
           VrtxDetailEintrag(
-            'Bestleistung (PR, e1RM)',
-            '${kg(historie.prE1RmKg!)} am ${vrtxDatumText(historie.prDatum!)}',
+            l10n.prHistorieBestleistungLabel,
+            l10n.prHistorieWertAm(
+              kg(historie.prE1RmKg!),
+              vrtxDatumText(historie.prDatum!),
+            ),
           ),
         if (historie.schwerstesGewichtKg != null)
           VrtxDetailEintrag(
-            'Schwerster Satz',
-            '${kg(historie.schwerstesGewichtKg!)} am ${vrtxDatumText(historie.schwerstesDatum!)}',
+            l10n.prHistorieSchwersterSatzLabel,
+            l10n.prHistorieWertAm(
+              kg(historie.schwerstesGewichtKg!),
+              vrtxDatumText(historie.schwerstesDatum!),
+            ),
           ),
         VrtxDetailEintrag(
-          'Einbezogene Sätze',
+          l10n.statistikEinbezogeneSaetze,
           '${historie.einbezogeneSaetze}',
         ),
         VrtxDetailEintrag(
-          'Ausgeschlossene Sätze',
+          l10n.statistikAusgeschlosseneSaetze,
           '${historie.ausgeschlosseneSaetze}',
         ),
         for (final wert in historie.werte.reversed)
@@ -61,22 +66,21 @@ class _PrHistorieKarteState extends ConsumerState<PrHistorieKarte> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final async = ref.watch(prHistorienProvider);
     return async.when(
       data: (historien) {
         if (historien.isEmpty) {
-          return const Card(
-            key: Key('pr_historie_leer'),
+          return Card(
+            key: const Key('pr_historie_leer'),
             child: Padding(
-              padding: EdgeInsets.all(20),
+              padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('PR-Historie pro Übung'),
-                  SizedBox(height: 8),
-                  Text(
-                    'Noch keine gültigen Kraftsätze gespeichert. Sobald du Sätze mit Gewicht und Wiederholungen abschließt, erscheint hier der Verlauf deiner Bestleistungen.',
-                  ),
+                  Text(l10n.prHistorieTitel),
+                  const SizedBox(height: 8),
+                  Text(l10n.prHistorieLeer),
                 ],
               ),
             ),
@@ -89,9 +93,9 @@ class _PrHistorieKarteState extends ConsumerState<PrHistorieKarte> {
         final historie = historien[gewaehlt]!;
         return WerteVerlaufKarte(
           key: const Key('pr_historie_karte'),
-          titel: 'PR-Historie pro Übung',
+          titel: l10n.prHistorieTitel,
           einheit: 'kg',
-          beschreibung: _beschreibung,
+          beschreibung: l10n.prHistorieBeschreibung,
           werte: historie.werte,
           dezimalstellen: 1,
           nullBasis: false,
@@ -112,8 +116,21 @@ class _PrHistorieKarteState extends ConsumerState<PrHistorieKarte> {
               const SizedBox(height: 8),
               if (historie.prE1RmKg != null)
                 Text(
-                  'Bestleistung (PR): ${vrtxZahlText(historie.prE1RmKg!, dezimalstellen: 1)} kg e1RM am ${vrtxDatumText(historie.prDatum!)}'
-                  '${historie.schwerstesGewichtKg == null ? '' : ' · Schwerster Satz: ${vrtxZahlText(historie.schwerstesGewichtKg!, dezimalstellen: 1)} kg'}',
+                  l10n.prHistoriePrText(
+                        vrtxZahlText(
+                          historie.prE1RmKg!,
+                          dezimalstellen: 1,
+                        ),
+                        vrtxDatumText(historie.prDatum!),
+                      ) +
+                      (historie.schwerstesGewichtKg == null
+                          ? ''
+                          : l10n.prHistorieSchwersterAnhang(
+                              vrtxZahlText(
+                                historie.schwerstesGewichtKg!,
+                                dezimalstellen: 1,
+                              ),
+                            )),
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -122,25 +139,25 @@ class _PrHistorieKarteState extends ConsumerState<PrHistorieKarte> {
           ),
         );
       },
-      loading: () => const Card(
-        key: Key('pr_historie_laden'),
+      loading: () => Card(
+        key: const Key('pr_historie_laden'),
         child: Padding(
-          padding: EdgeInsets.all(20),
+          padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('PR-Historie pro Übung'),
-              SizedBox(height: 8),
-              Text(_beschreibung),
-              SizedBox(height: 20),
-              LinearProgressIndicator(minHeight: 6),
+              Text(l10n.prHistorieTitel),
+              const SizedBox(height: 8),
+              Text(l10n.prHistorieBeschreibung),
+              const SizedBox(height: 20),
+              const LinearProgressIndicator(minHeight: 6),
             ],
           ),
         ),
       ),
-      error: (_, __) => const VrtxStatusBand(
+      error: (_, __) => VrtxStatusBand(
         art: VrtxStatusArt.fehler,
-        text: 'Die PR-Historie konnte nicht geladen werden. Die lokalen Trainingsdaten bleiben erhalten. Öffne die Statistiken erneut, um es zu versuchen.',
+        text: l10n.prHistorieFehler,
       ),
     );
   }
