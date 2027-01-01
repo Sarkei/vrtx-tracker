@@ -79,8 +79,9 @@ dem Wechsel ausdrücklich darauf hin.
 
 Das JWT wird nach der Migration aus SharedPreferences in den plattformsicheren
 Schlüsselspeicher verschoben. Server-seitige Garmin-Tokens bleiben verschlüsselt.
-Die Drift-Migrationen bis zum lokalen Schema 5 und die additiven
-Postgres-Migrationen bis Version 5 sind durch Tests mit Bestandsdaten abgedeckt.
+Die Drift-Migrationen bis zum lokalen Schema 6 (App) und die additiven
+Postgres-Migrationen bis Version 7 (Server) sind durch Tests mit
+Bestandsdaten abgedeckt.
 Tagesvorlagen und deren Einträge werden dabei additiv ergänzt.
 
 ## Architektur
@@ -122,20 +123,33 @@ echte Android-Benachrichtigung, reale Netzwerkwiederholung und der echte
 Garmin-Login bleiben offen. Der Barcode-Nachweis gilt nicht für physische
 Hardware oder jeden nativen Foto-/Galerie-Fehlerpfad.
 
+### Stand nach Release 2.1.0 (Januar 2027)
+
+Seit 2.1.0 auf dem Server umgesetzt: Fehlerbehandlung über asyncRoute in
+allen Routen (F1), SQL-Fixes in den Ernährungs- und
+Mahlzeitenvorlagen-Endpunkten (F2/F5), ein Postgres-Integrationstest für die
+Schreib-Endpunkte, Sync-Konfliktregeln mit updated_at-Vergleich und
+Tombstone-Abgleich (F7), Pull-Endpunkt und Konto-Export (F4),
+Auth-Lebenszyklus mit Refresh-Tokens, Token-Version und getrenntem
+Encryption-Key (F6), Konto-Löschung mit Passwort-Bestätigung sowie
+angeglichene Vision-Rate-Limits und Login-Timing (F12/F13).
+
+Server-Tests: 133/133 bestanden (npm test im Verzeichnis `server/`).
+
 ## Releases und Selbsthosting
 
 APK, App Bundle sowie portable Windows-ZIP- und Setup-EXE-Pakete werden über
 GitHub Actions für Tags `v*` erzeugt. Selbsthosting und Pflichtvariablen sind in
 `SELFHOSTING.md` beschrieben.
 
-Der aktuelle Release-Stand ist App 2.0.0+200 und Server 2.0.0.
+Der aktuelle Release-Stand ist App 2.1.0+210 und Server 2.1.0.
 Android-APK und App Bundle verwenden denselben dedizierten privaten
 Release-Schlüssel. Über den Downloads-Hub werden APK, Windows-Setup und das
 portable Windows-ZIP angeboten.
 
 ### Android-Installation
 
-1. Die APK aus dem GitHub Release `v2.0.0` auf das Android-Gerät übertragen.
+1. Die APK aus dem GitHub Release `v2.1.0` auf das Android-Gerät übertragen.
 2. Für den verwendeten Browser oder Dateimanager die Installation aus
    unbekannten Quellen einmalig erlauben.
 3. Die APK öffnen und die Installation bestätigen.
