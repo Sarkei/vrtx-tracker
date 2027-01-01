@@ -146,32 +146,23 @@ void main() {
         (await db.select(db.syncTombstones).getSingle()).entityType,
         'diary',
       );
-      // Die Undo-SnackBar erscheint erst, wenn das asynchrone Löschen
-      // durch ist und ggf. die Bearbeiten-SnackBar vor ihr abgelaufen ist.
-      // In 100-ms-Schritten pumpen, bis sie im Baum steht (spätestens nach
-      // 6 s Fake-Zeit), statt eine feste Wartezeit zu raten.
-      var undoSichtbar = false;
-      for (var i = 0; i < 60 && !undoSichtbar; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-        undoSichtbar = find.text('Rückgängig').evaluate().isNotEmpty;
-      }
-      if (!undoSichtbar) {
-        final texte = tester
-            .widgetList<Text>(find.byType(Text))
-            .map((t) => t.data)
-            .whereType<String>()
-            .toList();
-        // ignore: avoid_print
-        print('DEBUG-TEXTE: $texte');
-        for (final bar in tester.widgetList<SnackBar>(find.byType(SnackBar))) {
-          final inhalt = bar.content is Text ? (bar.content as Text).data : '?';
-          // ignore: avoid_print
-          print('DEBUG-BAR: inhalt=$inhalt aktion=${bar.action?.label}');
-        }
-      }
+      // Die SnackBars haengen an echten Timern (das Loeschen laeuft ueber
+      // die Drift-Isolate in Echtzeit weiter): Fake-Zeit per pump() spult
+      // sie nicht vor — die Bearbeiten-SnackBar (4 s) blockiert sonst die
+      // Warteschlange und die Undo-SnackBar wird nie aktiv. Deshalb hier
+      // ausnahmsweise Echtzeit abwarten (runAsync), bis die erste SnackBar
+      // abgelaufen und die Undo-SnackBar aufgebaut ist.
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(seconds: 5));
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Rückgängig'), findsOneWidget);
 
       await tester.tap(find.text('Rückgängig'));
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(seconds: 1));
+      });
       await tester.pumpAndSettle();
       expect(
         (await db.select(db.diaryEntries).getSingle()).deletedAt,
