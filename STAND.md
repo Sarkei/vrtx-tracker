@@ -367,6 +367,40 @@ Datum: 31.12.2026.
   Passwortwechsel sendet jetzt das aktuelle Passwort mit
   (Assertionen unverändert).
 
+## Vision-Limits und Login-Timing (F12/F13, Server, 01.01.2027)
+
+- F12: `POST /api/ernaehrung/foto` und `POST /api/vision/kfa` haben ein
+  eigenes, engeres Rate-Limit von 10/min (zusätzlich zum allgemeinen
+  Schreib-Limit von 240/min) — doppelt gezählt pro IP UND pro Nutzer
+  (userId aus der Auth-Middleware). Umgesetzt über den bestehenden
+  `rateLimit`-Helfer in `server.ts`, der dafür einen optionalen
+  Schlüssel-Parameter bekam (Standard: IP); beide Vision-Routen teilen
+  sich dieselben zwei Zähler, damit das Kostenbudget nicht durch
+  Routenwechsel verdoppelt wird. Überschreitung → 429 wie im Bestand.
+- F13: Der Login führt jetzt immer einen bcrypt-Vergleich aus
+  (`passwortVergleichen` in `auth.ts`): Bei unbekannter E-Mail oder
+  fehlendem Hash läuft der Vergleich gegen die Konstante
+  `DUMMY_PASSWORT_HASH` (gültiger bcrypt-Hash, Kostenfaktor 10 wie
+  echte Hashes, Klartext eine nirgends gespeicherte Zufallszeichenkette).
+  Unbekannte E-Mail und falsches Passwort antworten identisch
+  (401, „E-Mail oder Passwort ist falsch.“). Der Garmin-Sonderfall
+  (Konto ohne Passwort-Hash → 409 `nur_garmin`) bleibt, sein Timing ist
+  durch den Dummy-Vergleich angeglichen.
+- Registrierung: Das 409 bei bereits registrierter E-Mail bleibt
+  bewusst bestehen (Begründung auch als Kommentar in `auth.ts`): Die
+  App zeigt die Server-Fehlermeldung direkt an und erwartet bei Erfolg
+  eine Token-Antwort (`authAntwortUebernehmen` in
+  `lib/ui/auth/anmeldung_screen.dart`); eine neutrale Antwort ohne
+  Token würde diesen Ablauf brechen. Timing-seitig berechnet die
+  Registrierung den bcrypt-Hash vor dem Insert, sodass der
+  Konflikt-Pfad dieselbe teure Operation durchläuft — der Hauptgewinn
+  von F13 liegt im Login.
+- Tests: `server/test/haertung-f12-f13.test.ts` (IP-Limit greift nach
+  10/min mit 429, KFA-Route teilt das Budget, andere Routen unberührt;
+  Nutzer-Limit greift auch von neuer IP, fremder Nutzer unberührt;
+  Login-Antworten bei unbekannter E-Mail/falschem Passwort identisch;
+  Dummy-Hash-Format/Kosten und Vergleichsverhalten über den Export).
+
 ## Umgesetzt
 
 - Zentraler Einstieg mit Garmin-Login und MFA sowie VRTX-Registrierung,

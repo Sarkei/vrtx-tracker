@@ -63,14 +63,20 @@ function fehler(res: Response, meldung: string, status = 400): void {
   senden(res, status, { fehler: meldung });
 }
 
-/** Einfaches Rate-Limit für Auth- und Schreibrouten (pro IP, im Speicher). */
+/**
+ * Einfaches Rate-Limit für Auth- und Schreibrouten (im Speicher).
+ * Standardmäßig zählt es pro IP; über `schluessel` kann stattdessen ein
+ * anderer Zähler-Schlüssel verwendet werden (F12: pro Nutzer), ohne dass
+ * ein zweiter Mechanismus nötig wird.
+ */
 const rateLimit = (
   fensterMs: number,
   max: number,
+  schluessel: (req: Request) => string = (req) => req.ip ?? 'unbekannt',
 ): ((req: Request, res: Response, next: NextFunction) => void) => {
   const treffer = new Map<string, { n: number; reset: number }>();
   return (req, res, next) => {
-    const ip = req.ip ?? 'unbekannt';
+    const ip = schluessel(req);
     const jetzt = Date.now();
     const eintrag = treffer.get(ip);
     if (!eintrag || eintrag.reset < jetzt) {
@@ -143,6 +149,16 @@ export function erstelleApp(
   const schreibLimit = rateLimit(60_000, 240);
   const routingLimit = rateLimit(60_000, 30);
   const kiLimit = rateLimit(60_000, 20);
+  // F12: Vision-Routen verursachen pro Aufruf echte Modellkosten, deshalb
+  // ein eigenes, engeres Limit von 10/min — doppelt gezählt: pro IP UND
+  // pro Nutzer (userId setzt die vorgeschaltete Auth-Middleware). Beide
+  // Zähler laufen auf beiden Vision-Routen gemeinsam, damit das Budget
+  // nicht durch Wechsel zwischen Foto- und KFA-Route verdoppelt wird.
+  const visionLimitIp = rateLimit(60_000, 10);
+  const visionLimitNutzer = rateLimit(60_000, 10, (req) => {
+    const userId = (req as AuthRequest).userId;
+    return userId != null ? `user-${userId}` : (req.ip ?? 'unbekannt');
+  });
 
   app.get('/api/ping', (_req, res) => {
     senden(res, 200, { ok: true, version: konfig.version, sha: konfig.sha });
@@ -435,7 +451,7 @@ export function erstelleApp(
     senden(res, 200, { quelle: 'off', lebensmittel: produkt });
   }));
 
-  app.post('/api/ernaehrung/foto', auth, schreibLimit, asyncRoute(async (req: AuthRequest, res) => {
+  app.post('/api/ernaehrung/foto', auth, visionLimitIp, visionLimitNutzer, schreibLimit, asyncRoute(async (req: AuthRequest, res) => {
     const schema = z.object({
       bildBase64: z.string().min(100).max(20_000_000),
       mimeType: z.enum(ERLAUBTE_BILD_MIME_TYPES).optional(),
@@ -983,7 +999,7 @@ export function erstelleApp(
 
   /* ----------------------------------------------- KFA-Foto-Schätzung */
 
-  app.post('/api/vision/kfa', auth, schreibLimit, asyncRoute(async (req: AuthRequest, res) => {
+  app.post('/api/vision/kfa', auth, visionLimitIp, visionLimitNutzer, schreibLimit, asyncRoute(async (req: AuthRequest, res) => {
     const schema = z.object({
       bildBase64: z.string().min(100).max(20_000_000),
       mimeType: z.enum(ERLAUBTE_BILD_MIME_TYPES).optional(),

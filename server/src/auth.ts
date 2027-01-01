@@ -215,6 +215,32 @@ async function authAntwort(
   };
 }
 
+/**
+ * F13: Fester Dummy-Hash für den Login-Timing-Ausgleich. Er wurde einmalig
+ * aus einer Zufallszeichenkette erzeugt (Klartext nirgends gespeichert und
+ * unbekannt), Kostenfaktor 10 wie bei echten Passwort-Hashes
+ * (`bcrypt.hash(..., 10)` bei der Registrierung). Existiert ein Konto
+ * nicht oder hat es keinen Passwort-Hash, läuft der bcrypt-Vergleich
+ * gegen diesen Hash, damit die Antwortzeit nicht verrät, ob die
+ * E-Mail bekannt ist (Login-Enumeration über einen Timing-Seitenkanal).
+ */
+export const DUMMY_PASSWORT_HASH =
+  '$2b$10$WYzFdKjYubUylHv3JHF55OOxB2xrCIk9pTezSOVM5Y5FQlGABbDAe';
+
+/**
+ * F13: Vergleicht ein Passwort immer per bcrypt — ohne vorhandenen Hash
+ * gegen den Dummy-Hash. Das Ergebnis ist ohne echten Hash immer `false`;
+ * der Vergleich findet trotzdem statt (Timing), sein Ausgang wird dann
+ * verworfen.
+ */
+export async function passwortVergleichen(
+  passwort: string,
+  hash: string | null | undefined,
+): Promise<boolean> {
+  const ok = await bcrypt.compare(passwort, hash ?? DUMMY_PASSWORT_HASH);
+  return hash ? ok : false;
+}
+
 function uniqueVerletzung(e: unknown): boolean {
   return String((e as { code?: string }).code) === '23505';
 }
@@ -285,6 +311,18 @@ export function registriereAuthUndProfil({
       senden(res, antwort.status, antwort.daten);
     } catch (e) {
       if (uniqueVerletzung(e)) {
+        // F13-Entscheidung: Das 409 bei bereits registrierter E-Mail
+        // bleibt bewusst bestehen. Die App (lib/ui/auth/
+        // anmeldung_screen.dart) zeigt die Server-Fehlermeldung direkt
+        // an und erwartet bei Erfolg eine Token-Antwort
+        // (authAntwortUebernehmen); eine neutrale „Wenn das Konto
+        // existiert …“-Antwort ohne Token würde diesen Ablauf brechen
+        // und echte Nutzer ohne Rückmeldung hängen lassen. Der
+        // Timing-Seitenkanal ist hier ohnehin weitgehend geschlossen:
+        // Der bcrypt-Hash wird oben VOR dem Insert berechnet, sodass
+        // der Konflikt-Pfad dieselbe teure Operation durchläuft wie
+        // eine erfolgreiche Registrierung. Der Hauptgewinn von F13
+        // liegt deshalb im Login (Dummy-Vergleich, siehe unten).
         fehler(res, 'Diese E-Mail ist bereits registriert.', 409);
         return;
       }
@@ -299,9 +337,15 @@ export function registriereAuthUndProfil({
       return;
     }
     const user = await userNachEmail(db, emailNormalisieren(geparst.data.email));
-    const ok = user?.passwort_hash
-      ? await bcrypt.compare(geparst.data.passwort, user.passwort_hash)
-      : false;
+    // F13: Der bcrypt-Vergleich läuft in jedem Fall (bei unbekannter
+    // E-Mail oder fehlendem Hash gegen den Dummy-Hash), und unbekannte
+    // E-Mail und falsches Passwort antworten identisch generisch
+    // (401, „E-Mail oder Passwort ist falsch.“) — kein Timing- und kein
+    // Antwort-Orakel. Der Garmin-Sonderfall darunter bleibt bestehen:
+    // Er greift nur, wenn ein Konto nachweislich keinen Passwort-Hash
+    // hat, und die App zeigt die Meldung lediglich als Hinweistext an;
+    // sein Timing ist durch den Dummy-Vergleich angeglichen.
+    const ok = await passwortVergleichen(geparst.data.passwort, user?.passwort_hash);
     if (!user || !ok) {
       if (user && !user.passwort_hash) {
         fehler(res, 'Dieses Konto verwendet Garmin. Melde dich mit Garmin an oder setze ein VRTX-Passwort.', 409, 'nur_garmin');
