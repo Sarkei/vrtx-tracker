@@ -119,6 +119,12 @@ void main() {
       'alter': 30,
     });
     mockSecureStorage({});
+    // Die echte VrtxApp folgt der System-Locale; der AOSP-Emulator läuft
+    // auf en_US. Für deterministische deutsche Labels (Navigation, l10n)
+    // wird die Locale im Test fest auf Deutsch gesetzt – wie im
+    // Widget-Test-Harness, das Locale('de') fest verdrahtet.
+    tester.platformDispatcher.localeTestValue = const Locale('de');
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
 
     final db = AppDb(NativeDatabase.memory());
     addTearDown(db.close);
@@ -243,7 +249,7 @@ void main() {
     // --- Station c: Ernährung, Hinzufügen-Flow öffnen --------------------
     await _tabTippen(
       tester,
-      ['Ernährung', 'Essen'],
+      ['Ernährung', 'Essen', 'Food', 'Nutrition'],
       meldung: 'Tab „Ernährung“ in der Navigation nicht gefunden.',
     );
     await _warteBis(
