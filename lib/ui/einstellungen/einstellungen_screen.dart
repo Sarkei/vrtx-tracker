@@ -8,6 +8,7 @@ import '../../data/api.dart';
 import '../../main.dart';
 import '../../state/app_state.dart';
 import '../../state/dienste.dart';
+import '../../state/pull_sync.dart';
 import '../../services/benachrichtigungen.dart';
 import '../../state/settings.dart';
 
@@ -116,6 +117,44 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
       );
     }
   });
+
+  Future<void> _datenWiederherstellen() async {
+    final bestaetigt = await showDialog<bool>(
+      context: context,
+      builder: (context) => VrtxAlertDialog(
+        title: const Text('Daten wiederherstellen?'),
+        content: const Text(
+          'Der vollständige Stand deines Kontos wird vom Server geholt und lokal eingespielt. Lokale Einträge mit neuerem Stand bleiben erhalten: Es gewinnt immer der jeweils neueste Stand, und lokale Löschungen werden nicht durch ältere Serverdaten rückgängig gemacht.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Wiederherstellen'),
+          ),
+        ],
+      ),
+    );
+    if (bestaetigt != true) return;
+    await _ausfuehren(() async {
+      final e = ref.read(einstellungenProvider);
+      final api = ref.read(apiClientProvider);
+      if (!e.authModus.istKonto || !api.bereit) {
+        throw const ApiException(
+          'Für die Wiederherstellung wird ein VRTX-Konto benötigt.',
+          0,
+        );
+      }
+      final ergebnis = await datenVomServerHolen(ref, voll: true);
+      _zeigeStatus(
+        VrtxStatusArt.erfolg,
+        'Wiederherstellung abgeschlossen: ${ergebnis.zusammenfassung}',
+      );
+    });
+  }
 
   Future<void> _serverPruefen() => _ausfuehren(() async {
     await ref.read(apiClientProvider).ping();
@@ -712,6 +751,27 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                           label: const Text('Server wechseln'),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 20),
+                    const Divider(),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Daten wiederherstellen',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Holt den vollständigen Stand vom Server auf dieses Gerät, etwa nach einer Neuinstallation. Lokale Einträge mit neuerem Stand bleiben durch die Konfliktregel erhalten.',
+                    ),
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        key: const Key('settings_daten_wiederherstellen'),
+                        onPressed: _arbeit ? null : _datenWiederherstellen,
+                        icon: const Icon(Icons.cloud_download_outlined),
+                        label: const Text('Daten wiederherstellen'),
+                      ),
                     ),
                     if (e.authModus == AuthModus.garmin) ...[
                       const SizedBox(height: 20),

@@ -145,6 +145,38 @@ void main() {
     client.dispose();
   });
 
+  test('Pull nutzt GET mit Bearer-Token und kodiertem seit-Parameter', () async {
+    final anfragen = <http.Request>[];
+    final client = ApiClient(
+      client: MockClient((request) async {
+        anfragen.add(request);
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'serverZeit': '2027-01-01T00:00:00.000Z',
+            'daten': <String, dynamic>{},
+          }),
+          200,
+        );
+      }),
+    );
+    client.konfiguriere(url: 'https://vrtx.example.de', token: 'jwt-test');
+
+    final voll = await client.pullSync();
+    expect(voll['serverZeit'], '2027-01-01T00:00:00.000Z');
+    await client.pullSync(seit: '2026-12-31T12:00:00.000Z');
+    await client.pullSync(seit: '  ');
+
+    expect(anfragen[0].method, 'GET');
+    expect(anfragen[0].url.toString(), 'https://vrtx.example.de/api/sync/pull');
+    expect(anfragen[0].headers['Authorization'], 'Bearer jwt-test');
+    expect(anfragen[1].url.path, '/api/sync/pull');
+    expect(anfragen[1].url.queryParameters['seit'], '2026-12-31T12:00:00.000Z');
+    // Leerer seit-Wert bedeutet Voll-Pull ohne Parameter.
+    expect(anfragen[2].url.hasQuery, isFalse);
+    client.dispose();
+  });
+
   test('Foto und KFA übermitteln den tatsächlichen MIME-Type', () async {
     final anfragen = <http.Request>[];
     final client = ApiClient(

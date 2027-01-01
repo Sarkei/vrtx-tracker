@@ -322,6 +322,20 @@ class ApiClient {
     body: {'checks': checks, 'loeschungen': loeschungen},
   );
 
+  /// F4-Pull: Holt den eigenen Serverstand ab `seit` (ISO-Zeitstempel).
+  /// Ohne `seit` liefert der Server den vollständigen Stand. Die Antwort
+  /// trägt `serverZeit` als neuen `seit`-Wert für den nächsten Pull.
+  Future<Map<String, dynamic>> pullSync({String? seit}) {
+    final wert = seit?.trim() ?? '';
+    return _anfrage(
+      'GET',
+      wert.isEmpty
+          ? '/api/sync/pull'
+          : '/api/sync/pull?seit=${Uri.encodeQueryComponent(wert)}',
+      zeitlimit: const Duration(seconds: 60),
+    );
+  }
+
   Future<Map<String, dynamic>> pushSyncLoeschungen(
     List<Map<String, dynamic>> loeschungen,
   ) => _anfrage(

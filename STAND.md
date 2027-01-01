@@ -268,8 +268,57 @@ Datum: 31.12.2026.
   (`tabellen`-Store in `test/fake-db.ts`): Pull nur eigene Daten,
   `seit`-Filter, Deletes/Tombstones enthalten, Kindzeilen verschachtelt,
   Export ohne Passwort-Hash/Garmin-Token mit Download-Headern, beide
-  Endpunkte ohne/ mit ungültigem Token → 401. Offen: die Client-Hälfte
-  (Pull-Verarbeitung/Export-UI in der App) ist nicht Teil von F4-Server.
+  Endpunkte ohne/ mit ungültigem Token → 401. Die Client-Hälfte des Pulls
+  ist inzwischen als C1 umgesetzt (siehe nächster Abschnitt); eine
+  Export-UI in der App bleibt offen.
+
+## Sync-Pull-Client (C1/F4, App, 01.01.2027)
+
+- Pull-Client in der App: `ApiClient.pullSync({seit})`
+  (`GET /api/sync/pull`, defensives Parsing: unbekannte Entitätsgruppen
+  werden ignoriert) und die Anwendung in `lib/state/pull_sync.dart`
+  (`datenVomServerHolen(ref, {voll})`, Ergebnis `PullErgebnis` mit
+  Zählern übernommen/übersprungen/Löschungen). Kein DB-Schema-Umbau und
+  keine Migration nötig — alle Zieltabellen haben bereits
+  clientId/updatedAt/deletedAt bzw. einen Tages-Schlüssel.
+- Ablauf: Tombstones der Antwort werden zuerst als Entscheidungsgrundlage
+  gesammelt, dann die Gruppen in Abhängigkeitsreihenfolge eingespielt
+  (Lebensmittel vor Tagebuch/Vorlagen-Items, Supplements vor ihren Logs,
+  Garmin-Tage/-Schlaf über das Datum zusammengeführt wie beim
+  Garmin-Einzelabruf), zuletzt die Tombstones selbst angewendet
+  (lokal `deletedAt` setzen, wie der Bestand Löschungen abbildet, und als
+  `synced` in `sync_tombstones` vermerkt). Kindzeilen (Sätze, Übungen,
+  Items) werden wie beim Push vollständig ersetzt. Übernommene Zeilen
+  sind `synced = true`, damit der nächste Push sie nicht erneut sendet.
+- Konfliktregel: exakt die F7-Regel des Servers, als reine Funktion in
+  `lib/core/sync_pull.dart` gespiegelt (`entscheideSyncKonflikt`,
+  `pullTombstoneGewinnt`, Tests in `test/core/sync_pull_test.dart`):
+  Nur ein strikt neueres `updated_at` schlägt den lokalen Bestand;
+  Tombstone >= eingehendem Stand gewinnt; ein gelöschter Bestand wird
+  nur von echt Neuerem belebt. Lokale neuere Daten bleiben bei der
+  Wiederherstellung also immer erhalten.
+- `seit`-Persistenz: Die `serverZeit` der Antwort wird nach Erfolg in
+  den Einstellungen gespeichert (`Einstellungen.letzterPullSeit`,
+  SharedPreferences-Schlüssel `letzter_pull_seit`) und beim nächsten
+  inkrementellen Pull als `seit` gesendet. Abmelden setzt den Wert
+  zurück (neues Konto/Server startet mit Voll-Pull).
+- Sichtbare Aktion: „Daten wiederherstellen“ in den Einstellungen
+  (Konto und Synchronisation) mit Bestätigungsdialog; löst einen
+  Voll-Pull aus und meldet das Ergebnis (übernommen/übersprungen/
+  Löschungen) im bestehenden Statusband. Ein automatischer Pull nach
+  Login wurde ausgelassen: Es gibt dafür keinen bestehenden Haken
+  (der Login-Pfad in den Einstellungen hat keinen DB-Zugriff, die DB
+  hängt umgekehrt an den Einstellungen).
+- Grenzen des Mappings (Server liefert Rohspalten, keine clientIds für
+  alles): Eigene Lebensmittel haben serverseitig keine client_id —
+  Abgleich über Barcode, ersatzweise Name; die `food_id`-Verweise von
+  Tagebuch/Items werden über die Server-ID desselben Pulls zugeordnet
+  (ohne Zuordnung bleibt der Verweis leer, Nährwerte stehen an der
+  Zeile selbst). Supplement-Logs tragen nur die Server-ID des
+  Supplements; sie sind nur auflösbar, wenn das Supplement in derselben
+  Antwort mitkommt (beim Voll-Pull immer der Fall). Garmin-Aktivitäten
+  haben keine lokale Tabelle und werden nicht übernommen (Anzeige läuft
+  über die Garmin-API).
 
 ## Auth-Lebenszyklus (F6, Server, 01.01.2027)
 
