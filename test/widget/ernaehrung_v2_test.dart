@@ -159,6 +159,10 @@ void main() {
       }
       expect(find.text('Rückgängig'), findsOneWidget);
 
+      // Einblend-Animation erst auslaufen lassen: Direkt nach dem
+      // Einhängen steht die Beschriftung zwar im Baum, ist aber noch
+      // nicht an ihrer Endposition hit-testbar (CI-Warnung geprüft).
+      await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.text('Rückgängig'));
       await tester.pumpAndSettle();
       // Das Wiederherstellen läuft asynchron (Drift-Isolate) weiter:
