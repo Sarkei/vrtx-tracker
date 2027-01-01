@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/backup.dart';
 import '../../core/calorie_budget.dart';
 import '../../core/profil.dart';
 import '../../core/version.dart';
 import '../../data/api.dart';
 import '../../main.dart';
 import '../../state/app_state.dart';
+import '../../state/backup_sync.dart';
 import '../../state/dienste.dart';
 import '../../state/pull_sync.dart';
 import '../../services/benachrichtigungen.dart';
@@ -154,6 +156,62 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
         VrtxStatusArt.erfolg,
         'Wiederherstellung abgeschlossen: ${ergebnis.zusammenfassung}',
       );
+    });
+  }
+
+  Future<void> _backupErstellen() => _ausfuehren(() async {
+    final json = await backupExportieren(ref);
+    // Wie beim Konto-Export (C2) gibt es kein Share-/Datei-Muster im
+    // Projekt; das lokale Backup geht deshalb in die Zwischenablage.
+    await Clipboard.setData(ClipboardData(text: json));
+    final anzahl = backupDatensatzAnzahl(backupParsen(json).daten);
+    final groesseKb = (json.length / 1024).toStringAsFixed(1);
+    _zeigeStatus(
+      VrtxStatusArt.erfolg,
+      'Backup erstellt und in die Zwischenablage kopiert ($anzahl Datensätze, $groesseKb KB). Füge den Inhalt in eine Textdatei ein und bewahre sie auf, um das Backup zu sichern.',
+    );
+  });
+
+  Future<void> _backupWiederherstellen() async {
+    final bestaetigt = await showDialog<bool>(
+      context: context,
+      builder: (context) => VrtxAlertDialog(
+        title: const Text('Backup wiederherstellen?'),
+        content: const Text(
+          'Das Backup wird aus der Zwischenablage gelesen und lokal eingespielt. Kopiere vorher den vollständigen Inhalt deiner Backup-Datei in die Zwischenablage. Es gilt dieselbe Konfliktregel wie bei der Server-Wiederherstellung: Neuere lokale Einträge werden durch ein älteres Backup nicht überschrieben, und lokale Löschungen werden nicht rückgängig gemacht.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Wiederherstellen'),
+          ),
+        ],
+      ),
+    );
+    if (bestaetigt != true) return;
+    await _ausfuehren(() async {
+      final daten = await Clipboard.getData(Clipboard.kTextPlain);
+      final text = daten?.text ?? '';
+      if (text.trim().isEmpty) {
+        throw const ApiException(
+          'Die Zwischenablage ist leer. Kopiere zuerst den vollständigen Inhalt deiner Backup-Datei.',
+          0,
+        );
+      }
+      try {
+        final ergebnis = await backupImportieren(ref, text);
+        _zeigeStatus(
+          VrtxStatusArt.erfolg,
+          'Backup wiederhergestellt: ${ergebnis.zusammenfassung}',
+        );
+      } on BackupFormatException catch (fehler) {
+        // Klare Format-Meldung statt der allgemeinen Fehlerzeile.
+        throw ApiException(fehler.meldung, 0);
+      }
     });
   }
 
@@ -1005,6 +1063,46 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                     ],
                   ],
                 ),
+        ),
+      ),
+      const SizedBox(height: 16),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Lokales Backup',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Sichert alle Daten dieses Geräts als JSON — ohne Konto und ohne Server, auch im reinen Lokalmodus. Das Backup wird in die Zwischenablage kopiert; füge den Inhalt in eine Textdatei ein und bewahre sie auf. Zum Wiederherstellen kopierst du den Dateiinhalt wieder in die Zwischenablage. Nicht enthalten sind Trainingspläne, die Übungsbibliothek und Einstellungen (wie beim Server-Export).',
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    key: const Key('settings_backup_erstellen'),
+                    onPressed: _arbeit ? null : _backupErstellen,
+                    icon: const Icon(Icons.backup_outlined),
+                    label: const Text('Backup erstellen'),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('settings_backup_wiederherstellen'),
+                    onPressed: _arbeit ? null : _backupWiederherstellen,
+                    icon: const Icon(Icons.restore_outlined),
+                    label: const Text(
+                      'Backup aus Zwischenablage wiederherstellen',
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     ];

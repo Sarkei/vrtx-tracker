@@ -131,6 +131,35 @@ Future<PullErgebnis> datenVomServerHolen(
     );
   }
 
+  final ergebnis = await pullDatenEinspielen(db, e.userId, daten);
+
+  if (serverZeit != null && serverZeit.isNotEmpty) {
+    await ref
+        .read(einstellungenProvider.notifier)
+        .pullSeitSpeichern(serverZeit);
+  }
+  final mitServerZeit = PullErgebnis(
+    uebernommen: ergebnis.uebernommen,
+    uebersprungen: ergebnis.uebersprungen,
+    loeschungen: ergebnis.loeschungen,
+    serverZeit: serverZeit,
+  );
+  ref.read(syncStatusProvider.notifier).state =
+      'Wiederherstellung: ${mitServerZeit.zusammenfassung}';
+  return mitServerZeit;
+}
+
+/// Spielt eine vollständige Pull-Datenmenge (`daten`-Objekt im Format von
+/// `server/src/pull-export.ts`) lokal ein: jede Zeile durchläuft die
+/// F7-Konfliktregel, Kindzeilen werden vollständig ersetzt, Tombstones
+/// zuletzt angewendet. Wird vom Server-Pull ([datenVomServerHolen]) und
+/// vom lokalen Backup-Import (C3, `lib/state/backup_sync.dart`) gemeinsam
+/// genutzt, damit beide Wege exakt dieselbe Einspiel-Logik teilen.
+Future<PullErgebnis> pullDatenEinspielen(
+  AppDb db,
+  int? userId,
+  Map<String, dynamic> daten,
+) async {
   final tombstoneZeilen = _liste(daten['tombstones']);
   final tombstones = <String, DateTime>{};
   for (final z in tombstoneZeilen) {
@@ -143,7 +172,7 @@ Future<PullErgebnis> datenVomServerHolen(
     if (alt == null || zeit.isAfter(alt)) tombstones[schluessel] = zeit;
   }
 
-  final k = _PullKontext(db, e.userId, tombstones);
+  final k = _PullKontext(db, userId, tombstones);
   // Reihenfolge: Lebensmittel zuerst (IDs für Tagebuch/Items), Supplements
   // vor ihren Logs (Server-ID → clientId), Garmin-Schlaf wird über das
   // Datum mit den Garmin-Tagen zusammengeführt. Unbekannte Gruppen der
@@ -169,20 +198,11 @@ Future<PullErgebnis> datenVomServerHolen(
   k.uebersprungen += _liste(daten['garminAktivitaeten']).length;
   await _pullTombstonesAnwenden(k, tombstoneZeilen);
 
-  if (serverZeit != null && serverZeit.isNotEmpty) {
-    await ref
-        .read(einstellungenProvider.notifier)
-        .pullSeitSpeichern(serverZeit);
-  }
-  final ergebnis = PullErgebnis(
+  return PullErgebnis(
     uebernommen: k.uebernommen,
     uebersprungen: k.uebersprungen,
     loeschungen: k.loeschungen,
-    serverZeit: serverZeit,
   );
-  ref.read(syncStatusProvider.notifier).state =
-      'Wiederherstellung: ${ergebnis.zusammenfassung}';
-  return ergebnis;
 }
 
 /* ---------------------------------------------------------- Lebensmittel */

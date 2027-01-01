@@ -360,6 +360,62 @@ Datum: 31.12.2026.
   und nicht ausgeführt (kein Flutter-SDK in dieser Umgebung), nur statisch
   gegen Serververtrag und Bestandsmuster geprüft.
 
+## Lokales JSON-Backup und GPX-Export (C3, App, 01.01.2027)
+
+- Lokales Backup ohne Konto und Server: `backupExportieren(ref)` /
+  `backupImportieren(ref, jsonText)` in `lib/state/backup_sync.dart`,
+  reine Format-Logik in `lib/core/backup.dart` (Tests in
+  `test/core/backup_test.dart`). Format: `{format: "vrtx-backup",
+  version: 1, exportiertAm, daten}` — die `daten`-Menge trägt exakt das
+  Pull-Format des Servers (`server/src/pull-export.ts`, Gruppen und
+  snake_case-Feldnamen), deshalb spielt der Import über denselben Pfad
+  ein wie ein Server-Pull: Dafür wurde der Einspiel-Kern von C1 als
+  `pullDatenEinspielen(db, userId, daten)` aus `datenVomServerHolen`
+  herausgelöst und wird von beiden Wegen genutzt. Es gilt also auch
+  beim Backup die F7-Konfliktregel (strikt neueres `updated_at`
+  gewinnt, Tombstones bleiben wirksam) — ein älteres Backup
+  überschreibt neuere lokale Daten nicht. IDs im Backup sind die
+  lokalen DB-IDs und nur backup-intern konsistent (Lebensmittel- und
+  Supplement-Verweise lösen wie beim Pull über die mitgelieferten IDs
+  auf). Validierung vor jedem Schreiben: Format-Kennung und Version
+  werden geprüft, fremdes/kaputtes JSON wird mit klarer Meldung
+  abgelehnt und nichts verändert; der Server-Konto-Export
+  (`vrtx-konto-export`, Version 1, gleiche `daten`-Struktur) wird als
+  Importquelle ebenfalls akzeptiert.
+- Nicht enthalten (wie beim Server-Pull/-Export): Trainingspläne
+  (WorkoutPlans/PlanDays/PlanExercises), Übungsbibliothek (Exercises),
+  App-Einstellungen und Garmin-Aktivitäten (keine lokale Tabelle).
+  Garmin-Tage/-Schlaf werden aus der lokalen `healthDays`-Tabelle als
+  `garminTage`/`garminSchlaf` exportiert (Schlaf nur für Tage mit
+  Schlafwerten). Zugangsdaten/Tokens enthält das Backup nicht.
+- Transportweg Zwischenablage (bewusste Einschränkung): Es gibt im
+  Projekt kein `share_plus`/`file_picker` und keine neue Dependency;
+  wie der C2-Export geht das Backup deshalb in die Zwischenablage
+  („Backup erstellen" mit Datensatz-/Größenangabe im Statusband) und
+  wird aus der Zwischenablage wiederhergestellt („Backup aus
+  Zwischenablage wiederherstellen", Bestätigungsdialog mit Hinweis auf
+  die Konfliktregel, Ergebnis im Statusband wie bei C1/C2). Die
+  Backup-Karte steht im Bereich „Konto und Synchronisation" direkt
+  unter der Konto-Karte und ist damit auch im reinen Lokalmodus
+  erreichbar. Eine echte Teilen-/Datei-Aktion bleibt Folgearbeit.
+- GPX-Export: `gpxAusPunkten(name, punkte)` in `lib/core/backup.dart`
+  erzeugt GPX 1.1 per String-Building (trk/trkseg/trkpt, XML-Escaping
+  des Namens, `ele`/`time` nur wenn vorhanden). Helfer
+  `punkteAusTrack` (Aktivitäts-Track `[lat, lng, hoehe]`, Höhe 0 =
+  unbekannt) und `punkteAusShape` (Shape-Objekt mit Punktliste oder
+  Polyline6, dekodiert per `decodeValhallaShape`). UI: Aktion „Als GPX
+  kopieren" in der AppBar des Routen-Details
+  (`lib/ui/cardio/route_detail_screen.dart`, neben „Route löschen",
+  deaktiviert bei weniger als zwei Shape-Punkten); der GPX-Text geht
+  ebenfalls in die Zwischenablage, Rückmeldung per SnackBar. Dieselbe
+  Aktion liegt auch im Aktivitäts-Detail (`_DetailScreen` in
+  `lib/ui/cardio/cardio_screen.dart`, AppBar-Aktion, deaktiviert ohne
+  verwertbaren Track); dort stammen die Punkte aus dem aufgezeichneten
+  `trackJson` der Aktivität.
+- Nicht kompiliert und nicht ausgeführt (kein Flutter-SDK in dieser
+  Umgebung), nur statisch gegen Pull-Format, Drift-Tabellen und
+  Bestandsmuster geprüft.
+
 ## Auth-Lebenszyklus (F6, Server, 01.01.2027)
 
 - Refresh-Tokens in `server/src/refresh-tokens.ts`: Login/Register (alle

@@ -1,8 +1,10 @@
 import 'package:clock/clock.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/backup.dart';
 import '../../core/calc.dart';
 import '../../core/util.dart';
 import '../../data/db.dart';
@@ -346,17 +348,48 @@ class _DetailScreen extends ConsumerWidget {
 
   const _DetailScreen(this.aktivitaet);
 
+  /// GPX-Export (C3) aus dem aufgezeichneten Track der Aktivität; der
+  /// GPX-Text geht wie die übrigen Exporte in die Zwischenablage.
+  Future<void> _gpxKopieren(BuildContext context) async {
+    final punkte = punkteAusTrack(aktivitaet.trackJson);
+    if (punkte.length < 2) return;
+    final name =
+        '${cardioTypNamen[aktivitaet.typ] ?? aktivitaet.typ} '
+        '${aktivitaet.startedAt.day}.${aktivitaet.startedAt.month}.${aktivitaet.startedAt.year}';
+    await Clipboard.setData(
+      ClipboardData(text: gpxAusPunkten(name: name, punkte: punkte)),
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'GPX in die Zwischenablage kopiert. Füge den Inhalt in eine Datei mit der Endung .gpx ein.',
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dauer = aktivitaet.dauerS;
     final distanz = aktivitaet.distanzM;
     final sekKm = paceSekProKm(dauerSek: dauer, distanzM: distanz);
     final konto = ref.watch(einstellungenProvider).authModus.istKonto;
+    final hatTrack = punkteAusTrack(aktivitaet.trackJson).length >= 2;
 
     return Scaffold(
       key: const Key('cardio_detail_page'),
       appBar: AppBar(
         title: Text(cardioTypNamen[aktivitaet.typ] ?? aktivitaet.typ),
+        actions: [
+          IconButton(
+            key: const Key('cardio_gpx_export'),
+            tooltip: 'Als GPX kopieren',
+            onPressed: hatTrack ? () => _gpxKopieren(context) : null,
+            icon: const Icon(Icons.file_download_outlined),
+          ),
+        ],
       ),
       body: SafeArea(
         child: VrtxPage(
