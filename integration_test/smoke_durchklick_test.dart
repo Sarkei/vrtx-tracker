@@ -70,6 +70,35 @@ Future<void> _tippe(
   await tester.pump(const Duration(milliseconds: 100));
 }
 
+/// Wartet, bis das Textfeld wirklich im Baum ist und einen montierten
+/// EditableText-State hat, tippt es an und gibt dann den Text ein. Ein
+/// direktes enterText direkt nach dem Screen-Aufbau lief auf dem langsamen
+/// Emulator in „Bad state: No element“ (showKeyboard ohne State), deshalb
+/// läuft auch die Texteingabe über die Warte-Schleife.
+Future<void> _gibTextEin(
+  WidgetTester tester,
+  Finder finder,
+  String text, {
+  required String meldung,
+}) async {
+  await _warteBis(
+    tester,
+    () =>
+        finder.evaluate().isNotEmpty &&
+        find
+            .descendant(of: finder, matching: find.byType(EditableText))
+            .evaluate()
+            .isNotEmpty,
+    meldung: meldung,
+  );
+  await tester.ensureVisible(finder.first);
+  await tester.pump(const Duration(milliseconds: 100));
+  await tester.tap(finder.first);
+  await tester.pump(const Duration(milliseconds: 100));
+  await tester.enterText(finder.first, text);
+  await tester.pump(const Duration(milliseconds: 100));
+}
+
 /// Tippt einen Hauptreiter der unteren Navigation an. Die Beschriftung ist
 /// breitenabhängig (unter 420 dp z. B. „Essen“ statt „Ernährung“), deshalb
 /// werden alle Kandidaten innerhalb der NavigationBar gesucht.
@@ -161,9 +190,11 @@ void main() {
     await binding.convertFlutterSurfaceToImage();
     await _foto(binding, tester, '01-onboarding-start');
 
-    await tester.enterText(
+    await _gibTextEin(
+      tester,
       find.widgetWithText(TextField, 'Anzeigename'),
       'Smoke Test',
+      meldung: 'Anzeigename-Feld im Onboarding nicht gefunden.',
     );
     await _tippe(
       tester,
