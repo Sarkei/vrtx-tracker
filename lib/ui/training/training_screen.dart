@@ -23,11 +23,12 @@ class TrainingScreen extends ConsumerWidget {
     final verlauf = ref.watch(sessionsVerlaufProvider);
     final heute = clock.now().weekday;
     final konto = ref.watch(einstellungenProvider).authModus.istKonto;
+    final l10n = AppLocalizations.of(context);
 
     return Scaffold(
       floatingActionButton: FloatingActionButton(
         onPressed: () => _planDialog(context, ref),
-        tooltip: 'Neuen Trainingsplan anlegen',
+        tooltip: l10n.trainingPlanNeuTooltip,
         child: const Icon(Icons.add),
       ),
       body: SafeArea(
@@ -37,18 +38,18 @@ class TrainingScreen extends ConsumerWidget {
           children: [
             VrtxSeitenKopf(
               titel: AppLocalizations.of(context).navTraining,
-              beschreibung: 'Plane deine Woche und starte eine Einheit. Alle Pläne und Verläufe funktionieren lokal.',
+              beschreibung: l10n.trainingStartBeschreibung,
             ),
-            const VrtxAbschnitt('Trainingspläne'),
+            VrtxAbschnitt(l10n.trainingPlaeneTitel),
             plaene.when(
               data: (liste) => Column(
                 children: [
                   if (liste.isEmpty)
                     VrtxLeerZustand(
                       icon: Icons.fitness_center_outlined,
-                      titel: 'Noch kein Trainingsplan',
-                      text: 'Lege einen Plan an, zum Beispiel Push/Pull/Beine, und verteile die Einheiten auf deine Wochentage.',
-                      aktionsText: 'Ersten Plan anlegen',
+                      titel: l10n.trainingKeinPlanTitel,
+                      text: l10n.trainingKeinPlanText,
+                      aktionsText: l10n.trainingErstenPlanAnlegen,
                       onPressed: () => _planDialog(context, ref),
                     ),
                   for (final p in liste) ...[
@@ -70,18 +71,18 @@ class TrainingScreen extends ConsumerWidget {
                         final bestaetigt = await showDialog<bool>(
                           context: context,
                           builder: (ctx) => VrtxAlertDialog(
-                            title: const Text('Trainingsplan löschen?'),
+                            title: Text(l10n.trainingPlanLoeschenFrage),
                             content: Text(
-                              '„${p.plan.name}“ und die zugehörigen Plan-Tage werden gelöscht. Absolvierte Einheiten bleiben erhalten.',
+                              l10n.trainingPlanLoeschenText(p.plan.name),
                             ),
                             actions: [
                               TextButton(
                                 onPressed: () => Navigator.pop(ctx, false),
-                                child: const Text('Abbrechen'),
+                                child: Text(l10n.trainingAbbrechen),
                               ),
                               FilledButton(
                                 onPressed: () => Navigator.pop(ctx, true),
-                                child: const Text('Löschen'),
+                                child: Text(l10n.trainingLoeschen),
                               ),
                             ],
                           ),
@@ -109,20 +110,20 @@ class TrainingScreen extends ConsumerWidget {
                 ],
               ),
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => const VrtxStatusBand(
+              error: (e, _) => VrtxStatusBand(
                 art: VrtxStatusArt.fehler,
-                text: 'Die Daten konnten nicht geladen werden. Bitte öffne den Bereich erneut.',
+                text: l10n.trainingDatenLadefehler,
               ),
             ),
-            const VrtxAbschnitt('Verlauf'),
+            VrtxAbschnitt(l10n.trainingVerlauf),
             verlauf.when(
               data: (liste) => Column(
                 children: [
                   if (liste.isEmpty)
-                    const VrtxLeerZustand(
+                    VrtxLeerZustand(
                       icon: Icons.history_outlined,
-                      titel: 'Noch keine abgeschlossenen Einheiten',
-                      text: 'Starte oben eine geplante Trainingseinheit. Nach dem Abschluss erscheint sie hier mit Datum und Dauer.',
+                      titel: l10n.trainingKeineEinheitenTitel,
+                      text: l10n.trainingKeineEinheitenText,
                     ),
                   for (final s in liste.take(20)) ...[
                     Card(
@@ -130,14 +131,14 @@ class TrainingScreen extends ConsumerWidget {
                         title: Text(s.name),
                         subtitle: Text(
                           '${s.startedAt.day}.${s.startedAt.month}.${s.startedAt.year}'
-                          '${s.endedAt != null ? ' · ${dauerText(s.endedAt!.difference(s.startedAt).inSeconds)}' : ' · läuft'}',
+                          '${s.endedAt != null ? ' · ${dauerText(s.endedAt!.difference(s.startedAt).inSeconds)}' : l10n.trainingLaeuftAnhang}',
                         ),
                         trailing: Tooltip(
                           message: !konto
-                              ? 'Lokal gespeichert'
+                              ? l10n.trainingLokalGespeichert
                               : s.synced
-                              ? 'Mit dem VRTX-Konto synchronisiert'
-                              : 'Synchronisation ausstehend',
+                              ? l10n.trainingSynchronisiert
+                              : l10n.trainingSyncAusstehend,
                           child: Icon(
                             !konto
                                 ? Icons.phone_iphone
@@ -154,9 +155,9 @@ class TrainingScreen extends ConsumerWidget {
                 ],
               ),
               loading: () => const SizedBox.shrink(),
-              error: (e, _) => const VrtxStatusBand(
+              error: (e, _) => VrtxStatusBand(
                 art: VrtxStatusArt.fehler,
-                text: 'Die Daten konnten nicht geladen werden. Bitte öffne den Bereich erneut.',
+                text: l10n.trainingDatenLadefehler,
               ),
             ),
           ],
@@ -166,27 +167,26 @@ class TrainingScreen extends ConsumerWidget {
   }
 
   Future<void> _planDialog(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
     final controller = TextEditingController();
     final db = ref.read(dbProvider);
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => VrtxAlertDialog(
-        title: const Text('Neuer Trainingsplan'),
+        title: Text(l10n.trainingNeuerPlan),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'Name, z. B. Push/Pull/Beine',
-          ),
+          decoration: InputDecoration(hintText: l10n.trainingPlanNameHinweis),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Abbrechen'),
+            child: Text(l10n.trainingAbbrechen),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('Anlegen'),
+            child: Text(l10n.trainingAnlegen),
           ),
         ],
       ),
@@ -222,6 +222,7 @@ class _PlanKarte extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     return Card(
       child: Padding(
@@ -263,7 +264,7 @@ class _PlanKarte extends StatelessWidget {
             ),
             if (plan.tage.isEmpty)
               Text(
-                'Noch keine Tage. Bearbeiten zum Hinzufügen.',
+                l10n.trainingKeineTage,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
           ],
@@ -279,14 +280,15 @@ class PopupMenuEntryHelper {
     VoidCallback onEdit,
     VoidCallback onDelete,
   ) {
+    final l10n = AppLocalizations.of(context);
     return PopupMenuButton<String>(
       onSelected: (wert) {
         if (wert == 'edit') onEdit();
         if (wert == 'loeschen') onDelete();
       },
-      itemBuilder: (_) => const [
-        PopupMenuItem(value: 'edit', child: Text('Bearbeiten')),
-        PopupMenuItem(value: 'loeschen', child: Text('Löschen')),
+      itemBuilder: (_) => [
+        PopupMenuItem(value: 'edit', child: Text(l10n.trainingBearbeiten)),
+        PopupMenuItem(value: 'loeschen', child: Text(l10n.trainingLoeschen)),
       ],
     );
   }
@@ -314,6 +316,7 @@ class _PlanEditorScreenState extends ConsumerState<PlanEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final tage = ref.watch(_tageProvider(_planId));
     return Scaffold(
       appBar: AppBar(
@@ -328,22 +331,23 @@ class _PlanEditorScreenState extends ConsumerState<PlanEditorScreen> {
             FilledButton.tonalIcon(
               onPressed: () => _tagHinzu(context),
               icon: const Icon(Icons.add),
-              label: const Text('Wochentag hinzufügen'),
+              label: Text(l10n.trainingWochentagHinzufuegen),
             ),
           ],
         ),
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Fehler: $e')),
+        error: (e, _) => Center(child: Text(l10n.trainingFehlerMit('$e'))),
       ),
     );
   }
 
   Future<void> _tagHinzu(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
     final db = ref.read(dbProvider);
     int? wochentag = await showDialog<int>(
       context: context,
       builder: (ctx) => VrtxAlertDialog(
-        title: const Text('Welcher Wochentag?'),
+        title: Text(l10n.trainingWelcherWochentag),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -358,7 +362,7 @@ class _PlanEditorScreenState extends ConsumerState<PlanEditorScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Abbrechen'),
+            child: Text(l10n.trainingAbbrechen),
           ),
         ],
       ),
@@ -389,6 +393,7 @@ class _TagKarte extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, ref) {
+    final l10n = AppLocalizations.of(context);
     final uebungen = ref.watch(_uebungenProvider(tag.id));
     return Card(
       child: Padding(
@@ -408,27 +413,31 @@ class _TagKarte extends ConsumerWidget {
                 ),
                 IconButton(
                   icon: const Icon(Icons.edit_outlined, size: 20),
-                  tooltip: 'Tag benennen',
+                  tooltip: l10n.trainingTagBenennen,
                   onPressed: () async {
                     final c = TextEditingController(text: tag.label ?? '');
                     final text = await showDialog<String>(
                       context: context,
                       builder: (ctx) => VrtxAlertDialog(
-                        title: Text('${wochentage[tag.weekday - 1]} benennen'),
+                        title: Text(
+                          l10n.trainingTagBenennenTitel(
+                            wochentage[tag.weekday - 1],
+                          ),
+                        ),
                         content: TextField(
                           controller: c,
-                          decoration: const InputDecoration(
-                            hintText: 'z. B. Push',
+                          decoration: InputDecoration(
+                            hintText: l10n.trainingTagNameHinweis,
                           ),
                         ),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.pop(ctx),
-                            child: const Text('Abbrechen'),
+                            child: Text(l10n.trainingAbbrechen),
                           ),
                           FilledButton(
                             onPressed: () => Navigator.pop(ctx, c.text.trim()),
-                            child: const Text('Speichern'),
+                            child: Text(l10n.trainingSpeichern),
                           ),
                         ],
                       ),
@@ -447,7 +456,7 @@ class _TagKarte extends ConsumerWidget {
                 ),
                 IconButton(
                   icon: const Icon(Icons.delete_outline, size: 20),
-                  tooltip: 'Tag löschen',
+                  tooltip: l10n.trainingTagLoeschen,
                   onPressed: () async {
                     final db = ref.read(dbProvider);
                     await (db.delete(
@@ -469,9 +478,11 @@ class _TagKarte extends ConsumerWidget {
                       contentPadding: EdgeInsets.zero,
                       title: Text(u.name),
                       subtitle: Text(
-                        '${u.sets} x ${u.reps}'
-                        '${u.weightKg != null ? ' · ${u.weightKg} kg' : ''}'
-                        ' · Pause ${u.restSec}s',
+                        l10n.trainingSaetzeWdh(u.sets, u.reps) +
+                            (u.weightKg != null
+                                ? ' · ${l10n.trainingGewichtKg('${u.weightKg}')}'
+                                : '') +
+                            l10n.trainingPauseAnhang(u.restSec),
                       ),
                       trailing: IconButton(
                         icon: const Icon(Icons.close, size: 18),
@@ -486,15 +497,15 @@ class _TagKarte extends ConsumerWidget {
                 ],
               ),
               loading: () => const SizedBox.shrink(),
-              error: (e, _) => const VrtxStatusBand(
+              error: (e, _) => VrtxStatusBand(
                 art: VrtxStatusArt.fehler,
-                text: 'Die Daten konnten nicht geladen werden. Bitte öffne den Bereich erneut.',
+                text: l10n.trainingDatenLadefehler,
               ),
             ),
             TextButton.icon(
               onPressed: () => _uebungHinzu(context, ref, tag.id),
               icon: const Icon(Icons.add, size: 18),
-              label: const Text('Übung hinzufügen'),
+              label: Text(l10n.trainingUebungHinzufuegen),
             ),
           ],
         ),
@@ -507,6 +518,7 @@ class _TagKarte extends ConsumerWidget {
     WidgetRef ref,
     int dayId,
   ) async {
+    final l10n = AppLocalizations.of(context);
     final name = TextEditingController();
     final saetze = TextEditingController(text: '3');
     final wdhs = TextEditingController(text: '10');
@@ -516,14 +528,14 @@ class _TagKarte extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => VrtxAlertDialog(
-        title: const Text('Übung hinzufügen'),
+        title: Text(l10n.trainingUebungHinzufuegen),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: name,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Übung'),
+              decoration: InputDecoration(labelText: l10n.trainingUebung),
             ),
             const SizedBox(height: 8),
             Row(
@@ -532,7 +544,7 @@ class _TagKarte extends ConsumerWidget {
                   child: TextField(
                     controller: saetze,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Sätze'),
+                    decoration: InputDecoration(labelText: l10n.trainingSaetze),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -540,7 +552,7 @@ class _TagKarte extends ConsumerWidget {
                   child: TextField(
                     controller: wdhs,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Wdh.'),
+                    decoration: InputDecoration(labelText: l10n.trainingWdh),
                   ),
                 ),
               ],
@@ -554,8 +566,8 @@ class _TagKarte extends ConsumerWidget {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    decoration: const InputDecoration(
-                      labelText: 'kg (optional)',
+                    decoration: InputDecoration(
+                      labelText: l10n.trainingKgOptional,
                     ),
                   ),
                 ),
@@ -564,7 +576,7 @@ class _TagKarte extends ConsumerWidget {
                   child: TextField(
                     controller: pause,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Pause s'),
+                    decoration: InputDecoration(labelText: l10n.trainingPauseS),
                   ),
                 ),
               ],
@@ -574,11 +586,11 @@ class _TagKarte extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Abbrechen'),
+            child: Text(l10n.trainingAbbrechen),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hinzufügen'),
+            child: Text(l10n.trainingHinzufuegen),
           ),
         ],
       ),

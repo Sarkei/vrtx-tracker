@@ -48,6 +48,7 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final tage = ref.watch(tagebuchProvider(ymd(_datum)));
     final einst = ref.watch(einstellungenProvider);
     final gesundheit = ref.watch(gesundheitHeuteProvider);
@@ -105,7 +106,7 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
           children: [
             VrtxSeitenKopf(
               titel: AppLocalizations.of(context).navErnaehrung,
-              beschreibung: 'Tagebuch mit zentraler Erfassung, Mahlzeiten und Nährwerten. Alle Kernfunktionen arbeiten lokal.',
+              beschreibung: l10n.ernaehrungTagebuchBeschreibung,
               aktion: const EinstellungenAction(),
             ),
             Card(
@@ -177,12 +178,12 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Tagesübersicht',
+                            l10n.ernaehrungTagesuebersicht,
                             style: Theme.of(context).textTheme.labelLarge,
                           ),
                         ),
                         Text(
-                          '${gegessen.round()} / ${ziel.round()} kcal',
+                          l10n.ernaehrungKcalIstZiel(gegessen.round(), ziel.round()),
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
@@ -196,7 +197,13 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        'Essensbudget: ${budget.abs().round()} kcal ${budget >= 0 ? 'übrig' : 'über Ziel'}',
+                        budget >= 0
+                              ? l10n.ernaehrungEssensbudgetUebrig(
+                                  budget.abs().round(),
+                                )
+                              : l10n.ernaehrungEssensbudgetUeberZiel(
+                                  budget.abs().round(),
+                                ),
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
                       const SizedBox(height: 8),
@@ -215,7 +222,7 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        '${gegessen.round()} von ${ziel.round()} kcal erfasst',
+                        l10n.ernaehrungKcalErfasst(gegessen.round(), ziel.round()),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ] else
@@ -228,7 +235,12 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                       ),
                     const SizedBox(height: 12),
                     Text(
-                      'Ist-Gesamtverbrauch und Essensbudget sind getrennt. Zielbudget ${kalorienModell.zielBudgetKcal.round()} kcal: Basis ${kalorienModell.basisBudgetKcal.round()} kcal, Offset ${kalorienModell.zielOffsetKcal >= 0 ? '+' : ''}${kalorienModell.zielOffsetKcal} kcal. Quelle: ${kalorienModell.quelle}.',
+                      l10n.ernaehrungBudgetErklaerung(
+                        kalorienModell.zielBudgetKcal.round(),
+                        kalorienModell.basisBudgetKcal.round(),
+                        '${kalorienModell.zielOffsetKcal >= 0 ? '+' : ''}${kalorienModell.zielOffsetKcal}',
+                        kalorienModell.quelle,
+                      ),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 8),
@@ -236,17 +248,17 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                       datenStand: kalorienModell.datenStand,
                       jetzt: clock.now(),
                       quelle: kalorienModell.quelle,
-                      fehlendText: 'Kein Garmin-Tageswert für diesen Tag',
+                      fehlendText: l10n.ernaehrungKeinGarminTageswert,
                     ),
                     const SizedBox(height: 16),
                     _MakroZeile(
-                      label: 'Eiweiß',
+                      label: l10n.ernaehrungEiweiss,
                       ist: eiweiss,
                       ziel: ziele.eiweissG.toDouble(),
                       farbe: Theme.of(context).colorScheme.primary,
                     ),
                     _MakroZeile(
-                      label: 'Kohlenhydrate',
+                      label: l10n.ernaehrungKohlenhydrate,
                       ist: kh,
                       ziel: ziele.kohlenhydrateG.toDouble(),
                       farbe: Theme.of(context).brightness == Brightness.dark
@@ -254,7 +266,7 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                           : const Color(0xFF9A6A00),
                     ),
                     _MakroZeile(
-                      label: 'Fett',
+                      label: l10n.ernaehrungFett,
                       ist: fett,
                       ziel: ziele.fettG.toDouble(),
                       farbe: Theme.of(context).brightness == Brightness.dark
@@ -263,12 +275,19 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Ballaststoffe ${ballaststoffe.round()} g · Zucker ${zucker.round()} g · Salz ${salz.toStringAsFixed(1)} g',
+                      l10n.ernaehrungMikroZeile(ballaststoffe.round(), zucker.round(), salz.toStringAsFixed(1)),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Stil: ${einst.makroStyle.name}${einst.makroStyle.tagabhaengig ? (trainingstag ? ', Trainingstag' : ', Ruhetag') : ''}. Ziele aus Kalorienziel, Körpergewicht und Stil.',
+                      l10n.ernaehrungStilZeile(
+                        einst.makroStyle.name,
+                        einst.makroStyle.tagabhaengig
+                            ? (trainingstag
+                                  ? l10n.ernaehrungStilTrainingstag
+                                  : l10n.ernaehrungStilRuhetag)
+                            : '',
+                      ),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
@@ -278,9 +297,9 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
             const SizedBox(height: 16),
             MahlzeitenVorlagenBereich(datum: _datum),
             TagesvorlagenBereich(datum: _datum, eintraege: eintraege),
-            const VrtxAbschnitt(
-              'Mahlzeiten',
-              beschreibung: 'Eintrag antippen zum Bearbeiten oder Verschieben. Über das Lesezeichen speicherst du die Mahlzeit als Vorlage.',
+            VrtxAbschnitt(
+              l10n.ernaehrungMahlzeiten,
+              beschreibung: l10n.ernaehrungMahlzeitenBeschreibung,
             ),
             for (final mahlzeit in mahlzeiten) ...[
               _MahlzeitSektion(
@@ -324,7 +343,7 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) => VrtxBottomSheet(
           key: const Key('erfassen_zentral_sheet'),
-          titel: 'Essen erfassen',
+          titel: AppLocalizations.of(context).ernaehrungEssenErfassen,
           kopfExtra: Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -344,10 +363,8 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                   Icons.text_fields,
                   color: Theme.of(ctx).colorScheme.primary,
                 ),
-                title: const Text('Mahlzeit als Text beschreiben'),
-                subtitle: const Text(
-                  'Optionale KI-Schätzung, vor dem Speichern vollständig prüfen',
-                ),
+                title: Text(AppLocalizations.of(ctx).ernaehrungMahlzeitAlsTextBeschreiben),
+                subtitle: Text(AppLocalizations.of(ctx).ernaehrungKiSchaetzungPruefenHinweis),
                 onTap: () => Navigator.pop(ctx, 'text'),
               ),
               ListTile(
@@ -355,10 +372,8 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                   Icons.qr_code_scanner,
                   color: Theme.of(ctx).colorScheme.primary,
                 ),
-                title: const Text('Barcode scannen'),
-                subtitle: const Text(
-                  'Produkt per Strichcode über den Server erkennen',
-                ),
+                title: Text(AppLocalizations.of(ctx).ernaehrungBarcodeScannen),
+                subtitle: Text(AppLocalizations.of(ctx).ernaehrungBarcodeServerHinweis),
                 onTap: () => Navigator.pop(ctx, 'scan'),
               ),
               ListTile(
@@ -366,8 +381,8 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                   Icons.photo_camera,
                   color: Theme.of(ctx).colorScheme.primary,
                 ),
-                title: const Text('Foto vom Gericht'),
-                subtitle: const Text('KI-Schätzung über deinen VRTX-Server'),
+                title: Text(AppLocalizations.of(ctx).ernaehrungFotoVomGericht),
+                subtitle: Text(AppLocalizations.of(ctx).ernaehrungKiSchaetzungServerHinweis),
                 onTap: () => Navigator.pop(ctx, 'foto'),
               ),
             ],
@@ -376,11 +391,11 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                 Icons.search,
                 color: Theme.of(ctx).colorScheme.primary,
               ),
-              title: const Text('Suchen oder manuell'),
+              title: Text(AppLocalizations.of(ctx).ernaehrungSuchenOderManuell),
               subtitle: Text(
                 ref.read(einstellungenProvider).authModus.istKonto
-                    ? 'Lokale und Online-Lebensmittel, eigene Einträge'
-                    : 'Lokale Suche und manuelle Eingabe, ohne Server',
+                    ? AppLocalizations.of(ctx).ernaehrungSucheOnlineHinweis
+                    : AppLocalizations.of(ctx).ernaehrungSucheOfflineHinweis,
               ),
               onTap: () => Navigator.pop(ctx, 'suche'),
             ),
@@ -415,10 +430,8 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                 Icons.text_fields,
                 color: Theme.of(ctx).colorScheme.primary,
               ),
-              title: const Text('Mahlzeit als Text beschreiben'),
-              subtitle: const Text(
-                'Optionale KI-Schätzung, vor dem Speichern vollständig prüfen',
-              ),
+              title: Text(AppLocalizations.of(ctx).ernaehrungMahlzeitAlsTextBeschreiben),
+              subtitle: Text(AppLocalizations.of(ctx).ernaehrungKiSchaetzungPruefenHinweis),
               onTap: () => Navigator.pop(ctx, 'text'),
             ),
             ListTile(
@@ -426,10 +439,8 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                 Icons.qr_code_scanner,
                 color: Theme.of(ctx).colorScheme.primary,
               ),
-              title: const Text('Barcode scannen'),
-              subtitle: const Text(
-                'Produkt per Strichcode über den Server erkennen',
-              ),
+              title: Text(AppLocalizations.of(ctx).ernaehrungBarcodeScannen),
+              subtitle: Text(AppLocalizations.of(ctx).ernaehrungBarcodeServerHinweis),
               onTap: () => Navigator.pop(ctx, 'scan'),
             ),
             ListTile(
@@ -437,8 +448,8 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                 Icons.photo_camera,
                 color: Theme.of(ctx).colorScheme.primary,
               ),
-              title: const Text('Foto vom Gericht'),
-              subtitle: const Text('KI-Schätzung über deinen VRTX-Server'),
+              title: Text(AppLocalizations.of(ctx).ernaehrungFotoVomGericht),
+              subtitle: Text(AppLocalizations.of(ctx).ernaehrungKiSchaetzungServerHinweis),
               onTap: () => Navigator.pop(ctx, 'foto'),
             ),
           ],
@@ -447,11 +458,11 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
               Icons.search,
               color: Theme.of(ctx).colorScheme.primary,
             ),
-            title: const Text('Suchen oder manuell'),
+            title: Text(AppLocalizations.of(ctx).ernaehrungSuchenOderManuell),
             subtitle: Text(
               mitServer
-                  ? 'Lokale und Online-Lebensmittel, eigene Einträge'
-                  : 'Lokale Suche und manuelle Eingabe, ohne Server',
+                  ? AppLocalizations.of(ctx).ernaehrungSucheOnlineHinweis
+                  : AppLocalizations.of(ctx).ernaehrungSucheOfflineHinweis,
             ),
             onTap: () => Navigator.pop(ctx, 'suche'),
           ),
@@ -487,6 +498,7 @@ class _MahlzeitSektion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final kcal = eintraege.fold<double>(0, (s, e) => s + e.kcal);
     final name = mahlzeitNamen[mahlzeit] ?? mahlzeit;
     return Card(
@@ -505,12 +517,12 @@ class _MahlzeitSektion extends StatelessWidget {
                 ),
                 if (kcal > 0) Text('${kcal.round()} kcal'),
                 IconButton(
-                  tooltip: 'Mahlzeit als Vorlage speichern',
+                  tooltip: l10n.ernaehrungAlsVorlageSpeichern,
                   onPressed: onSaveTemplate,
                   icon: const Icon(Icons.bookmark_add_outlined),
                 ),
                 IconButton(
-                  tooltip: '$name hinzufügen',
+                  tooltip: l10n.ernaehrungMahlzeitHinzufuegen(name),
                   onPressed: onAdd,
                   icon: const Icon(Icons.add_circle_outline),
                 ),
@@ -520,7 +532,7 @@ class _MahlzeitSektion extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(
-                  'Noch keine Einträge.',
+                  l10n.ernaehrungNochKeineEintraege,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
@@ -531,19 +543,39 @@ class _MahlzeitSektion extends StatelessWidget {
                 onTap: () => onEdit(e),
                 title: Text(e.name),
                 subtitle: Text(
-                  '${e.kcal.round()} kcal${e.gramm != null ? ' · ${e.gramm!.toStringAsFixed(0)} g' : ''}\nE ${_wert(e.eiweiss)} g · KH ${_wert(e.kohlenhydrate)} g · F ${_wert(e.fett)} g · Ballaststoffe ${_wert(e.ballaststoffe)} g · Zucker ${_wert(e.zucker)} g · Salz ${_wert(e.salz)} g\n${ernaehrungQuellenLabel(e.quelle)}${e.kiKonfidenz != null ? ' · Konfidenz ${(e.kiKonfidenz! * 100).round()} %' : ''}${e.rezeptClientId != null ? ' · Rezept' : ''}',
+                  l10n.ernaehrungEintragDetails(
+                    e.kcal.round(),
+                    e.gramm != null
+                        ? l10n.ernaehrungGrammAnhang(
+                            e.gramm!.toStringAsFixed(0),
+                          )
+                        : '',
+                    _wert(e.eiweiss),
+                    _wert(e.kohlenhydrate),
+                    _wert(e.fett),
+                    _wert(e.ballaststoffe),
+                    _wert(e.zucker),
+                    _wert(e.salz),
+                    ernaehrungQuellenLabel(e.quelle),
+                    e.kiKonfidenz != null
+                        ? l10n.ernaehrungKonfidenzAnhang(
+                            (e.kiKonfidenz! * 100).round(),
+                          )
+                        : '',
+                    e.rezeptClientId != null ? l10n.ernaehrungRezeptAnhang : '',
+                  ),
                 ),
                 isThreeLine: true,
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      tooltip: '${e.name} bearbeiten oder verschieben',
+                      tooltip: l10n.ernaehrungEintragBearbeitenVerschieben(e.name),
                       icon: const Icon(Icons.edit_outlined, size: 20),
                       onPressed: () => onEdit(e),
                     ),
                     IconButton(
-                      tooltip: '${e.name} löschen',
+                      tooltip: l10n.ernaehrungEintragLoeschenTooltip(e.name),
                       icon: const Icon(Icons.delete_outline, size: 20),
                       onPressed: () => onDelete(e),
                     ),
@@ -584,7 +616,7 @@ class _MakroZeile extends StatelessWidget {
             children: [
               Expanded(child: Text(label)),
               Text(
-                '${ist.round()} / ${ziel.round()} g',
+                AppLocalizations.of(context).ernaehrungGrammIstZiel(ist.round(), ziel.round()),
                 style: Theme.of(context).textTheme.bodyMedium
                     ?.copyWith(fontWeight: FontWeight.w600),
               ),
@@ -621,6 +653,7 @@ class _KalorienRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final fortschritt = KalorienBudget(ziel: ziel, gegessen: gegessen).anteil;
     final ueber = budget < 0;
@@ -647,14 +680,14 @@ class _KalorienRing extends StatelessWidget {
                     ?.copyWith(fontWeight: FontWeight.w700),
               ),
               Text(
-                ueber ? 'kcal über Ziel' : 'kcal übrig',
+                ueber ? l10n.ernaehrungKcalUeberZiel : l10n.ernaehrungKcalUebrig,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: ueber ? scheme.error : scheme.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
-                'von ${ziel.round()} kcal Ziel',
+                l10n.ernaehrungVonZielKcal(ziel.round()),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],

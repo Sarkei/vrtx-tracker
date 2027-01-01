@@ -948,5 +948,981 @@
   "trainingSchrittUeberspringen": "Skip step",
   "trainingDanach": "Up next",
   "trainingAnsageWiederholen": "Repeat announcement",
-  "trainingAnsageHinweis": "The announcement includes the current and next exercise, weight, reps and rest periods. The available German system voice must be checked on the device."
+  "trainingAnsageHinweis": "The announcement includes the current and next exercise, weight, reps and rest periods. The available German system voice must be checked on the device.",
+  "onboardingSchrittProfil": "Your profile",
+  "onboardingSchrittTraining": "Your training",
+  "onboardingSchrittKoerper": "Your body",
+  "onboardingSchrittErnaehrung": "Your nutrition",
+  "onboardingSchrittStart": "Your start",
+  "onboardingFehlerHauptziel": "Please choose your main goal.",
+  "onboardingFehlerTrainingserfahrung": "Please choose your training experience.",
+  "onboardingFehlerTrainingstage": "Please choose your training days per week.",
+  "onboardingFehlerGeschlecht": "Please choose the sex used for the calorie formula.",
+  "onboardingFehlerKalorienzielBereich": "The calorie goal must be between 1200 and 6000 kcal.",
+  "onboardingFehlerVorherigeSchritte": "Please check your entries in the previous steps.",
+  "onboardingFehlerAlleSchritte": "Please check your entries in all steps.",
+  "onboardingFehlerSpeichern": "The profile could not be saved. Please try again.",
+  "onboardingAnmeldungWechseln": "Switch sign-in",
+  "onboardingWechseln": "Switch",
+  "onboardingZurueck": "Back",
+  "onboardingVrtxStarten": "Start VRTX",
+  "onboardingGarminVorschlagBestaetigen": "Suggestion from Garmin. Please confirm or change it.",
+  "onboardingGarminVorschlagName": "Garmin suggested: {vorschlag}. Your entry will be used.",
+  "@onboardingGarminVorschlagName": {
+    "placeholders": {
+      "vorschlag": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingGarminWiegung": "Garmin weighing",
+  "onboardingGarminWiegungVom": "Garmin weighing on {datum}",
+  "@onboardingGarminWiegungVom": {
+    "placeholders": {
+      "datum": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingGarminGewichtBestaetigen": "{quelle}: {gewicht} kg. Please confirm or change it.",
+  "@onboardingGarminGewichtBestaetigen": {
+    "placeholders": {
+      "quelle": {
+        "type": "String"
+      },
+      "gewicht": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingGarminGewichtEigenerEintrag": "{quelle}: {gewicht} kg. Your entry will be used.",
+  "@onboardingGarminGewichtEigenerEintrag": {
+    "placeholders": {
+      "quelle": {
+        "type": "String"
+      },
+      "gewicht": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingGarminGroesseVorschlag": "Garmin suggested {groesse} cm. Your entry will be used.",
+  "@onboardingGarminGroesseVorschlag": {
+    "placeholders": {
+      "groesse": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingGarminAlterBestaetigen": "Suggestion from Garmin (date of birth {datum}). Please confirm or change it.",
+  "@onboardingGarminAlterBestaetigen": {
+    "placeholders": {
+      "datum": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingGarminAlterVorschlag": "Garmin suggested {alter} years. Your entry will be used.",
+  "@onboardingGarminAlterVorschlag": {
+    "placeholders": {
+      "alter": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingErnaehrungFrage": "How do you want to eat?",
+  "onboardingErnaehrungBeschreibung": "The style sets your daily goals for protein, carbohydrates and fat. Carb cycling distinguishes training and rest days. Everything can be changed later.",
+  "onboardingNameFrage": "What should we call you?",
+  "onboardingNameBeschreibung": "Your name and goal personalize the home screen and daily overview.",
+  "onboardingGarminTeilweiseFehler": "Some Garmin profile data could not be loaded. Your login remains active. Existing suggestions are editable; please fill in the missing details.",
+  "onboardingGarminFehler": "The Garmin profile data could not be loaded. Your login remains active. Please enter the details yourself or sign in again.",
+  "onboardingGarminVorschlaegeVorhanden": "Existing Garmin values are editable suggestions. Please check and confirm them.",
+  "onboardingGarminKeineWerte": "Garmin did not provide any usable profile values. Please enter your details yourself.",
+  "onboardingAnzeigename": "Display name",
+  "onboardingNameBeispiel": "For example Tim",
+  "onboardingHauptzielFrage": "What is your main goal?",
+  "onboardingTrainingFrage": "What does your training look like?",
+  "onboardingTrainingBeschreibung": "These details control the calorie suggestion and later training planning.",
+  "onboardingDeineErfahrung": "Your experience",
+  "onboardingTrainingstageProWoche": "Training days per week",
+  "onboardingEinTag": "1 day",
+  "onboardingTageAnzahl": "{anzahl} days",
+  "@onboardingTageAnzahl": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingTrainingstageHinweisLeer": "Please choose the days you can realistically plan for.",
+  "onboardingTrainingstageHinweisNull": "You are starting without fixed training days. You can log a workout at any time.",
+  "onboardingTrainingstageHinweis": "You can change this plan later in the settings.",
+  "onboardingAusgangsdaten": "Your starting data",
+  "onboardingAusgangsdatenBeschreibung": "The details are only used for calorie and progress calculations. They are not a medical diagnosis.",
+  "onboardingGarminGroesseAlterHinweis": "Height and age are editable suggestions from Garmin. Sex is not transferred; please choose it yourself.",
+  "onboardingGarminGroesseAlterFehlt": "Height, age and sex are not reliably transferred from Garmin here. Please complete and confirm all details.",
+  "onboardingEinheitKg": "kg",
+  "onboardingGroesse": "Height",
+  "onboardingEinheitCm": "cm",
+  "onboardingAlter": "Age",
+  "onboardingEinheitJahre": "years",
+  "onboardingGeschlechtFormel": "Sex for the calorie formula",
+  "onboardingGeschlechtDiversHinweis": "For diverse, the average of the two formula constants is used.",
+  "onboardingBereit": "Your VRTX is ready",
+  "onboardingPruefeAngaben": "Please check your entries in all previous steps.",
+  "onboardingProfilLokal": "Your profile is stored locally on this device. A server is not required.",
+  "onboardingProfilSynchronisiert": "Your profile is stored locally and then synced with your VRTX account.",
+  "onboardingZiel": "Goal",
+  "onboardingProWoche": "{anzahl} per week",
+  "@onboardingProWoche": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingNutzungsart": "Usage type",
+  "onboardingTaeglichesKalorienziel": "Daily calorie goal",
+  "onboardingEinheitKcal": "kcal",
+  "onboardingKalorienGemessen": "Based on your measured Garmin expenditure (avg. {verbrauch} kcal), adjusted for your goal. You can change the value.",
+  "@onboardingKalorienGemessen": {
+    "placeholders": {
+      "verbrauch": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingKalorienVorschlagHinweis": "Suggestion based on Mifflin-St Jeor and your activity level. You can change it.",
+  "anmeldungFehlerGarminDaten": "Please enter your Garmin email and password.",
+  "anmeldungMfaStartFehler": "The verification code could not be started.",
+  "anmeldungGarminAbgelehnt": "The Garmin sign-in was rejected.",
+  "anmeldungFehlerMfaCode": "Please enter the verification code from Garmin.",
+  "anmeldungMfaAbgelehnt": "The verification code was rejected.",
+  "anmeldungFehlerEmail": "Please enter a valid email address.",
+  "anmeldungFehlerPasswortLaenge": "The password must be at least 8 characters long.",
+  "anmeldungFehlerAllgemein": "The action could not be completed. Please try again.",
+  "anmeldungBestaetigenTitel": "Confirm sign-in",
+  "anmeldungSlogan": "Your training. Your data.",
+  "anmeldungMfaBeschreibung": "Garmin requires an additional verification code. The code is only used for this sign-in.",
+  "anmeldungGarminBeschreibung": "Sign in with your Garmin account to sync health data. You will then set up your personal profile.",
+  "anmeldungGarminEmail": "Garmin email",
+  "anmeldungGarminPasswort": "Garmin password",
+  "anmeldungPasswortVerbergen": "Hide password",
+  "anmeldungPasswortAnzeigen": "Show password",
+  "anmeldungBestaetigungscode": "Verification code",
+  "anmeldungMitGarmin": "Sign in with Garmin",
+  "anmeldungNeuStarten": "Restart sign-in",
+  "anmeldungOder": "or",
+  "anmeldungOhneGarmin": "Continue without Garmin",
+  "anmeldungOhneGarminHinweis": "Without Garmin, you can log training, cardio, nutrition, weight and water entirely locally.",
+  "anmeldungNutzungsartFrage": "How do you want to use VRTX?",
+  "anmeldungNutzungsartBeschreibung": "Both options include the full onboarding and all local training features.",
+  "anmeldungMitKonto": "With a VRTX account",
+  "anmeldungMitKontoBeschreibung": "Email and password, profile sync and backup on your VRTX server. Garmin can be connected later.",
+  "anmeldungKontoVerwenden": "Use a VRTX account",
+  "anmeldungNurGeraet": "Only on this device",
+  "anmeldungNurGeraetBeschreibung": "No account or server needed. Your data stays in this device's local database. Signing in with an account later will not overwrite it.",
+  "anmeldungLokalFortfahren": "Continue locally",
+  "anmeldungZurueckGarmin": "Back to Garmin sign-in",
+  "anmeldungKontoErstellenTitel": "Create a VRTX account",
+  "anmeldungKontoAnmeldenTitel": "Sign in with a VRTX account",
+  "anmeldungKontoBeschreibung": "Your account syncs your profile and backups. Garmin is not required for this.",
+  "anmeldungAnmelden": "Sign in",
+  "anmeldungRegistrieren": "Register",
+  "anmeldungServer": "VRTX server",
+  "anmeldungServerHinweis": "Address of your own backend, not the Garmin address.",
+  "anmeldungKontoErstellen": "Create account",
+  "anmeldungAndereNutzungsart": "Choose a different usage type",
+  "ernaehrungTagebuchBeschreibung": "Diary with central logging, meals and nutritional values. All core functions work locally.",
+  "ernaehrungTagesuebersicht": "Daily overview",
+  "ernaehrungKcalIstZiel": "{ist} / {ziel} kcal",
+  "ernaehrungEssensbudgetUebrig": "Food budget: {betrag} kcal left",
+  "ernaehrungEssensbudgetUeberZiel": "Food budget: {betrag} kcal over target",
+  "ernaehrungKcalErfasst": "{ist} of {ziel} kcal logged",
+  "ernaehrungBudgetErklaerung": "Actual total consumption and food budget are separate. Target budget {ziel} kcal: base {basis} kcal, offset {offset} kcal. Source: {quelle}.",
+  "ernaehrungKeinGarminTageswert": "No Garmin daily value for this day",
+  "ernaehrungEiweiss": "Protein",
+  "ernaehrungKohlenhydrate": "Carbohydrates",
+  "ernaehrungFett": "Fat",
+  "ernaehrungMikroZeile": "Fiber {ballaststoffe} g · Sugar {zucker} g · Salt {salz} g",
+  "ernaehrungStilZeile": "Style: {stil}{tag}. Targets based on calorie goal, body weight and style.",
+  "ernaehrungStilTrainingstag": ", training day",
+  "ernaehrungStilRuhetag": ", rest day",
+  "ernaehrungMahlzeiten": "Meals",
+  "ernaehrungMahlzeitenBeschreibung": "Tap an entry to edit or move it. Use the bookmark to save the meal as a template.",
+  "ernaehrungMahlzeitAlsTextBeschreiben": "Describe meal as text",
+  "ernaehrungKiSchaetzungPruefenHinweis": "Optional AI estimate, review fully before saving",
+  "ernaehrungBarcodeServerHinweis": "Detect product by barcode via the server",
+  "ernaehrungKiSchaetzungServerHinweis": "AI estimate via your VRTX server",
+  "ernaehrungSuchenOderManuell": "Search or manual",
+  "ernaehrungSucheOnlineHinweis": "Local and online foods, your own entries",
+  "ernaehrungSucheOfflineHinweis": "Local search and manual entry, no server",
+  "ernaehrungMahlzeitHinzufuegen": "Add {name}",
+  "ernaehrungNochKeineEintraege": "No entries yet.",
+  "ernaehrungGrammAnhang": " · {gramm} g",
+  "ernaehrungRezeptAnhang": " · Recipe",
+  "ernaehrungEintragDetails": "{kcal} kcal{gramm}\nP {eiweiss} g · C {kh} g · F {fett} g · Fiber {ballaststoffe} g · Sugar {zucker} g · Salt {salz} g\n{quelle}{konfidenz}{rezept}",
+  "ernaehrungEintragBearbeitenVerschieben": "Edit or move {name}",
+  "ernaehrungEintragLoeschenTooltip": "Delete {name}",
+  "ernaehrungGrammIstZiel": "{ist} / {ziel} g",
+  "ernaehrungKcalUeberZiel": "kcal over target",
+  "ernaehrungKcalUebrig": "kcal left",
+  "ernaehrungVonZielKcal": "of {ziel} kcal target",
+  "ernaehrungTagesvorlageGespeichert": "Day template “{name}” saved.",
+  "ernaehrungTagesvorlageSpeichernFehler": "The day template could not be saved. Your diary entries are unchanged. Please try again.",
+  "ernaehrungTagesvorlageAngewendet": "“{name}” added: {anzahl} new entries. Existing entries remained unchanged.",
+  "ernaehrungTagesvorlageAnwendenFehler": "The day template could not be applied. The operation was fully rolled back. Please try again.",
+  "ernaehrungTagesvorlageLoeschenFrage": "Delete day template?",
+  "ernaehrungTagesvorlageLoeschenText": "“{name}” will be removed. Diary entries already applied remain unchanged.",
+  "ernaehrungTagesvorlageGeloescht": "Day template deleted. Diary entries are kept.",
+  "ernaehrungTagesvorlageLoeschenFehler": "The day template could not be deleted. Please try again.",
+  "ernaehrungTagesvorlagen": "Day templates",
+  "ernaehrungTagesvorlagenBeschreibung": "Save all four meals. Applying adds new entries on the selected date and overwrites nothing.",
+  "ernaehrungTagesvorlagenVerarbeiten": "Day templates are being processed.",
+  "ernaehrungTagesvorlagenNichtGeladen": "Day templates could not be loaded. Please reopen the view.",
+  "ernaehrungNochKeineTagesvorlage": "No day template yet",
+  "ernaehrungTagesvorlageLeerText": "First add entries to at least one meal. Then you can save the whole day as a template.",
+  "ernaehrungTagesvorlageSpeicherText": "Save the {anzahl} entries of the selected day with all meals, portions and nutritional values.",
+  "ernaehrungTagAlsVorlageSpeichern": "Save day as template",
+  "ernaehrungAktuellenTagSpeichern": "Save current day",
+  "ernaehrungTagesvorlageEintraegeNoetig": "Entries on the selected day are required to save a new template.",
+  "ernaehrungEintraegeKcal": "{anzahl} entries · {kcal} kcal",
+  "ernaehrungNameDerTagesvorlage": "Name of the day template",
+  "ernaehrungTagesvorlageNameBeispiel": "e.g. Training day",
+  "@ernaehrungKcalIstZiel": {
+    "placeholders": {
+      "ist": {
+        "type": "int"
+      },
+      "ziel": {
+        "type": "int"
+      }
+    }
+  },
+  "@ernaehrungEssensbudgetUebrig": {
+    "placeholders": {
+      "betrag": {
+        "type": "int"
+      }
+    }
+  },
+  "@ernaehrungEssensbudgetUeberZiel": {
+    "placeholders": {
+      "betrag": {
+        "type": "int"
+      }
+    }
+  },
+  "@ernaehrungKcalErfasst": {
+    "placeholders": {
+      "ist": {
+        "type": "int"
+      },
+      "ziel": {
+        "type": "int"
+      }
+    }
+  },
+  "@ernaehrungBudgetErklaerung": {
+    "placeholders": {
+      "ziel": {
+        "type": "int"
+      },
+      "basis": {
+        "type": "int"
+      },
+      "offset": {
+        "type": "String"
+      },
+      "quelle": {
+        "type": "String"
+      }
+    }
+  },
+  "@ernaehrungMikroZeile": {
+    "placeholders": {
+      "ballaststoffe": {
+        "type": "int"
+      },
+      "zucker": {
+        "type": "int"
+      },
+      "salz": {
+        "type": "String"
+      }
+    }
+  },
+  "@ernaehrungStilZeile": {
+    "placeholders": {
+      "stil": {
+        "type": "String"
+      },
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "@ernaehrungMahlzeitHinzufuegen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@ernaehrungGrammAnhang": {
+    "placeholders": {
+      "gramm": {
+        "type": "String"
+      }
+    }
+  },
+  "@ernaehrungEintragDetails": {
+    "placeholders": {
+      "kcal": {
+        "type": "int"
+      },
+      "gramm": {
+        "type": "String"
+      },
+      "eiweiss": {
+        "type": "String"
+      },
+      "kh": {
+        "type": "String"
+      },
+      "fett": {
+        "type": "String"
+      },
+      "ballaststoffe": {
+        "type": "String"
+      },
+      "zucker": {
+        "type": "String"
+      },
+      "salz": {
+        "type": "String"
+      },
+      "quelle": {
+        "type": "String"
+      },
+      "konfidenz": {
+        "type": "String"
+      },
+      "rezept": {
+        "type": "String"
+      }
+    }
+  },
+  "@ernaehrungEintragBearbeitenVerschieben": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@ernaehrungEintragLoeschenTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@ernaehrungGrammIstZiel": {
+    "placeholders": {
+      "ist": {
+        "type": "int"
+      },
+      "ziel": {
+        "type": "int"
+      }
+    }
+  },
+  "@ernaehrungVonZielKcal": {
+    "placeholders": {
+      "ziel": {
+        "type": "int"
+      }
+    }
+  },
+  "@ernaehrungTagesvorlageGespeichert": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@ernaehrungTagesvorlageAngewendet": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "@ernaehrungTagesvorlageLoeschenText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@ernaehrungTagesvorlageSpeicherText": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "@ernaehrungEintraegeKcal": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      },
+      "kcal": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingPlanNeuTooltip": "Create a new training plan",
+  "trainingStartBeschreibung": "Plan your week and start a session. All plans and history work locally.",
+  "trainingPlaeneTitel": "Training plans",
+  "trainingKeinPlanTitel": "No training plan yet",
+  "trainingKeinPlanText": "Create a plan, for example push/pull/legs, and spread the sessions across your weekdays.",
+  "trainingErstenPlanAnlegen": "Create your first plan",
+  "trainingPlanLoeschenFrage": "Delete training plan?",
+  "trainingPlanLoeschenText": "“{name}” and its plan days will be deleted. Completed sessions will be kept.",
+  "@trainingPlanLoeschenText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingLoeschen": "Delete",
+  "trainingDatenLadefehler": "The data could not be loaded. Please open this section again.",
+  "trainingVerlauf": "History",
+  "trainingKeineEinheitenTitel": "No completed sessions yet",
+  "trainingKeineEinheitenText": "Start a planned training session above. Once completed, it will appear here with date and duration.",
+  "trainingLaeuftAnhang": " · running",
+  "trainingLokalGespeichert": "Saved locally",
+  "trainingSynchronisiert": "Synced with your VRTX account",
+  "trainingSyncAusstehend": "Sync pending",
+  "trainingNeuerPlan": "New training plan",
+  "trainingPlanNameHinweis": "Name, e.g. push/pull/legs",
+  "trainingAnlegen": "Create",
+  "trainingKeineTage": "No days yet. Edit to add some.",
+  "trainingBearbeiten": "Edit",
+  "trainingWochentagHinzufuegen": "Add weekday",
+  "trainingFehlerMit": "Error: {fehler}",
+  "@trainingFehlerMit": {
+    "placeholders": {
+      "fehler": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingWelcherWochentag": "Which weekday?",
+  "trainingTagBenennen": "Name day",
+  "trainingTagBenennenTitel": "Name {tag}",
+  "@trainingTagBenennenTitel": {
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingTagNameHinweis": "e.g. Push",
+  "trainingTagLoeschen": "Delete day",
+  "trainingSaetzeWdh": "{saetze} x {wdh}",
+  "@trainingSaetzeWdh": {
+    "placeholders": {
+      "saetze": {
+        "type": "int"
+      },
+      "wdh": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingPauseAnhang": " · Rest {pause}s",
+  "@trainingPauseAnhang": {
+    "placeholders": {
+      "pause": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingUebung": "Exercise",
+  "trainingSaetze": "Sets",
+  "trainingKgOptional": "kg (optional)",
+  "trainingPauseS": "Rest s",
+  "trainingNeuerManuellerPlan": "New manual training plan",
+  "trainingPlanname": "Plan name",
+  "trainingPlanBeispielHinweis": "e.g. push/pull/legs",
+  "trainingVorlageLoeschenFrage": "Delete training template?",
+  "trainingVorlageLoeschenText": "“{name}” will be removed. Completed sessions will be kept.",
+  "@trainingVorlageLoeschenText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingHubBeschreibung": "Train freely, from a template, or with an adaptive weekly plan. Your active session stays saved.",
+  "trainingUrlaubsmodusAktiv": "Vacation mode active: Your training plan is paused and reminders are off. All data is preserved.",
+  "trainingAktiveEinheit": "Active session",
+  "trainingGestartetText": "Started at {zeit}. All sets recorded so far are saved.",
+  "@trainingGestartetText": {
+    "placeholders": {
+      "zeit": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingNaechsteEinheit": "Next session",
+  "trainingNaechsteEinheitText": "Start a free workout right away or choose a template or today's plan below.",
+  "trainingFreiesWorkout": "Free workout",
+  "trainingStartenKurz": "Start",
+  "trainingHeutigerPlantagText": "Today's plan day. Tapping Start opens the session.",
+  "trainingHeuteGeplant": "Planned for today",
+  "trainingHeuteGeplantText": "Your plan days for today's weekday.",
+  "trainingVerletzungen": "Injuries",
+  "trainingVerletzungenText": "Active injuries hide affected exercises when you start a session.",
+  "trainingDeineVorlagen": "Your templates",
+  "trainingVorlagenText": "Reusable workouts with sets, rep ranges and rest periods.",
+  "trainingVorlagenLadefehler": "Templates could not be loaded.",
+  "trainingKeineVorlageTitel": "No training template yet",
+  "trainingKeineVorlageText": "Create your own routine or generate a plan with ready-to-use templates.",
+  "trainingErsteVorlageErstellen": "Create your first template",
+  "trainingVorlageMeta": "{anzahl} exercises  ·  approx. {minuten} min",
+  "@trainingVorlageMeta": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      },
+      "minuten": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingVorlageStarten": "Start template",
+  "trainingWochenplaene": "Weekly plans",
+  "trainingWochenplaeneText": "Generated plans are adaptive. Manual plans remain freely editable.",
+  "trainingManuellerPlan": "Manual plan",
+  "trainingPlaeneLadefehler": "Plans could not be loaded.",
+  "trainingKeinWochenplanTitel": "No weekly plan yet",
+  "trainingKeinWochenplanText": "Generate an adaptive plan or create a manual plan with your own weekdays.",
+  "trainingErstenManuellenPlanAnlegen": "Create your first manual plan",
+  "trainingPlanAdaptivMeta": "Adaptive  ·  {tage} days",
+  "@trainingPlanAdaptivMeta": {
+    "placeholders": {
+      "tage": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingPlanTageMeta": "{tage} training days",
+  "@trainingPlanTageMeta": {
+    "placeholders": {
+      "tage": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingPlanBearbeiten": "Edit plan",
+  "trainingEinheitStartenTooltip": "Start session",
+  "trainingVerlaufText": "Completed sessions can be opened and edited afterwards.",
+  "trainingVerlaufLadefehler": "History could not be loaded.",
+  "trainingKeineAbgeschlosseneEinheit": "No completed session yet.",
+  "trainingVerlaufMeta": "{datum}  ·  {minuten} min",
+  "@trainingVerlaufMeta": {
+    "placeholders": {
+      "datum": {
+        "type": "String"
+      },
+      "minuten": {
+        "type": "int"
+      }
+    }
+  },
+  "cardioPlanLoeschenFehler": "The plan could not be deleted.",
+  "cardioPlanGeloescht": "“{name}” deleted.",
+  "@cardioPlanGeloescht": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cardioRueckgaengig": "Undo",
+  "cardioTitel": "Cardio",
+  "cardioStartBeschreibung": "Start running, cycling or hiking. GPS and history work without Garmin and without an account.",
+  "cardioNeueEinheit": "New session",
+  "cardioNeueEinheitText": "Choose an activity. Recording runs on this device.",
+  "cardioPlaene": "Cardio plans",
+  "cardioPlaeneText": "Plan manually or have an explainable suggestion calculated from your daily form.",
+  "cardioPlanErstellen": "Create plan",
+  "cardioKeinPlan": "No cardio plan yet. You can still record a session directly above.",
+  "cardioOhneDatum": "No date",
+  "cardioKeineZieldistanz": "no target distance",
+  "cardioKeineZieldauer": "no target duration",
+  "cardioPlanaktionen": "Plan actions",
+  "cardioEinheitStarten": "Start session",
+  "cardioBearbeiten": "Edit",
+  "cardioLoeschen": "Delete",
+  "cardioPlaeneLadefehler": "Cardio plans could not be loaded. Direct recording remains available.",
+  "cardioRouten": "Saved routes",
+  "cardioRoutenText": "Calculated shapes and maneuvers remain usable locally. Map tiles require an online connection.",
+  "cardioRoutePlanen": "Plan route",
+  "cardioKeineRoute": "No route saved yet. You can start a GPS session directly or calculate a route above.",
+  "cardioDistanzUnbekannt": "Distance unknown",
+  "cardioDauerUnbekannt": "Duration unknown",
+  "cardioRoutenLadefehler": "Saved routes could not be loaded. Direct GPS recording remains available.",
+  "cardioVerlauf": "History",
+  "cardioVerlaufText": "Your recorded sessions and where they are stored.",
+  "cardioKeineEinheitTitel": "No cardio session yet",
+  "cardioKeineEinheitText": "Start a recording above. After saving, date, distance, duration and pace will appear here.",
+  "cardioNurGeraetGespeichert": "Saved only on this device",
+  "cardioVerlaufLadefehler": "The cardio history could not be loaded. Please open this section again.",
+  "cardioGpxGeteilt": "GPX opened for sharing. Save the file to use it.",
+  "cardioGpxKopiert": "GPX copied to the clipboard. Paste the content into a file with the .gpx extension.",
+  "cardioGpxKopierenTooltip": "Copy as GPX",
+  "cardioZeit": "Time",
+  "cardioDistanz": "Distance",
+  "cardioPace": "Pace",
+  "cardioKcal": "kcal",
+  "cardioGespeichertAm": "Saved on",
+  "cardioGespeichertAmWert": "{datum} at {uhrzeit}",
+  "@cardioGespeichertAmWert": {
+    "placeholders": {
+      "datum": {
+        "type": "String"
+      },
+      "uhrzeit": {
+        "type": "String"
+      }
+    }
+  },
+  "cardioGpsStarten": "Start GPS recording",
+  "trainingVorlageNichtGefunden": "Template not found.",
+  "trainingVorlageNameFehlt": "Enter a name and add at least one exercise.",
+  "trainingVorlageSaetzePruefen": "Please check the sets and rep ranges for {name}.",
+  "@trainingVorlageSaetzePruefen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingVorlageSpeichernFehler": "The template could not be saved.",
+  "trainingNeueTrainingsvorlage": "New training template",
+  "trainingVorlageBearbeiten": "Edit template",
+  "trainingBeschreibungOptional": "Description (optional)",
+  "trainingGeschaetzteMinuten": "Estimated minutes",
+  "trainingNachOben": "Move up",
+  "trainingNachUnten": "Move down",
+  "trainingVorlageSpeichern": "Save template",
+  "trainingUebungBearbeiten": "Edit exercise",
+  "trainingAusBibliothekWaehlen": "Choose from library",
+  "trainingBibliothekNichtVerfuegbar": "Library not available",
+  "trainingWdhMin": "Reps min",
+  "trainingWdhMax": "Reps max",
+  "trainingUebernehmen": "Apply",
+  "trainingVorlageUebungInfo": "{saetze} sets · {min}–{max} reps · {pause} s rest · {satzTyp}",
+  "@trainingVorlageUebungInfo": {
+    "placeholders": {
+      "saetze": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      },
+      "pause": {
+        "type": "String"
+      },
+      "satzTyp": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingVorlageUebungInfoKurz": "{saetze} sets  ·  {min}–{max} reps  ·  {pause} s rest",
+  "@trainingVorlageUebungInfoKurz": {
+    "placeholders": {
+      "saetze": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      },
+      "pause": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingUebungenUndBloecke": "Exercises and training blocks",
+  "trainingBlockHinweisText": "For a superset, circuit, EMOM or AMRAP, select the same existing block when adding more exercises.",
+  "trainingNochKeineUebungenVorhanden": "No exercises yet.",
+  "trainingBlockZeile": "{blockTyp} · Position {position}{gruppeSuffix}",
+  "@trainingBlockZeile": {
+    "placeholders": {
+      "blockTyp": {
+        "type": "String"
+      },
+      "position": {
+        "type": "String"
+      },
+      "gruppeSuffix": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingSaetzeRunden": "Sets/rounds",
+  "trainingGewichtKgLabel": "Weight kg",
+  "trainingRpeOptional": "RPE optional",
+  "trainingSatztyp": "Set type",
+  "trainingTrainingsblock": "Training block",
+  "trainingVorhandenenBlockUebernehmen": "Use existing block",
+  "trainingBlocknameLabel": "Block name, e.g. UpperBodyA",
+  "trainingPositionImBlock": "Position in block",
+  "trainingIntervallSekunden": "Interval in seconds",
+  "trainingArbeitszeitSekunden": "Work time in seconds",
+  "trainingRundenOptionalBeiDauer": "Rounds, optional when using duration",
+  "trainingDauerMinutenOptional": "Duration in minutes, optional",
+  "trainingAmrapDauerMinuten": "AMRAP duration in minutes",
+  "trainingCoachHinweisLabel": "Spoken coach cue, optional",
+  "trainingNotizen": "Notes",
+  "trainingUebungen": "Exercises",
+  "trainingNochKeineUebungenErsteHinzufuegen": "No exercises yet. Add the first exercise.",
+  "trainingKgOptionalText": "kg, optional",
+  "trainingOptional": "optional",
+  "trainingRpe": "RPE",
+  "trainingHinweise": "Notes",
+  "garminStatusLadenFehler": "The Garmin status could not be loaded. Stored values remain available.",
+  "garminStatusWirdGeladen": "Loading Garmin status.",
+  "garminStatusTitel": "Garmin status",
+  "garminLetzterSyncWert": "Last sync: {datum}",
+  "@garminLetzterSyncWert": {
+    "placeholders": {
+      "datum": {
+        "type": "String"
+      }
+    }
+  },
+  "garminDatenBisWert": "Data up to {datum}",
+  "@garminDatenBisWert": {
+    "placeholders": {
+      "datum": {
+        "type": "String"
+      }
+    }
+  },
+  "garminEndpunktstoerungSingular": "{anzahl} endpoint error",
+  "@garminEndpunktstoerungSingular": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "garminEndpunktstoerungenPlural": "{anzahl} endpoint errors",
+  "@garminEndpunktstoerungenPlural": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "garminVerbindungsdetailsAntippen": "Tap for connection details and sync report",
+  "garminDetailsAntippenWert": "{text}. Tap for details.",
+  "@garminDetailsAntippenWert": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "garminStatusDetailsBeschreibung": "Connection status and stored sync reports. Errors do not replace existing health values.",
+  "garminLetzterSync": "Last sync",
+  "garminLetzterVollstaendigerErfolg": "Last complete success",
+  "garminDatenbestandBis": "Data up to",
+  "garminTagesdatenAktualisiert": "Daily data updated",
+  "garminSyncHinweis": "Sync note",
+  "garminBerichteAktuellerStand": "Reports in current state",
+  "garminEndpunktNichtErreichbar": "The endpoint was not reachable.",
+  "garminKeinSyncStatus": "No synchronisation status available.",
+  "garminKeinErfolgreicherSyncZeitpunkt": "No successful sync time stored.",
+  "garminSyncHinweisAnhang": ". Note: {fehler}",
+  "@garminSyncHinweisAnhang": {
+    "placeholders": {
+      "fehler": {
+        "type": "String"
+      }
+    }
+  },
+  "garminDetailstatusNichtErreichbar": "Detail status not reachable. The last stored list state is shown.",
+  "garminKeineZusaetzlichenDetails": "No additional details stored.",
+  "garminDatenstand": "Data as of",
+  "garminUnbekannt": "Unknown",
+  "garminSynchronisation": "Synchronisation",
+  "garminLiveWerte": "Live values",
+  "garminKeineLiveWerte": "No. Only stored Garmin data, no live measurement.",
+  "garminAktivitaetenTitel": "Garmin activities",
+  "garminAktivitaetenBeschreibung": "Stored activities from the last 30 days. Tap a card for details.",
+  "garminAktivitaetenLadenFehler": "Activities could not be loaded. Existing daily values remain visible.",
+  "garminErneut": "Retry",
+  "garminNochKeineAktivitaeten": "No Garmin activities yet",
+  "garminNochKeineAktivitaetenBeschreibung": "After a synchronisation, the stored activities will appear here.",
+  "garminConnectGespeicherterStand": "Garmin Connect, stored state",
+  "garminKeinSyncZeitpunktAktivitaet": "No sync time for this activity",
+  "garminZusaetzlicheDetailwerte": "{anzahl} additional detail values",
+  "@garminZusaetzlicheDetailwerte": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "garminWritebackUebertragungAngestossen": "Transfer has been started.",
+  "garminWritebackUebertragungNichtMoeglich": "The transfer is currently not possible.",
+  "garminWritebackTitel": "Transfer to Garmin",
+  "garminWritebackFehlerHinweis": "At least one transfer failed. Tap for details.",
+  "garminWritebackStatusgruppen": "{anzahl} status groups, tap for details.",
+  "@garminWritebackStatusgruppen": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "garminWritebackBeschreibung": "Open, transferred and unavailable write-backs. Some data types require Garmin Connect+.",
+  "garminWritebackWarteschlangeManuell": "The queue can be sent manually.",
+  "garminWritebackJetztSenden": "Send now",
+  "gesundheitUmfaengeMindestensEiner": "Please enter at least one measurement.",
+  "gesundheitUmfaengeGespeichert": "Measurements saved.",
+  "gesundheitUmfaengeSpeichernFehler": "The measurements could not be saved.",
+  "gesundheitKfaFotoAnalysiere": "Analysing photo ...",
+  "gesundheitKfaSchaetzungNichtMoeglich": "Estimation not possible.",
+  "gesundheitKfaGeschaetzt": "Estimated: {kfa} % body fat (between {min} and {max} %). The photo estimate is not a medical measurement.",
+  "@gesundheitKfaGeschaetzt": {
+    "placeholders": {
+      "kfa": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "gesundheitKfaFotoNichtLesbar": "The photo could not be read.",
+  "gesundheitKoerperumfaenge": "Body measurements",
+  "gesundheitUmfangInCm": "{name} in cm",
+  "@gesundheitUmfangInCm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "gesundheitKfaHeuteWert": "Body fat today: {wert} %",
+  "@gesundheitKfaHeuteWert": {
+    "placeholders": {
+      "wert": {
+        "type": "String"
+      }
+    }
+  },
+  "gesundheitKfaFotoHinweis": "The body fat photo estimate is a guide and not a medical measurement.",
+  "gesundheitUmfaengeSpeichern": "Save measurements",
+  "gesundheitKfaFoto": "Body fat photo",
+  "gesundheitUmfaengeVerlaufDetails": "Trend and details",
+  "gesundheitUmfaengeEintragSingular": "{anzahl} entry in the last 90 days",
+  "@gesundheitUmfaengeEintragSingular": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "gesundheitUmfaengeEintraegePlural": "{anzahl} entries in the last 90 days",
+  "@gesundheitUmfaengeEintraegePlural": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "gesundheitUmfaengeVerlaufTitel": "Body measurements over time",
+  "gesundheitUmfaengeVerlaufBeschreibung": "Stored entries from the last 90 days, newest entry first.",
+  "gesundheitUmfaengeKeineMesswerte": "No measurements",
+  "readinessSchlafdauerUngueltig": "Enter sleep duration as a number between 0 and 24 hours.",
+  "readinessMindestensEineAngabe": "Please enter at least one value. Missing values stay empty.",
+  "readinessLokalGespeichert": "Daily readiness saved locally. The recommendation was not automatically applied to plans.",
+  "readinessSpeichernFehler": "The daily readiness could not be saved. Please try again.",
+  "readinessEmpfehlungBestaetigtStatus": "Recommendation confirmed. Existing plans were not silently changed.",
+  "readinessEigeneEntscheidungGespeichert": "Your own decision has been saved.",
+  "readinessEntscheidungSpeichernFehler": "The decision could not be saved.",
+  "readinessKeineAngabe": "No entry",
+  "readinessVonFuenfWert": "{wert} of 5",
+  "@readinessVonFuenfWert": {
+    "placeholders": {
+      "wert": {
+        "type": "int"
+      }
+    }
+  },
+  "readinessTagesform": "Daily readiness",
+  "readinessFrageTitel": "How is your daily readiness?",
+  "readinessBeschreibung": "The evaluation is a conservative, rule-based recommendation and not a medical diagnosis. You explicitly decide on every adjustment.",
+  "readinessGarminWert": "Garmin Readiness: {wert}",
+  "@readinessGarminWert": {
+    "placeholders": {
+      "wert": {
+        "type": "String"
+      }
+    }
+  },
+  "readinessSchlafdauerStunden": "Sleep duration in hours",
+  "readinessSchlafdauerHinweis": "Leave empty if no value is available",
+  "readinessSchlafqualitaetSubjektiv": "Subjective sleep quality",
+  "readinessStress": "Stress",
+  "readinessMuskelkater": "Muscle soreness",
+  "readinessSymptome": "Symptoms",
+  "readinessAuswertenSpeichern": "Evaluate and save daily readiness",
+  "readinessKeineAutomatischeAnpassung": "No automatic adjustment",
+  "readinessScoreVonHundert": "Score {score} of 100",
+  "@readinessScoreVonHundert": {
+    "placeholders": {
+      "score": {
+        "type": "int"
+      }
+    }
+  },
+  "readinessLokaleTagesform": "Local daily readiness",
+  "readinessNochKeineGespeichert": "No daily readiness saved yet",
+  "readinessEmpfehlungBestaetigen": "Confirm recommendation",
+  "readinessEigeneEntscheidung": "Own decision",
+  "readinessErfassen": "Add",
+  "readinessNochKeineErfasst": "No daily readiness recorded yet. Without entries, your plan remains unchanged.",
+  "readinessEntscheidungOffen": "Decision still open",
+  "readinessEntscheidungWert": "Decision: {entscheidung}",
+  "@readinessEntscheidungWert": {
+    "placeholders": {
+      "entscheidung": {
+        "type": "String"
+      }
+    }
+  },
+  "readinessEmpfehlungBestaetigtKurz": "Recommendation confirmed",
+  "readinessEigeneEntscheidungKurz": "own decision"
 }
