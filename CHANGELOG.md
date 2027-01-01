@@ -5,6 +5,46 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
 
 ## [Unreleased]
 
+## [2.3.0] - 01.01.2027
+
+### Neu
+- Health Connect als zusätzliche Gesundheits-Datenquelle (C9): Schritte,
+  Schlaf, Herzfrequenz und Gewicht werden neben Garmin eingelesen; Garmin
+  bleibt führend, Health Connect füllt nur fehlende Tageswerte, die Herkunft
+  steht im Sync-Status. Einstellungen-Karte mit Status, Berechtigungs-Anfrage
+  und „Jetzt synchronisieren". **Nicht auf einem echten Gerät getestet** —
+  verifiziert über Unit-/Widget-Tests mit einer Fake-Quelle.
+- Strava-Anbindung (serverseitig + App): OAuth-Verbindung, Status/Trennen in
+  den Einstellungen und „Zu Strava hochladen" für Cardio-Aktivitäten und
+  Routen (GPX-Upload, Token-Refresh, Rate-Limit-Durchreichung). **Inaktiv
+  (dormant)**, bis auf dem Server `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`
+  und `STRAVA_CALLBACK_URL` gesetzt sind; ohne Konfiguration antworten die
+  Endpunkte mit 503 und die App blendet die Funktion aus. Server-Schema 8
+  (additive Tabellen für Tokens und OAuth-States).
+- Backup-Format v2: Trainingspläne, Übungsbibliothek und Einstellungen sind
+  jetzt Teil des lokalen JSON-Backups (Import versteht weiterhin v1 und den
+  Server-Konto-Export v1; sensible Schlüssel wie Tokens/Passwörter werden
+  weder exportiert noch importiert).
+- GPS-Tracking-Entwürfe (F8a): Laufende Trackpunkte werden periodisch als
+  Draft gesichert (Drift-Schema 8, additiv); beim Öffnen bietet die App
+  Wiederherstellen oder Verwerfen an.
+- CI-Durchklick-Smoketest: Der Android-Smoketest fährt auf dem Emulator jetzt
+  echte Kernflows durch (Onboarding, Training, Ernährung hinzufügen,
+  Cardio-Tracking, Einstellungen inkl. Konto-Bereich) und lädt Screenshots
+  als Workflow-Artefakt hoch.
+
+### Geändert
+- Export und Backup teilen jetzt als Datei (share_plus); die Zwischenablage
+  bleibt als Fallback bestehen.
+- Interne Struktur: `app_state.dart` in thematische State-Dateien aufgeteilt
+  (1464 → 222 Zeilen, öffentliche API unverändert); i18n auf 75 migrierte
+  Strings ausgebaut (de/en).
+
+### Sicherheit
+- In der Produktion ist jetzt ein eigener `ENCRYPTION_KEY` für die
+  Token-Verschlüsselung aktiv; Bestands-Tokens bleiben über den
+  Legacy-Fallback lesbar (serverseitig verifiziert).
+
 ## [2.2.0] - 01.01.2027
 
 ### Neu

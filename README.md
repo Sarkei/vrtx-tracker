@@ -148,20 +148,34 @@ Die neuen App-Funktionen sind per GitHub-Actions-CI verifiziert
 (flutter analyze + 390 Tests), aber noch nicht auf einem echten Gerät
 getestet. Details im CHANGELOG.
 
+### Stand nach Release 2.3.0 (Januar 2027)
+
+2.3.0 ergänzt Health Connect als zweite Gesundheits-Datenquelle neben
+Garmin (führend bleibt Garmin), die vorbereitete, ohne Server-Konfiguration
+inaktive Strava-Anbindung (OAuth + GPX-Upload, Server-Schema 8), das
+vollständige Backup-Format v2 (Trainingspläne, Übungsbibliothek,
+Einstellungen; Import versteht weiter v1), Datei-Teilen für Export/Backup
+sowie gesicherte GPS-Tracking-Entwürfe (Drift-Schema 8). Der
+CI-Smoketest klickt die Kernflows auf dem Emulator durch. App-Funktionen
+sind per lokaler Flutter-Toolchain und GitHub-Actions-CI verifiziert
+(flutter analyze + 422 Tests, Server 143 Tests); **Health Connect und die
+übrigen neuen App-Funktionen sind noch nicht auf einem echten Gerät
+getestet.** Details im CHANGELOG.
+
 ## Releases und Selbsthosting
 
 APK, App Bundle sowie portable Windows-ZIP- und Setup-EXE-Pakete werden über
 GitHub Actions für Tags `v*` erzeugt. Selbsthosting und Pflichtvariablen sind in
 `SELFHOSTING.md` beschrieben.
 
-Der aktuelle Release-Stand ist App 2.2.0+220 und Server 2.2.0.
+Der aktuelle Release-Stand ist App 2.3.0+230 und Server 2.3.0.
 Android-APK und App Bundle verwenden denselben dedizierten privaten
 Release-Schlüssel. Über den Downloads-Hub werden APK, Windows-Setup und das
 portable Windows-ZIP angeboten.
 
 ### Android-Installation
 
-1. Die APK aus dem GitHub Release `v2.2.0` auf das Android-Gerät übertragen.
+1. Die APK aus dem GitHub Release `v2.3.0` auf das Android-Gerät übertragen.
 2. Für den verwendeten Browser oder Dateimanager die Installation aus
    unbekannten Quellen einmalig erlauben.
 3. Die APK öffnen und die Installation bestätigen.
