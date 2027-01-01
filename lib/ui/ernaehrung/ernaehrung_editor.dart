@@ -12,6 +12,7 @@ import '../../core/recipe_scaling.dart';
 import '../../data/db.dart';
 import '../../state/app_state.dart';
 import '../common.dart';
+import 'einkaufsliste_screen.dart';
 import 'rezept_editor_screen.dart';
 
 Future<void> diaryEntryBearbeiten(
@@ -651,14 +652,27 @@ class MahlzeitenVorlagenBereich extends ConsumerWidget {
           'Rezepte und Mahlzeitenvorlagen',
           beschreibung: 'Rezepte bearbeiten, Portionen skalieren und vollständig auf das ausgewählte Datum anwenden.',
         ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton.tonalIcon(
-            key: const Key('rezept_neu'),
-            onPressed: () => _editor(context, ref),
-            icon: const Icon(Icons.add),
-            label: const Text('Neues Rezept'),
-          ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            FilledButton.tonalIcon(
+              key: const Key('rezept_neu'),
+              onPressed: () => _editor(context, ref),
+              icon: const Icon(Icons.add),
+              label: const Text('Neues Rezept'),
+            ),
+            FilledButton.tonalIcon(
+              key: const Key('einkaufsliste_oeffnen'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const EinkaufslisteScreen(),
+                ),
+              ),
+              icon: const Icon(Icons.shopping_cart_outlined),
+              label: const Text('Einkaufsliste'),
+            ),
+          ],
         ),
         const SizedBox(height: 8),
         ...vorlagen.when(

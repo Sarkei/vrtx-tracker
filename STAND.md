@@ -533,6 +533,59 @@ Datum: 31.12.2026.
   Umgebung), nur statisch gegen Drift-Tabellen, Provider-Muster und
   Bestandsmuster geprüft.
 
+## Einkaufsliste aus Rezepten (C7, App, 01.01.2027)
+
+- Ausgangslage: Rezepte sind `MealTemplates` mit strukturierten
+  Zutaten (`MealTemplateItems`: Name, Gramm bzw. Portionsmenge +
+  Einheit) — kein Freitext, daher kein Zutaten-Parsing für Rezepte
+  nötig. Einen Ernährungs-Wochenplan gibt es nicht (nur Trainings-
+  und Cardio-Pläne); Quelle sind die gewählten Rezepte mit ihren
+  hinterlegten Portionen. Tagesvorlagen wurden bewusst nicht als
+  Quelle aufgenommen (Erweiterung möglich, gleiche Item-Struktur).
+- Core-Logik in `lib/core/einkaufsliste.dart` (rein, ohne Flutter):
+  `einkaufslisteAggregieren` fasst Zutaten zusammen — Name
+  normalisiert (trim, Kleinschreibung, Leerzeichen), Mengen nur bei
+  gleicher normalisierter Einheit summiert; Einheiten werden nur auf
+  Synonyme vereinheitlicht („Gramm“ → „g“), nicht umgerechnet
+  (1 kg Mehl und 500 g Mehl bleiben zwei Einträge). Einträge ohne
+  Menge verschmelzen nur mit Einträgen ohne Menge. Quellen
+  (Rezeptnamen) werden je Eintrag gesammelt. `zutatenAusRezept`
+  nutzt die vorhandene Skalierung (`skalierenAufPortionen`), Gramm
+  gewinnt gegenüber Portionsangaben. `einkaufslisteErweitern`
+  übernimmt neue Zutaten in die bestehende Liste, ohne erledigte
+  Einträge anzufassen. Tests: `test/core/einkaufsliste_test.dart`
+  (Aggregation, Normalisierung, Einheiten-Trennung, Erweitern,
+  Rezept-Umwandlung inkl. Skalierung, Parser, JSON-Roundtrip).
+- Parsing: Nur die manuelle Eingabe im Einkaufslisten-Screen läuft
+  über `parseZutatenZeile` (konservativ: führende oder abschließende
+  Menge als Zahl/Dezimalzahl/einfacher Bruch plus bekannte Einheit,
+  sonst gilt die ganze Zeile als Name; unbekanntes Wort nach der
+  Menge gehört zum Namen). Grenzen: keine Bereiche („2–3 Eier“),
+  keine „ca.“-Zusätze, keine Mengen mitten im Namen, keine
+  Einheiten-Umrechnung.
+- Persistenz-Entscheidung: KEINE neue Drift-Tabelle. Ein Schema-Bump
+  erforderte einen Generator-Lauf für `db.g.dart` (wird erst in der
+  CI erzeugt) plus Migration und Migrationstest — für eine rein
+  lokale, nicht synchronisierte Arbeitsliste unverhältnismäßig.
+  Stattdessen JSON in den SharedPreferences (Schlüssel
+  `einkaufsliste_v1`), dem bestehenden Settings-Muster folgend
+  (vgl. `garmin_profil_vorschlag`); die Drift-Tabelle `Einstellungen`
+  wird vom App-Code ohnehin nicht genutzt. Umsetzung:
+  `EinkaufslisteNotifier` in `lib/state/einkaufsliste.dart`,
+  Serialisierung und tolerantes Lesen in der Core-Datei. Folge: Die
+  Liste ist gerätelokal und nicht Teil von Sync oder Backup.
+- UI: Neuer Screen `lib/ui/ernaehrung/einkaufsliste_screen.dart`
+  (Einstieg über die Schaltfläche „Einkaufsliste“ im Bereich
+  „Rezepte und Mahlzeitenvorlagen“, neben „Neues Rezept“):
+  Rezepte per Checkbox auswählen und Zutaten übernehmen, Einträge
+  abhaken (durchgestrichen), einzeln entfernen, manuell hinzufügen
+  (Textfeld mit Zeilen-Parser) und „Erledigte entfernen“.
+- Nicht kompiliert und nicht ausgeführt (kein Flutter-SDK in dieser
+  Umgebung), nur statisch gegen Drift-Tabellen, Provider-Muster und
+  Bestandsmuster geprüft. Bestehende Widget-Tests wurden nicht
+  angepasst; der neue Button im Rezepte-Bereich könnte in der CI
+  einen Test treffen, der dort exakte Widget-Zahlen erwartet.
+
 ## Auth-Lebenszyklus (F6, Server, 01.01.2027)
 
 - Refresh-Tokens in `server/src/refresh-tokens.ts`: Login/Register (alle
