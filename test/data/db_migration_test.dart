@@ -230,7 +230,7 @@ void main() {
     expect(await db.select(db.verletzungen).get(), hasLength(0));
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data.values.first, 7);
+    expect(version.data.values.first, 8);
   });
 
   test('Schema-4-Migration ergaenzt Tagesvorlagen additiv und erhaelt Bestandsdaten', () async {
@@ -283,11 +283,11 @@ void main() {
     expect(await db.select(db.dayTemplates).get(), isEmpty);
     expect(await db.select(db.dayTemplateItems).get(), isEmpty);
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data.values.first, 7);
+    expect(version.data.values.first, 8);
   });
 
   test(
-    'Schema-5-Bestand erhält bei Migration auf 7 alle neuen Defaults',
+    'Schema-5-Bestand erhält bei Migration auf 8 alle neuen Defaults',
     () async {
       final verzeichnis = await Directory.systemTemp.createTemp(
         'vrtx-schema-5-migration-',
@@ -497,7 +497,7 @@ void main() {
       expect(await db.select(db.cardioRoutes).get(), isEmpty);
       expect(await db.select(db.readinessChecks).get(), isEmpty);
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.data.values.first, 7);
+      expect(version.data.values.first, 8);
     },
   );
 
@@ -563,7 +563,7 @@ void main() {
         neu.microsecondsSinceEpoch,
       );
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.data.values.first, 7);
+      expect(version.data.values.first, 8);
     },
   );
 
@@ -632,7 +632,47 @@ void main() {
         },
       );
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.data.values.first, 7);
+      expect(version.data.values.first, 8);
+    },
+  );
+
+  test(
+    'Schema-7-Upgrade auf 8 legt die Tracking-Draft-Tabelle additiv an',
+    () async {
+      final verzeichnis = await Directory.systemTemp.createTemp(
+        'vrtx-schema-7-migration-',
+      );
+      addTearDown(() => verzeichnis.delete(recursive: true));
+      final datei = File('${verzeichnis.path}/vrtx-schema-7.sqlite');
+      var db = AppDb(NativeDatabase(datei));
+      await db
+          .into(db.workoutSessions)
+          .insert(
+            WorkoutSessionsCompanion.insert(
+              clientId: 'session-alt',
+              name: 'Alte Session',
+              startedAt: DateTime(2026, 12, 28, 10),
+            ),
+          );
+      // Schema-7-Zustand simulieren: Draft-Tabelle entfernen, Version
+      // zurücksetzen.
+      await db.customStatement('DROP TABLE tracking_drafts');
+      await db.customStatement('PRAGMA user_version = 7');
+      await db.close();
+
+      db = AppDb(
+        DatabaseConnection(
+          NativeDatabase(datei),
+          closeStreamsSynchronously: true,
+        ),
+      );
+      addTearDown(db.close);
+
+      final session = await db.select(db.workoutSessions).getSingle();
+      expect(session.clientId, 'session-alt');
+      expect(await db.select(db.trackingDrafts).get(), isEmpty);
+      final version = await db.customSelect('PRAGMA user_version').getSingle();
+      expect(version.data.values.first, 8);
     },
   );
 }
