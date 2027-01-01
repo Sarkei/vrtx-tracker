@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../common.dart';
+import '../../l10n/app_localizations.dart';
 
 import 'package:clock/clock.dart';
 
@@ -691,7 +692,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Verstanden'),
+            child: Text(AppLocalizations.of(ctx).trainingVerstanden),
           ),
         ],
       ),
@@ -705,18 +706,16 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
     final bestaetigt = await showDialog<bool>(
       context: context,
       builder: (ctx) => VrtxAlertDialog(
-        title: const Text('Zeitsparmodus anwenden?'),
-        content: const Text(
-          'Die Einheit wird auf einen Satz je Übung verkürzt. Überzählige Sätze werden entfernt, Pausen auf höchstens 60 Sekunden gekürzt.',
-        ),
+        title: Text(AppLocalizations.of(ctx).trainingZeitsparmodusTitel),
+        content: Text(AppLocalizations.of(ctx).trainingZeitsparmodusText),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Abbrechen'),
+            child: Text(AppLocalizations.of(ctx).trainingAbbrechen),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Verkürzen'),
+            child: Text(AppLocalizations.of(ctx).trainingVerkuerzen),
           ),
         ],
       ),
@@ -754,18 +753,16 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
     final bestaetigt = await showDialog<bool>(
       context: context,
       builder: (ctx) => VrtxAlertDialog(
-        title: const Text('Einheit verwerfen?'),
-        content: const Text(
-          'Die aktive Einheit wird als gelöscht markiert. Dieser Schritt kann synchronisiert werden.',
-        ),
+        title: Text(AppLocalizations.of(ctx).trainingEinheitVerwerfenTitel),
+        content: Text(AppLocalizations.of(ctx).trainingEinheitVerwerfenText),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Abbrechen'),
+            child: Text(AppLocalizations.of(ctx).trainingAbbrechen),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Verwerfen'),
+            child: Text(AppLocalizations.of(ctx).trainingVerwerfen),
           ),
         ],
       ),
@@ -805,16 +802,17 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     if (_laden) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (_session == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Training')),
+        appBar: AppBar(title: Text(l10n.navTraining)),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Text(_fehler ?? 'Einheit nicht verfügbar.'),
+            child: Text(_fehler ?? l10n.trainingEinheitNichtVerfuegbar),
           ),
         ),
       );
@@ -833,14 +831,14 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
         title: Text(session.name),
         actions: [
           IconButton(
-            tooltip: 'Zeitsparmodus: auf einen Satz je Übung verkürzen',
+            tooltip: l10n.trainingZeitsparmodusTooltip,
             onPressed: session.endedAt == null && _saetze.length > 1
                 ? _zeitSparAnwenden
                 : null,
             icon: const Icon(Icons.timer_outlined),
           ),
           IconButton(
-            tooltip: 'Einheit verwerfen',
+            tooltip: l10n.trainingEinheitVerwerfenTooltip,
             onPressed: session.endedAt == null ? _discard : null,
             icon: const Icon(Icons.delete_outline),
           ),
@@ -865,11 +863,11 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          '${session.endedAt == null ? 'AKTIV' : 'ABGESCHLOSSEN'}  ·  ${_dauerText(dauer)}',
+                          '${session.endedAt == null ? l10n.trainingAktiv : l10n.trainingAbgeschlossenStatus}  ·  ${_dauerText(dauer)}',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ),
-                      Text('$done/${_saetze.length} Sätze'),
+                      Text(l10n.trainingSaetzeAnzahl(done, _saetze.length)),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -909,10 +907,12 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                     const SizedBox(height: 12),
                     Row(
                       children: [
-                        Expanded(child: Text('Pause: $_pauseRest s')),
+                        Expanded(
+                          child: Text(l10n.trainingPauseRest(_pauseRest)),
+                        ),
                         TextButton(
                           onPressed: () => setState(() => _pauseRest = 0),
-                          child: const Text('Überspringen'),
+                          child: Text(l10n.trainingUeberspringen),
                         ),
                       ],
                     ),
@@ -933,14 +933,12 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                         padding: const EdgeInsets.all(24),
                         child: Column(
                           children: [
-                            const Text(
-                              'Dieses freie Workout hat noch keine Übungen.',
-                            ),
+                            Text(l10n.trainingFreiesWorkoutLeer),
                             const SizedBox(height: 16),
                             FilledButton.icon(
                               onPressed: _addExercise,
                               icon: const Icon(Icons.add),
-                              label: const Text('Erste Übung hinzufügen'),
+                              label: Text(l10n.trainingErsteUebungHinzufuegen),
                             ),
                           ],
                         ),
@@ -965,9 +963,8 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                                   ),
                                 ),
                                 TextButton(
-                                  onPressed: () =>
-                                      _scheibenAnzeigen(entry.key),
-                                  child: const Text('Scheiben'),
+                                  onPressed: () => _scheibenAnzeigen(entry.key),
+                                  child: Text(l10n.trainingScheiben),
                                 ),
                                 PopupMenuButton<String>(
                                   onSelected: (value) {
@@ -976,14 +973,14 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                                       _removeExercise(entry.key);
                                     }
                                   },
-                                  itemBuilder: (_) => const [
+                                  itemBuilder: (_) => [
                                     PopupMenuItem(
                                       value: 'add',
-                                      child: Text('Satz hinzufügen'),
+                                      child: Text(l10n.trainingSatzHinzufuegen),
                                     ),
                                     PopupMenuItem(
                                       value: 'remove',
-                                      child: Text('Übung entfernen'),
+                                      child: Text(l10n.trainingUebungEntfernen),
                                     ),
                                   ],
                                 ),
@@ -997,7 +994,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                   OutlinedButton.icon(
                     onPressed: _addExercise,
                     icon: const Icon(Icons.add),
-                    label: const Text('Übung hinzufügen'),
+                    label: Text(l10n.trainingUebungHinzufuegen),
                   ),
                 ],
               ),
@@ -1011,8 +1008,8 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                   icon: const Icon(Icons.check),
                   label: Text(
                     session.endedAt == null
-                        ? 'Einheit abschließen'
-                        : 'Einheit abgeschlossen',
+                        ? l10n.trainingEinheitAbschliessen
+                        : l10n.trainingEinheitAbgeschlossen,
                   ),
                 ),
               ),
@@ -1024,6 +1021,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
   }
 
   Widget _satzZeile(_SatzEditable satz) {
+    final l10n = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
@@ -1045,8 +1043,8 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
               Expanded(
                 child: TextField(
                   controller: satz.reps,
-                  decoration: const InputDecoration(
-                    labelText: 'Wdh.',
+                  decoration: InputDecoration(
+                    labelText: l10n.trainingWdh,
                     isDense: true,
                   ),
                   keyboardType: TextInputType.number,
@@ -1086,13 +1084,14 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              if (satz.durationS != null) Text('${satz.durationS} s  '),
+              if (satz.durationS != null)
+                Text(l10n.trainingSatzDauer(satz.durationS!)),
               TextButton(
                 onPressed: () => _details(satz),
-                child: const Text('Details'),
+                child: Text(l10n.trainingDetails),
               ),
               IconButton(
-                tooltip: 'Satz löschen',
+                tooltip: l10n.trainingSatzLoeschen,
                 onPressed: () => _removeSet(satz),
                 icon: const Icon(Icons.close, size: 18),
               ),
@@ -1145,26 +1144,27 @@ class _SatzDetailsDialogState extends State<_SatzDetailsDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return VrtxAlertDialog(
-      title: const Text('Satzdetails'),
+      title: Text(l10n.trainingSatzdetails),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
             controller: _dauer,
-            decoration: const InputDecoration(
-              labelText: 'Dauer in Sekunden (optional)',
+            decoration: InputDecoration(
+              labelText: l10n.trainingDauerSekundenOptional,
             ),
             keyboardType: TextInputType.number,
           ),
           TextField(
             controller: _pause,
-            decoration: const InputDecoration(labelText: 'Pause in Sekunden'),
+            decoration: InputDecoration(labelText: l10n.trainingPauseSekunden),
             keyboardType: TextInputType.number,
           ),
           TextField(
             controller: _notiz,
-            decoration: const InputDecoration(labelText: 'Notiz'),
+            decoration: InputDecoration(labelText: l10n.trainingNotiz),
             maxLines: 2,
           ),
         ],
@@ -1172,7 +1172,7 @@ class _SatzDetailsDialogState extends State<_SatzDetailsDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          child: Text(l10n.trainingAbbrechen),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(
@@ -1183,7 +1183,7 @@ class _SatzDetailsDialogState extends State<_SatzDetailsDialog> {
               _notiz.text.trim().isEmpty ? null : _notiz.text.trim(),
             ),
           ),
-          child: const Text('Speichern'),
+          child: Text(l10n.trainingSpeichern),
         ),
       ],
     );
@@ -1212,29 +1212,32 @@ class _UebungDialogState extends State<_UebungDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return VrtxAlertDialog(
-      title: const Text('Übung hinzufügen'),
+      title: Text(l10n.trainingUebungHinzufuegen),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
             controller: _name,
-            decoration: const InputDecoration(labelText: 'Übungsname'),
+            decoration: InputDecoration(labelText: l10n.trainingUebungsname),
             autofocus: true,
           ),
           TextField(
             controller: _saetze,
-            decoration: const InputDecoration(labelText: 'Ziel-Sätze'),
+            decoration: InputDecoration(labelText: l10n.trainingZielSaetze),
             keyboardType: TextInputType.number,
           ),
           TextField(
             controller: _reps,
-            decoration: const InputDecoration(labelText: 'Ziel-Wiederholungen'),
+            decoration: InputDecoration(
+              labelText: l10n.trainingZielWiederholungen,
+            ),
             keyboardType: TextInputType.number,
           ),
           TextField(
             controller: _pause,
-            decoration: const InputDecoration(labelText: 'Pause in Sekunden'),
+            decoration: InputDecoration(labelText: l10n.trainingPauseSekunden),
             keyboardType: TextInputType.number,
           ),
         ],
@@ -1242,7 +1245,7 @@ class _UebungDialogState extends State<_UebungDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          child: Text(l10n.trainingAbbrechen),
         ),
         FilledButton(
           onPressed: () {
@@ -1261,7 +1264,7 @@ class _UebungDialogState extends State<_UebungDialog> {
               ),
             );
           },
-          child: const Text('Hinzufügen'),
+          child: Text(l10n.trainingHinzufuegen),
         ),
       ],
     );
@@ -1288,26 +1291,27 @@ class _FeedbackDialogState extends State<_FeedbackDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return VrtxAlertDialog(
-      title: const Text('Wie war die Einheit?'),
+      title: Text(l10n.trainingWieWarEinheit),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           TextField(
             controller: _schlaf,
-            decoration: const InputDecoration(labelText: 'Schlaf in Stunden'),
+            decoration: InputDecoration(labelText: l10n.trainingSchlafStunden),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
           ),
           TextField(
             controller: _readiness,
-            decoration: const InputDecoration(
-              labelText: 'Readiness (optional, 0–100)',
+            decoration: InputDecoration(
+              labelText: l10n.trainingReadinessOptional,
             ),
             keyboardType: TextInputType.number,
           ),
           const SizedBox(height: 16),
-          Text('Muskelkater: ${_muskelkater.round()}/10'),
+          Text(l10n.trainingMuskelkaterWert(_muskelkater.round())),
           Slider(
             value: _muskelkater,
             min: 0,
@@ -1315,7 +1319,7 @@ class _FeedbackDialogState extends State<_FeedbackDialog> {
             divisions: 10,
             onChanged: (v) => setState(() => _muskelkater = v),
           ),
-          Text('Schmerzen: ${_schmerzen.round()}/10'),
+          Text(l10n.trainingSchmerzenWert(_schmerzen.round())),
           Slider(
             value: _schmerzen,
             min: 0,
@@ -1323,15 +1327,13 @@ class _FeedbackDialogState extends State<_FeedbackDialog> {
             divisions: 10,
             onChanged: (v) => setState(() => _schmerzen = v),
           ),
-          const Text(
-            'Die Empfehlung ist regelbasiert und ersetzt keine medizinische Beurteilung.',
-          ),
+          Text(l10n.trainingEmpfehlungHinweis),
         ],
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          child: Text(l10n.trainingAbbrechen),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(
@@ -1343,7 +1345,7 @@ class _FeedbackDialogState extends State<_FeedbackDialog> {
               schmerzen: _schmerzen.round(),
             ),
           ),
-          child: const Text('Auswerten'),
+          child: Text(l10n.trainingAuswerten),
         ),
       ],
     );

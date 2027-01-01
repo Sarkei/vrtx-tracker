@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/util.dart';
 import '../../data/db.dart';
+import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../common.dart';
 import '../widgets/werte_verlauf.dart';
@@ -400,6 +401,7 @@ class _GarminDetailSeiteState extends ConsumerState<GarminDetailSeite> {
         .toList();
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final l10n = AppLocalizations.of(context);
 
     return Scaffold(
       key: const Key('garmin_detail_page'),
@@ -422,7 +424,7 @@ class _GarminDetailSeiteState extends ConsumerState<GarminDetailSeite> {
                           const SizedBox(height: 16),
                           Text(
                             aktuell == null
-                                ? 'Keine Daten'
+                                ? l10n.garminKeineDaten
                                 : messart.format(messart.wert(aktuell)),
                             style: textTheme.headlineMedium?.copyWith(
                               color: scheme.onPrimaryContainer,
@@ -439,8 +441,11 @@ class _GarminDetailSeiteState extends ConsumerState<GarminDetailSeite> {
                               alignment: Alignment.centerLeft,
                               child: Text(
                                 aktuell == null
-                                    ? 'Für diesen Wert sind noch keine Garmin-Tagesdaten gespeichert.'
-                                    : '${_datum(aktuell.tagYmd)}  |  Aktualisiert ${_zeit(aktuell.aktualisiert)}',
+                                    ? l10n.garminKeineDatenBeschreibung
+                                    : l10n.garminAktualisiertAm(
+                                        _datum(context, aktuell.tagYmd),
+                                        _zeit(context, aktuell.aktualisiert),
+                                      ),
                                 maxLines: 1,
                                 style: textTheme.bodyMedium?.copyWith(
                                   color: scheme.onPrimaryContainer,
@@ -458,7 +463,7 @@ class _GarminDetailSeiteState extends ConsumerState<GarminDetailSeite> {
               style: textTheme.bodyLarge,
             ),
             if (eindeutigeZugehoerige.isNotEmpty) ...[
-              const VrtxAbschnitt('Zugehörige Werte'),
+              VrtxAbschnitt(l10n.garminZugehoerigeWerte),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -490,9 +495,9 @@ class _GarminDetailSeiteState extends ConsumerState<GarminDetailSeite> {
                 ),
               ),
             ],
-            const VrtxAbschnitt(
-              'Verlauf',
-              beschreibung: 'Garmin stellt dieser App Tageswerte bereit. Es werden keine stuendlichen Werte interpoliert.',
+            VrtxAbschnitt(
+              l10n.garminVerlauf,
+              beschreibung: l10n.garminVerlaufBeschreibung,
             ),
             Wrap(
               spacing: 8,
@@ -500,7 +505,11 @@ class _GarminDetailSeiteState extends ConsumerState<GarminDetailSeite> {
               children: [
                 for (final tage in _bereiche)
                   ChoiceChip(
-                    label: Text(tage == 365 ? '12 Monate' : '$tage Tage'),
+                    label: Text(
+                      tage == 365
+                          ? l10n.garminZwoelfMonate
+                          : l10n.garminTageWert(tage),
+                    ),
                     selected: _bereich == tage,
                     onSelected: (_) => setState(() => _bereich = tage),
                   ),
@@ -511,9 +520,9 @@ class _GarminDetailSeiteState extends ConsumerState<GarminDetailSeite> {
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: werte.isEmpty
-                    ? const Padding(
-                        padding: EdgeInsets.all(20),
-                        child: Text('Keine Messwerte im gewählten Zeitraum.'),
+                    ? Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Text(l10n.garminKeineMesswerteZeitraum),
                       )
                     : WerteVerlaufDiagramm(
                         werte: werte,
@@ -523,17 +532,17 @@ class _GarminDetailSeiteState extends ConsumerState<GarminDetailSeite> {
                       ),
               ),
             ),
-            const VrtxAbschnitt(
-              'Historie',
-              beschreibung: 'Alle vorhandenen Tageswerte im gewählten Zeitraum, neueste zuerst.',
+            VrtxAbschnitt(
+              l10n.garminHistorie,
+              beschreibung: l10n.garminHistorieBeschreibung,
             ),
             Card(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: werte.isEmpty
-                    ? const Padding(
-                        padding: EdgeInsets.all(20),
-                        child: Text('Noch keine Historie vorhanden.'),
+                    ? Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Text(l10n.garminKeineHistorie),
                       )
                     : Column(
                         children: [
@@ -564,15 +573,17 @@ class _GarminDetailSeiteState extends ConsumerState<GarminDetailSeite> {
     );
   }
 
-  static String _datum(String? wert) {
+  static String _datum(BuildContext context, String? wert) {
     final datum = datumKurz(wert);
-    if (datum == null) return 'Datum unbekannt';
+    if (datum == null) return AppLocalizations.of(context).garminDatumUnbekannt;
     final teile = datum.split('-');
     return '${teile[2]}.${teile[1]}.${teile[0]}';
   }
 
-  static String _zeit(DateTime wert) {
+  static String _zeit(BuildContext context, DateTime wert) {
     final lokal = wert.toLocal();
-    return '${lokal.hour.toString().padLeft(2, '0')}:${lokal.minute.toString().padLeft(2, '0')} Uhr';
+    return AppLocalizations.of(context).garminUhrWert(
+      '${lokal.hour.toString().padLeft(2, '0')}:${lokal.minute.toString().padLeft(2, '0')}',
+    );
   }
 }
