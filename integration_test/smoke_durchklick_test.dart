@@ -157,10 +157,9 @@ void main() {
     mockSecureStorage({});
     // Die echte VrtxApp folgt der System-Locale; der AOSP-Emulator läuft
     // auf en_US. Für deterministische deutsche Labels (Navigation, l10n)
-    // wird die Locale im Test fest auf Deutsch gesetzt – wie im
-    // Widget-Test-Harness, das Locale('de') fest verdrahtet.
-    tester.platformDispatcher.localeTestValue = const Locale('de');
-    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+    // erzwingt der Test die Sprache über die Sprachvorgabe der App –
+    // localeTestValue wirkt im Drive-Modus nicht auf den echten
+    // App-Prozess (Lehre aus zwei roten Läufen am 01.01.2027).
 
     final db = AppDb(NativeDatabase.memory());
     addTearDown(db.close);
@@ -177,7 +176,7 @@ void main() {
           dbProvider.overrideWithValue(db),
           apiClientProvider.overrideWithValue(api),
         ],
-        child: const VrtxApp(),
+        child: const VrtxApp(sprachVorgabe: Locale('de')),
       ),
     );
 
@@ -433,7 +432,7 @@ void main() {
           dbProvider.overrideWithValue(db),
           apiClientProvider.overrideWithValue(api),
         ],
-        child: const VrtxApp(),
+        child: const VrtxApp(sprachVorgabe: Locale('de')),
       ),
     );
     await _warteBis(

@@ -28,7 +28,12 @@ Future<void> main() async {
 }
 
 class VrtxApp extends ConsumerStatefulWidget {
-  const VrtxApp({super.key});
+  const VrtxApp({super.key, this.sprachVorgabe});
+
+  /// Erzwingt eine Sprache statt der System-Locale. Nur für Tests gedacht
+  /// (der Durchklick-Smoketest läuft auf einem en_US-Emulator und braucht
+  /// deterministisch Deutsch); in Produktion immer null.
+  final Locale? sprachVorgabe;
 
   @override
   ConsumerState<VrtxApp> createState() => _VrtxAppState();
@@ -102,6 +107,7 @@ class _VrtxAppState extends ConsumerState<VrtxApp> with WidgetsBindingObserver {
       theme: vrtxThemeLight(akzent),
       darkTheme: vrtxThemeDark(akzent),
       themeMode: modus,
+      locale: widget.sprachVorgabe,
       localizationsDelegates: const [
         AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
