@@ -30,6 +30,9 @@ export class FakeDb implements DbClient {
   tokens = new Map<number, string>();
   /** F6: Refresh-Tokens, Schlüssel ist der Token-Hash (wie in Postgres). */
   refreshTokens = new Map<string, FakeZeile>();
+  /** Paket 2 (Strava): verschlüsselte Tokens je User und OAuth-States per Hash. */
+  stravaTokens = new Map<number, FakeZeile>();
+  stravaStates = new Map<string, FakeZeile>();
   private nextRefreshId = 1;
   /** F7-Bestand für Sync-Konfliktprüfungen: Schlüssel `tabelle|userId|clientId`. */
   syncBestand = new Map<string, FakeZeile>();
@@ -182,6 +185,54 @@ export class FakeDb implements DbClient {
     if (sql.startsWith('DELETE FROM garmin_tokens')) {
       this.tokens.delete(Number(params[0]));
       return { rows: [], rowCount: 1 };
+    }
+    if (sql.startsWith('SELECT tokens_enc FROM strava_tokens')) {
+      const zeile = this.stravaTokens.get(Number(params[0]));
+      return { rows: zeile ? [{ ...zeile }] : [], rowCount: zeile ? 1 : 0 };
+    }
+    if (sql.startsWith('INSERT INTO strava_tokens')) {
+      this.stravaTokens.set(Number(params[0]), {
+        user_id: Number(params[0]),
+        tokens_enc: String(params[1]),
+        athlete_id: params[2] ?? null,
+      });
+      return { rows: [], rowCount: 1 };
+    }
+    if (sql.startsWith('DELETE FROM strava_tokens')) {
+      this.stravaTokens.delete(Number(params[0]));
+      return { rows: [], rowCount: 1 };
+    }
+    if (sql.startsWith('INSERT INTO strava_oauth_states')) {
+      this.stravaStates.set(String(params[0]), {
+        state_hash: String(params[0]),
+        user_id: Number(params[1]),
+        ablauf: params[2],
+      });
+      return { rows: [], rowCount: 1 };
+    }
+    if (sql.startsWith('SELECT user_id, ablauf FROM strava_oauth_states')) {
+      const zeile = this.stravaStates.get(String(params[0]));
+      return { rows: zeile ? [{ ...zeile }] : [], rowCount: zeile ? 1 : 0 };
+    }
+    if (sql.startsWith('DELETE FROM strava_oauth_states')) {
+      this.stravaStates.delete(String(params[0]));
+      return { rows: [], rowCount: 1 };
+    }
+    if (
+      sql.includes('FROM cardio_aktivitaeten') &&
+      sql.includes('client_id = $2')
+    ) {
+      const zeile = (this.tabellen.get('cardio_aktivitaeten') ?? []).find((z) =>
+        z.user_id === Number(params[0]) && z.client_id === params[1] && z.deleted_at == null);
+      return { rows: zeile ? [{ ...zeile }] : [], rowCount: zeile ? 1 : 0 };
+    }
+    if (
+      sql.includes('FROM cardio_routen') &&
+      sql.includes('client_id = $2')
+    ) {
+      const zeile = (this.tabellen.get('cardio_routen') ?? []).find((z) =>
+        z.user_id === Number(params[0]) && z.client_id === params[1] && z.deleted_at == null);
+      return { rows: zeile ? [{ ...zeile }] : [], rowCount: zeile ? 1 : 0 };
     }
     if (sql.startsWith('SELECT deleted_at FROM sync_tombstones')) {
       const deletedAt = this.syncTombstones.get(`${params[0]}|${params[1]}|${params[2]}`);

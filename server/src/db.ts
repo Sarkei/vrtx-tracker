@@ -64,7 +64,7 @@ export function erstellePool(): Pool {
   });
 }
 
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 async function versionSetzen(db: DbClient, version: number): Promise<void> {
   await db.query(
@@ -528,5 +528,27 @@ export async function migration(db: DbClient): Promise<void> {
       CREATE INDEX IF NOT EXISTS refresh_tokens_user ON refresh_tokens (user_id);
     `);
     await versionSetzen(db, 7);
+  }
+
+  if (aktuell < 8) {
+    // Paket 2 (Strava-Anbindung): Strava-Tokens je Nutzer (verschlüsselt,
+    // wie garmin_tokens) und kurzlebige OAuth-States für den
+    // Browser-Redirect — serverseitig wird nur der SHA-256-Hash des
+    // State-Werts gespeichert. Rein additiv.
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS strava_tokens (
+        user_id integer primary key references users(id) on delete cascade,
+        tokens_enc text not null,
+        athlete_id text,
+        aktualisiert timestamptz not null default now()
+      );
+      CREATE TABLE IF NOT EXISTS strava_oauth_states (
+        state_hash text primary key,
+        user_id integer not null references users(id) on delete cascade,
+        ablauf timestamptz not null,
+        erstellt timestamptz not null default now()
+      );
+    `);
+    await versionSetzen(db, 8);
   }
 }

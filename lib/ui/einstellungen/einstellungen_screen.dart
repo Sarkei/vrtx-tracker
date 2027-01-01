@@ -417,6 +417,68 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
     );
   });
 
+  /// Paket 2: Strava-Verbindung starten. Der Server liefert die
+  /// Autorisierungs-URL; sie geht wie die übrigen Exporte in die
+  /// Zwischenablage (das Projekt nutzt kein url_launcher), der Nutzer
+  /// öffnet sie im Browser und erlaubt dort die Verbindung.
+  Future<void> _stravaVerbinden() => _ausfuehren(
+    () async {
+      final e = ref.read(einstellungenProvider);
+      final api = ref.read(apiClientProvider);
+      if (!e.authModus.istKonto || !api.bereit) {
+        throw const ApiException(
+          'Für die Strava-Verbindung wird ein VRTX-Konto benötigt.',
+          0,
+        );
+      }
+      final antwort = await api.stravaAuthUrl();
+      final url = antwort['url'] as String?;
+      if (url == null || url.isEmpty) {
+        throw const ApiException(
+          'Der Server hat keinen Strava-Link geliefert.',
+          0,
+        );
+      }
+      await Clipboard.setData(ClipboardData(text: url));
+      ref.invalidate(stravaStatusProvider);
+    },
+    erfolg: AppLocalizations.of(context).stravaLinkKopiert,
+  );
+
+  void _stravaStatusAktualisieren() {
+    ref.invalidate(stravaStatusProvider);
+  }
+
+  Future<void> _stravaTrennen() async {
+    final l10n = AppLocalizations.of(context);
+    final bestaetigt = await showDialog<bool>(
+      context: context,
+      builder: (context) => VrtxAlertDialog(
+        title: Text(l10n.stravaTrennen),
+        content: Text(l10n.stravaTrennenFrage),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.stravaTrennen),
+          ),
+        ],
+      ),
+    );
+    if (bestaetigt != true) return;
+    await _ausfuehren(
+      () async {
+        final api = ref.read(apiClientProvider);
+        await api.stravaTrennen();
+        ref.invalidate(stravaStatusProvider);
+      },
+      erfolg: AppLocalizations.of(context).stravaGetrennt,
+    );
+  }
+
   Future<void> _kontoLoeschen() async {
     final bestaetigt = await showDialog<bool>(
       context: context,
@@ -1107,6 +1169,12 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
           ),
         ),
       ),
+      _StravaKarte(
+        authModus: e.authModus,
+        onVerbinden: _stravaVerbinden,
+        onTrennen: _stravaTrennen,
+        onAktualisieren: _stravaStatusAktualisieren,
+      ),
     ];
   }
 
@@ -1710,6 +1778,87 @@ class _ProfilZeile extends StatelessWidget {
                 ),
         );
       },
+    );
+  }
+}
+
+/// Paket 2: Strava-Karte im Konto-Bereich. Rendert nichts, solange der
+/// Server keine Strava-Anbindung konfiguriert hat (konfiguriert=false),
+/// im lokalen Modus oder solange der Status lädt bzw. fehlschlägt —
+/// die Anbindung bleibt damit vollständig dormant, bis der Server
+/// Strava-Credentials hat.
+class _StravaKarte extends ConsumerWidget {
+  final AuthModus authModus;
+  final VoidCallback onVerbinden;
+  final VoidCallback onTrennen;
+  final VoidCallback onAktualisieren;
+
+  const _StravaKarte({
+    required this.authModus,
+    required this.onVerbinden,
+    required this.onTrennen,
+    required this.onAktualisieren,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (authModus == AuthModus.lokal) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
+    final daten = ref.watch(stravaStatusProvider).valueOrNull;
+    if (daten == null || daten['konfiguriert'] != true) {
+      return const SizedBox.shrink();
+    }
+    final verbunden = daten['verbunden'] == true;
+    final athleteId = daten['athleteId'] as String?;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.directions_run_outlined),
+              title: Text(l10n.stravaTitel),
+              subtitle: Text(l10n.stravaBeschreibung),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              verbunden
+                  ? (athleteId != null
+                        ? '${l10n.stravaVerbunden} · Athlete-ID: $athleteId'
+                        : l10n.stravaVerbunden)
+                  : l10n.stravaNichtVerbunden,
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (!verbunden)
+                  FilledButton.icon(
+                    key: const Key('settings_strava_verbinden'),
+                    onPressed: onVerbinden,
+                    icon: const Icon(Icons.link),
+                    label: Text(l10n.stravaVerbinden),
+                  ),
+                if (verbunden)
+                  OutlinedButton.icon(
+                    key: const Key('settings_strava_trennen'),
+                    onPressed: onTrennen,
+                    icon: const Icon(Icons.link_off),
+                    label: Text(l10n.stravaTrennen),
+                  ),
+                TextButton.icon(
+                  onPressed: onAktualisieren,
+                  icon: const Icon(Icons.refresh),
+                  label: Text(l10n.stravaStatusAktualisieren),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
