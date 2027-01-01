@@ -225,7 +225,10 @@ void main() {
 
   test('Fehlende Garmin-Vorschau verwirft einen erfolgreichen Login nicht',
       () async {
-    SharedPreferences.setMockInitialValues({'settings_version': 2});
+    SharedPreferences.setMockInitialValues({
+      'settings_version': 2,
+      'server_url': 'https://vrtx.example.de',
+    });
     final anfragen = <http.Request>[];
     final api = ApiClient(
       client: MockClient((request) async {
@@ -311,6 +314,7 @@ void main() {
   test('Kontowechsel uebernimmt nur die Vorschau des neuen Kontos', () async {
     SharedPreferences.setMockInitialValues({
       'settings_version': 2,
+      'server_url': 'https://vrtx.example.de',
       'auth_mode': 'garmin',
       'user_id': 5,
       'onboarding_completed': true,
@@ -372,6 +376,7 @@ void main() {
   test('Lokalprofil bleibt bei Garmin-Kontowechsel getrennt und erhalten', () async {
     SharedPreferences.setMockInitialValues({
       'settings_version': 2,
+      'server_url': 'https://vrtx.example.de',
       'auth_mode': 'lokal',
       'datenbank_datei': 'vrtx.sqlite',
       'onboarding_completed': true,

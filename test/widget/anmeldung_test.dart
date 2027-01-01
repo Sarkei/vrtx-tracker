@@ -62,6 +62,7 @@ void main() {
     await pumpMitEinstellungen(
       tester,
       const AnmeldungScreen(),
+      einstellungen: const {'server_url': 'https://vrtx.example.de'},
       overrides: [apiClientProvider.overrideWithValue(api)],
       groesse: mobil,
     );
@@ -122,6 +123,7 @@ void main() {
     await pumpMitEinstellungen(
       tester,
       const AnmeldungScreen(),
+      einstellungen: const {'server_url': 'https://vrtx.example.de'},
       overrides: [apiClientProvider.overrideWithValue(api)],
       groesse: mobil,
     );
@@ -181,6 +183,7 @@ void main() {
     await pumpMitEinstellungen(
       tester,
       const AnmeldungScreen(),
+      einstellungen: const {'server_url': 'https://vrtx.example.de'},
       overrides: [apiClientProvider.overrideWithValue(api)],
       groesse: mobil,
     );
@@ -252,6 +255,7 @@ void main() {
     await pumpMitEinstellungen(
       tester,
       const AnmeldungScreen(),
+      einstellungen: const {'server_url': 'https://vrtx.example.de'},
       overrides: [apiClientProvider.overrideWithValue(api)],
       groesse: mobil,
     );

@@ -21,6 +21,7 @@ const _lokal = {
   'onboarding_completed': true,
   'display_name': 'Tim Test',
   'kalorien_ziel': 2400,
+  'server_url': 'https://vrtx.example.de',
 };
 
 ApiClient _api(List<http.Request> anfragen, int tagesStatus) {
