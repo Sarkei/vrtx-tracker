@@ -18,6 +18,7 @@ import '../../state/settings.dart';
 
 import 'akzent_karte.dart';
 import 'funktionen_karte.dart';
+import 'health_connect_karte.dart';
 import '../common.dart';
 
 /// Getrennte Bereiche für Profil, Konto, Sync, Garmin und Gerät. Kein Bereich
@@ -1318,6 +1319,8 @@ class _EinstellungenScreenState extends ConsumerState<EinstellungenScreen> {
                 ),
         ),
       ),
+      const SizedBox(height: 16),
+      const HealthConnectKarte(),
     ];
   }
 

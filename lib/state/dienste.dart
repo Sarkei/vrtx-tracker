@@ -8,6 +8,7 @@ import '../data/api.dart';
 import '../data/garmin.dart';
 import 'app_state.dart';
 import 'garmin.dart';
+import 'health_connect.dart';
 import 'settings.dart';
 
 /// Überträgt ein lokal abgeschlossenes Profil, ohne die lokale Nutzung bei
@@ -52,6 +53,14 @@ Future<GarminSyncErgebnis?> garminSynchronisieren(
       } catch (_) {
         // Die Reihe ist eine Ergänzung; der Sync selbst bleibt erfolgreich.
       }
+    }
+    // Health Connect läuft beim Gesundheits-Sync mit und füllt nur
+    // Lücken (Garmin bleibt führend). Ohne Berechtigung/Gerät stiller
+    // No-op; Fehler hier dürfen den Garmin-Sync nicht kippen.
+    try {
+      await healthConnectSynchronisieren(ref);
+    } catch (_) {
+      // Health Connect ist eine optionale Zusatzquelle.
     }
     if (!ergebnis.ok) {
       ref.read(garminFehlerProvider.notifier).state = ergebnis.kurzmeldung;
@@ -183,6 +192,13 @@ Future<void> appDiensteStarten(WidgetRef ref) async {
     return;
   }
   await Future.wait([pushUngesichert(ref), profilSynchronisieren(ref)]);
+  // Health Connect auch ohne Garmin-Verbindung mitlaufen lassen (füllt
+  // nur Lücken, stiller No-op ohne Berechtigung).
+  try {
+    await healthConnectSynchronisieren(ref);
+  } catch (_) {
+    // Optionale Zusatzquelle; lokale Daten bleiben in jedem Fall nutzbar.
+  }
   if (e.garminVerbunden) {
     try {
       await garminReiheUebernehmen(ref);

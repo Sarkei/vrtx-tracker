@@ -1,0 +1,85 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vrtx_tracker/core/health_connect.dart';
+import 'package:vrtx_tracker/data/health_connect.dart';
+import 'package:vrtx_tracker/state/health_connect.dart';
+import 'package:vrtx_tracker/ui/einstellungen/health_connect_karte.dart';
+
+import 'test_harness.dart';
+
+class _FakeQuelle implements HealthConnectQuelle {
+  final bool verfuegbarWert;
+  final bool berechtigtWert;
+  bool angefragt = false;
+
+  _FakeQuelle({this.verfuegbarWert = true, this.berechtigtWert = true});
+
+  @override
+  Future<bool> verfuegbar() async => verfuegbarWert;
+
+  @override
+  Future<bool> berechtigungVorhanden() async => berechtigtWert;
+
+  @override
+  Future<bool> berechtigungAnfragen() async {
+    angefragt = true;
+    return true;
+  }
+
+  @override
+  Future<List<HealthRohWert>> werteLesen(DateTime von, DateTime bis) async =>
+      const [];
+}
+
+void main() {
+  testWidgets('aktive Quelle zeigt Sync-Button und Aktiv-Status', (
+    tester,
+  ) async {
+    await pumpMitEinstellungen(
+      tester,
+      const Scaffold(body: HealthConnectKarte()),
+      overrides: [
+        healthConnectQuelleProvider.overrideWithValue(_FakeQuelle()),
+      ],
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('settings_health_connect_karte')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('settings_health_connect_sync')), findsOneWidget);
+    expect(find.textContaining('Verbunden'), findsOneWidget);
+  });
+
+  testWidgets('fehlende Berechtigung zeigt Anfragen-Button', (tester) async {
+    final quelle = _FakeQuelle(berechtigtWert: false);
+    await pumpMitEinstellungen(
+      tester,
+      const Scaffold(body: HealthConnectKarte()),
+      overrides: [healthConnectQuelleProvider.overrideWithValue(quelle)],
+    );
+    await tester.pumpAndSettle();
+    final button = find.byKey(
+      const Key('settings_health_connect_berechtigung'),
+    );
+    expect(button, findsOneWidget);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(quelle.angefragt, isTrue);
+  });
+
+  testWidgets('nicht verfügbar zeigt Hinweis ohne Buttons', (tester) async {
+    await pumpMitEinstellungen(
+      tester,
+      const Scaffold(body: HealthConnectKarte()),
+      overrides: [
+        healthConnectQuelleProvider.overrideWithValue(
+          _FakeQuelle(verfuegbarWert: false),
+        ),
+      ],
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('nicht verfügbar'), findsOneWidget);
+    expect(find.byKey(const Key('settings_health_connect_sync')), findsNothing);
+  });
+}
