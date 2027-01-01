@@ -79,6 +79,19 @@ async function sendeVisionAnfrage(
   }
 }
 
+/** Fehlertext zu einem Upstream-Status: 401/403 bedeutet fast immer einen
+ * falschen oder abgelaufenen API-Key — das wird klar benannt statt der
+ * generischen Statusmeldung, damit eine Server-Fehlkonfiguration (falscher
+ * VISION_API_KEY) sofort erkennbar ist. */
+export function visionStatusFehler(status: number): Error {
+  if (status === 401 || status === 403) {
+    return new Error(
+      'Vision-API-Key ungültig oder abgelaufen — Server-Konfiguration (VISION_API_KEY) prüfen.',
+    );
+  }
+  return new Error(`Vision-Modell antwortete mit ${status}. Bitte versuche es später erneut.`);
+}
+
 export interface VisionGericht {
   name: string;
   mengeG: number | null;
@@ -177,7 +190,7 @@ export async function analysiereFoto(
     }),
   });
   if (!res.ok) {
-    throw new Error(`Vision-Modell antwortete mit ${res.status}. Bitte versuche es später erneut.`);
+    throw visionStatusFehler(res.status);
   }
   const daten = (await res.json()) as {
     choices?: Array<{ message?: { content?: string } }>;
@@ -273,7 +286,7 @@ export async function analysiereKfaFoto(
     }),
   });
   if (!res.ok) {
-    throw new Error('Vision-Modell antwortete mit ' + res.status + '. Bitte versuche es später erneut.');
+    throw visionStatusFehler(res.status);
   }
   const daten = (await res.json()) as {
     choices?: Array<{ message?: { content?: string } }>;

@@ -42,7 +42,7 @@ function fehler(res: Response, meldung: string, status = 400, code?: string): vo
   senden(res, status, { fehler: meldung, ...(code ? { code } : {}) });
 }
 
-function asyncRoute(
+export function asyncRoute(
   handler: (req: AuthRequest, res: Response) => Promise<void>,
 ): RequestHandler {
   return (req: Request, res: Response, next: NextFunction): void => {

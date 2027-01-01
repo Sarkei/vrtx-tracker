@@ -10,6 +10,29 @@ export function requireEnv(name: string): string {
   return wert.trim();
 }
 
+/**
+ * Plausibilitätsprüfung für Mistral-Plattform-API-Keys: Ein Plattform-Key ist
+ * ein kurzes, opakes Token. Ein JWT-artiger Wert (Präfix `eyJ`, zwei Punkte)
+ * oder ein sehr langer Wert ist fast immer ein versehentlich eingetragenes
+ * Login-/Sitzungs-Token — damit antwortet die Mistral-API nur mit 401.
+ * Gibt eine Warnmeldung (ohne Key-Inhalt) oder null zurück.
+ */
+export function visionKeyWarnung(
+  key: string | null | undefined,
+  name = 'VISION_API_KEY',
+): string | null {
+  if (!key) return null;
+  const wert = key.trim();
+  const jwtArtig = wert.startsWith('eyJ') && wert.split('.').length === 3;
+  if (jwtArtig || wert.length > 200) {
+    const funktion = name === 'TEXT_AI_API_KEY' ? 'Text-KI-Funktionen' : 'Foto-/KI-Funktionen';
+    return `${name} sieht nicht wie ein Mistral-Plattform-API-Key aus ` +
+      `(wirkt wie ein Login-Token) — ${funktion} werden mit 401 fehlschlagen. ` +
+      `Bitte einen echten Plattform-API-Key von Mistral eintragen.`;
+  }
+  return null;
+}
+
 export interface Konfig {
   port: number;
   jwtSecret: string;
@@ -24,6 +47,13 @@ export interface Konfig {
 export function liesKonfig(): Konfig {
   const jwtSecret = requireEnv('JWT_SECRET');
   const visionKey = process.env.VISION_API_KEY ? process.env.VISION_API_KEY.trim() : null;
+  const visionWarnung = visionKeyWarnung(visionKey, 'VISION_API_KEY');
+  if (visionWarnung) console.warn(`[konfig] ${visionWarnung}`);
+  const textAiKeyRoh = process.env.TEXT_AI_API_KEY ? process.env.TEXT_AI_API_KEY.trim() : null;
+  if (textAiKeyRoh) {
+    const textAiWarnung = visionKeyWarnung(textAiKeyRoh, 'TEXT_AI_API_KEY');
+    if (textAiWarnung) console.warn(`[konfig] ${textAiWarnung}`);
+  }
   const visionTimeoutRoh = Number(process.env.VISION_TIMEOUT_MS ?? 110000);
   const visionTimeoutMs = Number.isFinite(visionTimeoutRoh) && visionTimeoutRoh > 0
     ? visionTimeoutRoh
@@ -57,7 +87,7 @@ export function liesKonfig(): Konfig {
     },
     textAi: {
       url: textAiUrl,
-      key: process.env.TEXT_AI_API_KEY ? process.env.TEXT_AI_API_KEY.trim() : visionKey,
+      key: textAiKeyRoh ?? visionKey,
       modell: process.env.TEXT_AI_MODEL ?? process.env.VISION_MODEL ?? 'mistral-small-latest',
       timeoutMs: textAiTimeoutMs,
       allowedHosts: (process.env.TEXT_AI_ALLOWED_HOSTS ?? textAiHost)

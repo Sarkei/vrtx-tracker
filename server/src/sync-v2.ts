@@ -186,7 +186,7 @@ export function registriereSyncV2(args: {
         const r = await db.query(
           `INSERT INTO mahlzeiten_vorlagen (
              user_id, client_id, name, mahlzeit, updated_at, deleted_at,
-             portionen, anleitung, quelle, ki_konfidenz, ki_hinweis, food_id
+             portionen, anleitung, quelle, ki_konfidenz, ki_hinweis
            ) VALUES ($1,$2,$3,$4,COALESCE($5, now()), NULL,$6,$7,$8,$9,$10)
            ON CONFLICT (user_id, client_id) DO UPDATE SET (
              name, mahlzeit, updated_at, deleted_at, portionen, anleitung,
@@ -207,7 +207,7 @@ export function registriereSyncV2(args: {
             `INSERT INTO mahlzeiten_vorlagen_items (
                vorlage_id, name, gramm, portion_amount, portion_unit, kcal, eiweiss,
                kohlenhydrate, fett, ballaststoffe, zucker, salz, sort_index,
-               quelle, ki_konfidenz, ki_hinweis
+               quelle, ki_konfidenz, ki_hinweis, food_id
              ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
             [id, i.name, i.gramm ?? null, i.portionAmount ?? null, i.portionUnit ?? null,
               i.kcal, i.eiweiss ?? null, i.kohlenhydrate ?? null, i.fett ?? null,

@@ -172,6 +172,12 @@ export function erstelleTextKiService(
         redirect: 'error',
       });
       if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          throw new TextKiFehler(
+            'KI-API-Key ungültig oder abgelaufen — Server-Konfiguration (TEXT_AI_API_KEY) prüfen.',
+            502,
+          );
+        }
         throw new TextKiFehler(`Das KI-Modell antwortete mit ${response.status}.`, 502);
       }
       const daten = await response.json() as {

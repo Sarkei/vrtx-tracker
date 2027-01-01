@@ -25,7 +25,7 @@ import {
   tokensLaden,
   tokensSpeichern,
 } from './garmin-store.js';
-import { registriereAuthUndProfil } from './auth.js';
+import { registriereAuthUndProfil, asyncRoute } from './auth.js';
 import { offSuche, offBarcode } from './off.js';
 import {
   ERLAUBTE_BILD_MIME_TYPES,
@@ -139,13 +139,13 @@ export function erstelleApp(
 
   /* ------------------------------------------------------------ Garmin */
 
-  app.post('/api/garmin/abmelden', auth, async (req: AuthRequest, res) => {
+  app.post('/api/garmin/abmelden', auth, asyncRoute(async (req: AuthRequest, res) => {
     await db.query('DELETE FROM garmin_tokens WHERE user_id = $1', [req.userId]);
     await db.query('DELETE FROM garmin_sync_status WHERE user_id = $1', [req.userId]);
     senden(res, 200, { ok: true });
-  });
+  }));
 
-  app.get('/api/garmin/status', auth, async (req: AuthRequest, res) => {
+  app.get('/api/garmin/status', auth, asyncRoute(async (req: AuthRequest, res) => {
     const userId = req.userId ?? 0;
     const tokens = await tokensLaden(db, userId, konfig.jwtSecret);
     if (!tokens) {
@@ -172,10 +172,10 @@ export function erstelleApp(
       bericht: Array.isArray(sync?.report) ? sync.report : [],
       syncFehler: sync?.fehler ?? null,
     });
-  });
+  }));
 
 
-  app.get('/api/garmin/profil-vorschau', auth, schreibLimit, async (req: AuthRequest, res) => {
+  app.get('/api/garmin/profil-vorschau', auth, schreibLimit, asyncRoute(async (req: AuthRequest, res) => {
     const userId = req.userId ?? 0;
     try {
       let tokens = await tokensLaden(db, userId, konfig.jwtSecret);
@@ -197,9 +197,9 @@ export function erstelleApp(
     } catch {
       fehler(res, 'Die Garmin-Profilvorschau ist derzeit nicht verfügbar.', 502);
     }
-  });
+  }));
 
-  app.post('/api/garmin/sync', auth, schreibLimit, async (req: AuthRequest, res) => {
+  app.post('/api/garmin/sync', auth, schreibLimit, asyncRoute(async (req: AuthRequest, res) => {
     const userId = req.userId ?? 0;
     const schema = z.object({ tage: z.number().int().min(1).max(365).optional() });
     const geparst = schema.safeParse(req.body ?? {});
@@ -313,9 +313,9 @@ export function erstelleApp(
       fehler: fehlerhafte.length,
       berichte,
     });
-  });
+  }));
 
-  app.get('/api/garmin/tag/:datum', auth, async (req: AuthRequest, res) => {
+  app.get('/api/garmin/tag/:datum', auth, asyncRoute(async (req: AuthRequest, res) => {
     const datum = String(req.params.datum ?? '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) {
       fehler(res, 'Datum im Format JJJJ-MM-TT erwartet.');
@@ -330,9 +330,9 @@ export function erstelleApp(
       [req.userId, datum],
     );
     senden(res, 200, { tag: tag.rows[0] ?? null, schlaf: schlaf.rows[0] ?? null });
-  });
+  }));
 
-  app.get('/api/garmin/reihe', auth, async (req: AuthRequest, res) => {
+  app.get('/api/garmin/reihe', auth, asyncRoute(async (req: AuthRequest, res) => {
     const von = String(req.query.von ?? '');
     const bis = String(req.query.bis ?? '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(von) || !/^\d{4}-\d{2}-\d{2}$/.test(bis)) {
@@ -348,14 +348,14 @@ export function erstelleApp(
       [req.userId, von, bis],
     );
     senden(res, 200, { tage: tage.rows, schlaf: schlaf.rows });
-  });
+  }));
 
-  app.get('/api/garmin/aktivitaeten', auth, async (req: AuthRequest, res) => {
+  app.get('/api/garmin/aktivitaeten', auth, asyncRoute(async (req: AuthRequest, res) => {
     const ergebnis = await garminAktivitaetenLaden(db, req.userId ?? 0, req.query.tage);
     senden(res, 200, ergebnis);
-  });
+  }));
 
-  app.get('/api/garmin/aktivitaeten/:id', auth, async (req: AuthRequest, res) => {
+  app.get('/api/garmin/aktivitaeten/:id', auth, asyncRoute(async (req: AuthRequest, res) => {
     const id = gueltigeGarminAktivitaetenId(req.params.id);
     if (!id) {
       fehler(res, 'Ungültige Garmin-Aktivitäts-ID.');
@@ -367,11 +367,11 @@ export function erstelleApp(
       return;
     }
     senden(res, 200, ergebnis);
-  });
+  }));
 
   /* --------------------------------------------------------- Ernährung */
 
-  app.get('/api/ernaehrung/suche', auth, async (req: AuthRequest, res) => {
+  app.get('/api/ernaehrung/suche', auth, asyncRoute(async (req: AuthRequest, res) => {
     const q = String(req.query.q ?? '').trim();
     if (q.length < 2) {
       senden(res, 200, { ergebnisse: [] });
@@ -390,9 +390,9 @@ export function erstelleApp(
       /* OFF unerreichbar: eigene Treffer reichen. */
     }
     senden(res, 200, { eigene: eigene.rows, off });
-  });
+  }));
 
-  app.get('/api/ernaehrung/barcode/:code', auth, async (req: AuthRequest, res) => {
+  app.get('/api/ernaehrung/barcode/:code', auth, asyncRoute(async (req: AuthRequest, res) => {
     const code = String(req.params.code ?? '').trim();
     if (!/^\d{6,14}$/.test(code)) {
       fehler(res, 'Barcodenummer ungültig.');
@@ -412,9 +412,9 @@ export function erstelleApp(
       return;
     }
     senden(res, 200, { quelle: 'off', lebensmittel: produkt });
-  });
+  }));
 
-  app.post('/api/ernaehrung/foto', auth, schreibLimit, async (req: AuthRequest, res) => {
+  app.post('/api/ernaehrung/foto', auth, schreibLimit, asyncRoute(async (req: AuthRequest, res) => {
     const schema = z.object({
       bildBase64: z.string().min(100).max(20_000_000),
       mimeType: z.enum(ERLAUBTE_BILD_MIME_TYPES).optional(),
@@ -451,7 +451,7 @@ export function erstelleApp(
     } catch (e) {
       fehler(res, e instanceof Error ? e.message : 'Foto-Analyse fehlgeschlagen.', 502);
     }
-  });
+  }));
 
   const lebensmittelSchema = z.object({
     name: z.string().min(2).max(200),
@@ -468,7 +468,7 @@ export function erstelleApp(
     portionLabel: z.string().max(80).nullish(),
   });
 
-  app.post('/api/ernaehrung/lebensmittel', auth, async (req: AuthRequest, res) => {
+  app.post('/api/ernaehrung/lebensmittel', auth, asyncRoute(async (req: AuthRequest, res) => {
     const geparst = lebensmittelSchema.safeParse(req.body);
     if (!geparst.success) {
       fehler(res, 'Name und Kalorien je 100 g sind nötig.');
@@ -479,7 +479,7 @@ export function erstelleApp(
       `INSERT INTO eigene_lebensmittel (
          user_id, name, marke, barcode, kcal100, eiweiss100, kohlen100, fett100,
          ballaststoffe100, zucker100, salz100, portion_g, portion_label
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
       [
         req.userId, d.name, d.marke ?? null, d.barcode ?? null, d.kcal100,
         d.eiweiss100 ?? null, d.kohlen100 ?? null, d.fett100 ?? null,
@@ -488,15 +488,15 @@ export function erstelleApp(
       ],
     );
     senden(res, 201, { lebensmittel: r.rows[0] });
-  });
+  }));
 
-  app.get('/api/ernaehrung/lebensmittel', auth, async (req: AuthRequest, res) => {
+  app.get('/api/ernaehrung/lebensmittel', auth, asyncRoute(async (req: AuthRequest, res) => {
     const r = await db.query(
       'SELECT * FROM eigene_lebensmittel WHERE user_id = $1 AND deleted_at IS NULL ORDER BY name LIMIT 200',
       [req.userId],
     );
     senden(res, 200, { lebensmittel: r.rows });
-  });
+  }));
 
   /* -------------------------------------------------------------- Sync */
 
@@ -535,7 +535,7 @@ export function erstelleApp(
     })).max(20),
   });
 
-  app.post('/api/sync/training', auth, schreibLimit, async (req: AuthRequest, res) => {
+  app.post('/api/sync/training', auth, schreibLimit, asyncRoute(async (req: AuthRequest, res) => {
     const geparst = trainingsSchema.safeParse(req.body);
     if (!geparst.success) {
       fehler(res, 'Trainingsdaten unvollständig oder ungültig.');
@@ -593,7 +593,7 @@ export function erstelleApp(
       gespeichert += 1;
     }
     senden(res, 200, { gespeichert });
-  });
+  }));
 
   const cardioSchema = z.object({
     aktivitaeten: z.array(z.object({
@@ -613,7 +613,7 @@ export function erstelleApp(
     })).max(20),
   });
 
-  app.post('/api/sync/cardio', auth, schreibLimit, async (req: AuthRequest, res) => {
+  app.post('/api/sync/cardio', auth, schreibLimit, asyncRoute(async (req: AuthRequest, res) => {
     const geparst = cardioSchema.safeParse(req.body);
     if (!geparst.success) {
       fehler(res, 'Cardio-Daten unvollständig oder ungültig.');
@@ -654,7 +654,7 @@ export function erstelleApp(
       gespeichert += 1;
     }
     senden(res, 200, { gespeichert });
-  });
+  }));
 
   const ernahrungSchema = z.object({
     eintraege: z.array(z.object({
@@ -681,7 +681,7 @@ export function erstelleApp(
     })).max(100),
   });
 
-  app.post('/api/sync/ernaehrung', auth, schreibLimit, async (req: AuthRequest, res) => {
+  app.post('/api/sync/ernaehrung', auth, schreibLimit, asyncRoute(async (req: AuthRequest, res) => {
     const geparst = ernahrungSchema.safeParse(req.body);
     if (!geparst.success) {
       fehler(res, 'Ernährungseinträge unvollständig oder ungültig.');
@@ -732,7 +732,7 @@ export function erstelleApp(
       gespeichert += 1;
     }
     senden(res, 200, { gespeichert });
-  });
+  }));
 
   const koerperSchema = z.object({
     datum: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -740,7 +740,7 @@ export function erstelleApp(
     wasserMl: z.number().int().min(0).max(20000).optional(),
   });
 
-  app.post('/api/koerper', auth, schreibLimit, async (req: AuthRequest, res) => {
+  app.post('/api/koerper', auth, schreibLimit, asyncRoute(async (req: AuthRequest, res) => {
     const geparst = koerperSchema.safeParse(req.body);
     if (!geparst.success || [geparst.data.gewichtKg, geparst.data.wasserMl].every((wert) => wert === undefined)) {
       fehler(res, 'Gewicht oder Wasser fehlt.');
@@ -775,7 +775,7 @@ export function erstelleApp(
       /* Queue-Fehler blockiert den Sync nicht. */
     }
     senden(res, 200, { ok: true });
-  });
+  }));
 
   /* -------------------------------------- Neue Entitäten 1.5.0 (Backup) */
 
@@ -796,7 +796,7 @@ export function erstelleApp(
     })).max(1000),
   });
 
-  app.post('/api/sync/supplements', auth, schreibLimit, async (req: AuthRequest, res) => {
+  app.post('/api/sync/supplements', auth, schreibLimit, asyncRoute(async (req: AuthRequest, res) => {
     const geparst = supplementSchema.safeParse(req.body);
     if (!geparst.success) {
       fehler(res, 'Supplement-Daten unvollständig oder ungültig.');
@@ -829,7 +829,7 @@ export function erstelleApp(
       gespeichert += 1;
     }
     senden(res, 200, { gespeichert });
-  });
+  }));
 
   const umfaengeSchema = z.object({
     eintraege: z.array(z.object({
@@ -845,7 +845,7 @@ export function erstelleApp(
     })).max(400),
   });
 
-  app.post('/api/sync/umfaenge', auth, schreibLimit, async (req: AuthRequest, res) => {
+  app.post('/api/sync/umfaenge', auth, schreibLimit, asyncRoute(async (req: AuthRequest, res) => {
     const geparst = umfaengeSchema.safeParse(req.body);
     if (!geparst.success) {
       fehler(res, 'Umfangsdaten unvollständig oder ungültig.');
@@ -891,7 +891,7 @@ export function erstelleApp(
       gespeichert += 1;
     }
     senden(res, 200, { gespeichert });
-  });
+  }));
 
   const verletzungsSchema = z.object({
     eintraege: z.array(z.object({
@@ -905,7 +905,7 @@ export function erstelleApp(
     })).max(100),
   });
 
-  app.post('/api/sync/verletzungen', auth, schreibLimit, async (req: AuthRequest, res) => {
+  app.post('/api/sync/verletzungen', auth, schreibLimit, asyncRoute(async (req: AuthRequest, res) => {
     const geparst = verletzungsSchema.safeParse(req.body);
     if (!geparst.success) {
       fehler(res, 'Verletzungsdaten unvollständig oder ungültig.');
@@ -928,22 +928,22 @@ export function erstelleApp(
       gespeichert += 1;
     }
     senden(res, 200, { gespeichert });
-  });
+  }));
 
   /* ------------------------------------------- Garmin Write-Back Status */
 
-  app.get('/api/garmin/writeback', auth, async (req: AuthRequest, res) => {
+  app.get('/api/garmin/writeback', auth, asyncRoute(async (req: AuthRequest, res) => {
     senden(res, 200, await writebackUebersicht(db, req.userId));
-  });
+  }));
 
-  app.post('/api/garmin/writeback', auth, schreibLimit, async (req: AuthRequest, res) => {
+  app.post('/api/garmin/writeback', auth, schreibLimit, asyncRoute(async (req: AuthRequest, res) => {
     const ergebnis = await verarbeiteUserJobs(konfig, db, req.userId);
     senden(res, 200, { ok: true, ...ergebnis, uebersicht: await writebackUebersicht(db, req.userId) });
-  });
+  }));
 
   /* ----------------------------------------------- KFA-Foto-Schätzung */
 
-  app.post('/api/vision/kfa', auth, schreibLimit, async (req: AuthRequest, res) => {
+  app.post('/api/vision/kfa', auth, schreibLimit, asyncRoute(async (req: AuthRequest, res) => {
     const schema = z.object({
       bildBase64: z.string().min(100).max(20_000_000),
       mimeType: z.enum(ERLAUBTE_BILD_MIME_TYPES).optional(),
@@ -979,7 +979,7 @@ export function erstelleApp(
     } catch (e) {
       fehler(res, e instanceof Error ? e.message : 'Analyse fehlgeschlagen.', 502);
     }
-  });
+  }));
 
   registriereSync21({ app, db, auth, schreibLimit });
 

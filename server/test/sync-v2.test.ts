@@ -112,6 +112,77 @@ test('Sync v2: Mahlzeitenvorlage erhält Portionen und Mikro-Nährstoffe', async
   });
 });
 
+test('Sync v2: Mahlzeitenvorlagen-INSERTs sind spalten-/platzhalter-/parameterkonsistent (F5)', async () => {
+  await mitServer(async (basis, db, token) => {
+    const res = await post(basis, token, '/api/sync/mahlzeitenvorlagen', {
+      vorlagen: [{
+        clientId: 'meal-check-01', name: 'Konsistenzprobe', mahlzeit: 'mittag',
+        items: [{
+          foodId: 42, name: 'Reis', gramm: 100, kcal: 130, eiweiss: 3,
+          kohlenhydrate: 28, fett: 0.5, sortIndex: 0,
+        }],
+      }],
+    });
+    assert.equal(res.status, 200);
+
+    const spaltenVon = (text: string): string[] => {
+      const treffer = text.match(/INSERT INTO \w+ \(([^)]*)\)/s);
+      assert.ok(treffer?.[1]);
+      return treffer[1].split(',').map((s) => s.trim()).filter(Boolean);
+    };
+    const maxPlatzhalter = (text: string): number =>
+      Math.max(...[...text.matchAll(/\$(\d+)/g)].map((m) => Number(m[1])));
+
+    // Items-INSERT: Regression F5 — es waren 16 Spalten, aber 17 Parameter
+    // (food_id fehlte in der Spaltenliste, der Wert hing als $17 in der Luft).
+    const items = db.queries.find((q) => q.text.includes('INSERT INTO mahlzeiten_vorlagen_items'));
+    assert.ok(items);
+    const itemSpalten = spaltenVon(items.text);
+    assert.equal(itemSpalten.length, 17);
+    assert.equal(maxPlatzhalter(items.text), itemSpalten.length);
+    assert.equal(items.params.length, itemSpalten.length);
+    assert.equal(itemSpalten.indexOf('food_id'), 16);
+    assert.equal(items.params[16], 42);
+
+    // Eltern-INSERT: food_id existiert an mahlzeiten_vorlagen gar nicht;
+    // Spaltenzahl muss zur Zahl der VALUES-Ausdrücke passen.
+    const eltern = db.queries.find((q) => q.text.includes('INSERT INTO mahlzeiten_vorlagen ('));
+    assert.ok(eltern);
+    const elternSpalten = spaltenVon(eltern.text);
+    assert.ok(!elternSpalten.includes('food_id'));
+    const werte = eltern.text.match(/\) VALUES \(([\s\S]*?)\)\s*ON CONFLICT/);
+    assert.ok(werte?.[1]);
+    let tiefe = 0;
+    let ausdruecke = 1;
+    for (const zeichen of werte[1]) {
+      if (zeichen === '(') tiefe += 1;
+      if (zeichen === ')') tiefe -= 1;
+      if (zeichen === ',' && tiefe === 0) ausdruecke += 1;
+    }
+    assert.equal(ausdruecke, elternSpalten.length);
+    assert.equal(maxPlatzhalter(eltern.text), eltern.params.length);
+  });
+});
+
+test('Regression F1: DB-Fehler in bisher ungeschützter Route liefert 500 statt Prozess-Exit', async () => {
+  await mitServer(async (basis, db, token) => {
+    db.failure = () => true;
+    const originalConsoleError = console.error;
+    console.error = () => {};
+    let res: Response;
+    try {
+      res = await fetch(basis + '/api/garmin/status', {
+        headers: { Authorization: 'Bearer ' + token },
+      });
+    } finally {
+      console.error = originalConsoleError;
+      db.failure = null;
+    }
+    assert.equal(res.status, 500);
+    assert.deepEqual(await res.json(), { fehler: 'Interner Serverfehler.' });
+  });
+});
+
 test('Sync v2: Löschaufträge sind auf Nutzer und Entity begrenzt', async () => {
   await mitServer(async (basis, db, token) => {
     const res = await post(basis, token, '/api/sync/loeschungen', {
