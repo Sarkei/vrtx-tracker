@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/api.dart';
+import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/settings.dart';
 import '../common.dart';
@@ -42,15 +43,20 @@ class _WritebackPanelState extends ConsumerState<WritebackPanel> {
       _meldung = null;
     });
     final api = ref.read(apiClientProvider);
+    final l10n = AppLocalizations.of(context);
     try {
       await api.writebackJetzt();
       ref.invalidate(writebackStatusProvider);
-      if (mounted) setState(() => _meldung = 'Übertragung wurde angestoßen.');
+      if (mounted) {
+        setState(() => _meldung = l10n.garminWritebackUebertragungAngestossen);
+      }
     } on ApiException catch (fehler) {
       if (mounted) setState(() => _meldung = fehler.meldung);
     } catch (_) {
       if (mounted) {
-        setState(() => _meldung = 'Die Übertragung ist derzeit nicht möglich.');
+        setState(
+          () => _meldung = l10n.garminWritebackUebertragungNichtMoeglich,
+        );
       }
     } finally {
       if (mounted) setState(() => _laeuft = false);
@@ -59,11 +65,12 @@ class _WritebackPanelState extends ConsumerState<WritebackPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final status = ref.watch(writebackStatusProvider).valueOrNull ?? {};
     final jobs = (status['jobs'] as List?) ?? [];
     if (jobs.isEmpty) return const SizedBox.shrink();
     final eintraege = jobs.whereType<Map>().map((job) {
-      final typ = job['typ']?.toString() ?? 'Unbekannt';
+      final typ = job['typ']?.toString() ?? l10n.garminUnbekannt;
       final statusWert = job['status']?.toString() ?? 'unbekannt';
       final anzahl = job['anzahl']?.toString() ?? '0';
       return VrtxDetailEintrag(
@@ -85,17 +92,17 @@ class _WritebackPanelState extends ConsumerState<WritebackPanel> {
               Icons.cloud_upload_outlined,
               color: hatFehler ? scheme.error : scheme.primary,
             ),
-            title: const Text('Übertragung an Garmin'),
+            title: Text(l10n.garminWritebackTitel),
             subtitle: Text(
               hatFehler
-                  ? 'Mindestens eine Übertragung ist fehlgeschlagen. Details antippen.'
-                  : '${eintraege.length} Statusgruppen, Details antippen.',
+                  ? l10n.garminWritebackFehlerHinweis
+                  : l10n.garminWritebackStatusgruppen(eintraege.length),
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => vrtxDetailsAnzeigen(
               context,
-              titel: 'Übertragung an Garmin',
-              untertitel: 'Offene, übertragene und nicht verfügbare Rückschreibungen. Manche Datentypen benötigen Garmin Connect+.',
+              titel: l10n.garminWritebackTitel,
+              untertitel: l10n.garminWritebackBeschreibung,
               eintraege: eintraege,
             ),
           ),
@@ -105,8 +112,7 @@ class _WritebackPanelState extends ConsumerState<WritebackPanel> {
               children: [
                 Expanded(
                   child: Text(
-                    _meldung ??
-                        'Die Warteschlange kann manuell gesendet werden.',
+                    _meldung ?? l10n.garminWritebackWarteschlangeManuell,
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
@@ -121,7 +127,7 @@ class _WritebackPanelState extends ConsumerState<WritebackPanel> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.send_outlined),
-                  label: const Text('Jetzt senden'),
+                  label: Text(l10n.garminWritebackJetztSenden),
                 ),
               ],
             ),

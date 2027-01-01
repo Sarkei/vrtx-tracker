@@ -11,6 +11,7 @@ import '../../core/bildformat.dart';
 import '../../core/util.dart';
 import '../../data/api.dart';
 import '../../data/db.dart';
+import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/settings.dart';
 import '../common.dart';
@@ -60,6 +61,7 @@ class _UmfaengeKarteState extends ConsumerState<UmfaengeKarte> {
       double.tryParse(_felder[schluessel]!.text.trim().replaceFirst(',', '.'));
 
   Future<void> _speichern() async {
+    final l10n = AppLocalizations.of(context);
     final werte = {
       'bauchCm': _wert('bauchCm'),
       'brustCm': _wert('brustCm'),
@@ -69,7 +71,7 @@ class _UmfaengeKarteState extends ConsumerState<UmfaengeKarte> {
       'halsCm': _wert('halsCm'),
     };
     if (werte.values.every((wert) => wert == null)) {
-      setState(() => _meldung = 'Bitte erfasse mindestens einen Umfang.');
+      setState(() => _meldung = l10n.gesundheitUmfaengeMindestensEiner);
       return;
     }
     setState(() {
@@ -88,13 +90,11 @@ class _UmfaengeKarteState extends ConsumerState<UmfaengeKarte> {
         halsCm: werte['halsCm'],
       );
       if (mounted) {
-        setState(() => _meldung = 'Umfänge gespeichert.');
+        setState(() => _meldung = l10n.gesundheitUmfaengeGespeichert);
       }
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _meldung = 'Die Umfänge konnten nicht gespeichert werden.',
-        );
+        setState(() => _meldung = l10n.gesundheitUmfaengeSpeichernFehler);
       }
     } finally {
       if (mounted) setState(() => _laeuft = false);
@@ -103,6 +103,7 @@ class _UmfaengeKarteState extends ConsumerState<UmfaengeKarte> {
 
   Future<void> _kfaFoto() async {
     if (_fotoLaeuft) return;
+    final l10n = AppLocalizations.of(context);
     final picker = ImagePicker();
     final aufnahme = await picker.pickImage(
       source: ImageSource.camera,
@@ -113,7 +114,7 @@ class _UmfaengeKarteState extends ConsumerState<UmfaengeKarte> {
     if (aufnahme == null) return;
     setState(() {
       _fotoLaeuft = true;
-      _meldung = 'Analysiere Foto ...';
+      _meldung = l10n.gesundheitKfaFotoAnalysiere;
     });
     try {
       final bytes = await aufnahme.readAsBytes();
@@ -141,21 +142,27 @@ class _UmfaengeKarteState extends ConsumerState<UmfaengeKarte> {
       final hinweis = antwort['hinweis'] as String?;
       if (kfa == null || kfa <= 0) {
         if (mounted) {
-          setState(() => _meldung = hinweis ?? 'Schätzung nicht möglich.');
+          setState(
+            () =>
+                _meldung = hinweis ?? l10n.gesundheitKfaSchaetzungNichtMoeglich,
+          );
         }
         return;
       }
       await umfangSpeichern(ref, tagYmd: ymd(clock.now()), kfaProzent: kfa);
       if (!mounted) return;
       setState(() {
-        _meldung =
-            'Geschätzt: ${_dezimal(kfa)} % KFA (zwischen ${_dezimal(min ?? kfa - 1.5)} und ${_dezimal(max ?? kfa + 1.5)} %). Die Foto-Schätzung ist kein medizinischer Messwert.';
+        _meldung = l10n.gesundheitKfaGeschaetzt(
+          _dezimal(kfa),
+          _dezimal(min ?? kfa - 1.5),
+          _dezimal(max ?? kfa + 1.5),
+        );
       });
     } on ApiException catch (fehler) {
       if (mounted) setState(() => _meldung = fehler.meldung);
     } on IOException {
       if (mounted) {
-        setState(() => _meldung = 'Foto konnte nicht gelesen werden.');
+        setState(() => _meldung = l10n.gesundheitKfaFotoNichtLesbar);
       }
     } finally {
       if (mounted) setState(() => _fotoLaeuft = false);
@@ -164,6 +171,7 @@ class _UmfaengeKarteState extends ConsumerState<UmfaengeKarte> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final heute = ref.watch(umfangHeuteProvider).valueOrNull;
     final reihe = ref.watch(umfangReiheProvider).valueOrNull ?? [];
     final textTheme = Theme.of(context).textTheme;
@@ -185,7 +193,7 @@ class _UmfaengeKarteState extends ConsumerState<UmfaengeKarte> {
           child: ExpansionTile(
             key: const Key('umfaenge_expansion'),
             leading: const Icon(Icons.straighten_outlined),
-            title: const Text('Körperumfänge'),
+            title: Text(l10n.gesundheitKoerperumfaenge),
             subtitle: Text(_zusammenfassung(heute)),
             children: [
               Padding(
@@ -213,7 +221,9 @@ class _UmfaengeKarteState extends ConsumerState<UmfaengeKarte> {
                                         decimal: true,
                                       ),
                                   decoration: InputDecoration(
-                                    labelText: '${_namen[schluessel]!} in cm',
+                                    labelText: l10n.gesundheitUmfangInCm(
+                                      _namen[schluessel]!,
+                                    ),
                                     isDense: true,
                                   ),
                                 ),
@@ -225,7 +235,9 @@ class _UmfaengeKarteState extends ConsumerState<UmfaengeKarte> {
                     if (heute?.kfaProzent != null) ...[
                       const SizedBox(height: 12),
                       Text(
-                        'KFA heute: ${_dezimal(heute!.kfaProzent!)} %',
+                        l10n.gesundheitKfaHeuteWert(
+                          _dezimal(heute!.kfaProzent!),
+                        ),
                         style: textTheme.bodyMedium?.copyWith(
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
@@ -233,7 +245,7 @@ class _UmfaengeKarteState extends ConsumerState<UmfaengeKarte> {
                     ],
                     const SizedBox(height: 12),
                     Text(
-                      'Die KFA-Foto-Schätzung ist eine Orientierung und kein medizinischer Messwert.',
+                      l10n.gesundheitKfaFotoHinweis,
                       style: textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -258,7 +270,7 @@ class _UmfaengeKarteState extends ConsumerState<UmfaengeKarte> {
                                   ),
                                 )
                               : const Icon(Icons.save_outlined),
-                          label: const Text('Umfänge speichern'),
+                          label: Text(l10n.gesundheitUmfaengeSpeichern),
                         ),
                         OutlinedButton.icon(
                           onPressed: _fotoLaeuft || _laeuft ? null : _kfaFoto,
@@ -271,7 +283,7 @@ class _UmfaengeKarteState extends ConsumerState<UmfaengeKarte> {
                                   ),
                                 )
                               : const Icon(Icons.photo_camera_outlined),
-                          label: const Text('KFA-Foto'),
+                          label: Text(l10n.gesundheitKfaFoto),
                         ),
                       ],
                     ),
@@ -288,9 +300,11 @@ class _UmfaengeKarteState extends ConsumerState<UmfaengeKarte> {
             child: ListTile(
               key: const Key('umfaenge_verlauf'),
               leading: const Icon(Icons.insights_outlined),
-              title: const Text('Verlauf und Details'),
+              title: Text(l10n.gesundheitUmfaengeVerlaufDetails),
               subtitle: Text(
-                '${reihe.length} ${reihe.length == 1 ? 'Eintrag' : 'Einträge'} in den letzten 90 Tagen',
+                reihe.length == 1
+                    ? l10n.gesundheitUmfaengeEintragSingular(reihe.length)
+                    : l10n.gesundheitUmfaengeEintraegePlural(reihe.length),
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _verlaufAnzeigen(context, reihe),
@@ -324,17 +338,17 @@ class _UmfaengeKarteState extends ConsumerState<UmfaengeKarte> {
     BuildContext context,
     List<KoerperUmfang> reihe,
   ) {
+    final l10n = AppLocalizations.of(context);
     return vrtxDetailsAnzeigen(
       context,
-      titel: 'Körperumfänge im Verlauf',
-      untertitel:
-          'Gespeicherte Einträge der letzten 90 Tage, neuester Eintrag zuerst.',
+      titel: l10n.gesundheitUmfaengeVerlaufTitel,
+      untertitel: l10n.gesundheitUmfaengeVerlaufBeschreibung,
       eintraege: [
         for (final tag in reihe.reversed)
           VrtxDetailEintrag(
             _datum(tag.tagYmd),
             _messungen(tag).isEmpty
-                ? 'Keine Messwerte'
+                ? l10n.gesundheitUmfaengeKeineMesswerte
                 : _messungen(tag).join('\n'),
           ),
       ],
