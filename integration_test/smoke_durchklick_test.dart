@@ -327,7 +327,16 @@ void main() {
     );
     expect(find.byType(TrackingScreen), findsOneWidget);
     await _foto(binding, tester, '06-cardio-tracking');
-    await tester.pageBack();
+    // Der TrackingScreen hat keinen BackButton, sondern ein eigenes
+    // Schließen-Icon in der AppBar (pageBack() würde ins Leere laufen).
+    await _tippe(
+      tester,
+      find.descendant(
+        of: find.byType(TrackingScreen),
+        matching: find.byIcon(Icons.close),
+      ),
+      meldung: 'Schließen-Icon im TrackingScreen nicht gefunden.',
+    );
     await _warteBis(
       tester,
       () => find.byType(TrackingScreen).evaluate().isEmpty,
