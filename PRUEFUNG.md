@@ -25,6 +25,7 @@ und werden in den Release-Notes ausdrücklich als „nicht gerätegetestet" bena
 | Funktion | Prüfmethode |
 |---|---|
 | Registrieren / Anmelden / Abmelden (JWT + rotierende Refresh-Tokens, Token-Version) | Server-Tests + Live-Smoke (Register 201, Login 200, /auth/me 200) |
+| Abmelden → App landet ohne Neustart auf dem Anmeldescreen; von dort erneute Anmeldung möglich | Durchklick; Regressionstest mit werfendem Secure-Storage-Mock in test/state/settings_test.dart |
 | Passwort ändern (mit Alt-Passwort) | Live-Smoke (200), Server-Tests |
 | Konto löschen (mit Passwort, zweistufige UI-Bestätigung) | Live-Smoke (200, Login danach 401), Widget-Tests |
 | Passwort-Reset | nur per NAS-Admin (kein Mail-Kanal) — dokumentierte Einschränkung |
@@ -80,6 +81,7 @@ und werden in den Release-Notes ausdrücklich als „nicht gerätegetestet" bena
 | Garmin-Detailansichten (Diagramme, Historie) | Widget-Tests |
 | Health Connect Hybrid: HC führt Basisdaten (Schritte, Distanz, Kalorien, Etagen, SpO₂, Atem, HRV, VO₂max, Schlafphasen), Garmin-Exklusivwerte (Stress, Body Battery, Readiness u. a.) bleiben Garmin; Merge-Matrix + Provenienz `quellen` in syncStatusJson | Core-Tests (`gesundheit_merge_test`, `health_connect_test`), State-Tests (Matrix, Lesefehler, Backfill), Widget-Tests (Karte: letzter Sync/Fehler; Screen: Quellen-Label); echte Berechtigungen/Daten nur Geräte-Test |
 | Health Connect Aktivitäten-Import (clientId `hc-`, Dedup ±10 Min. lokal + gegen Garmin-Liste) + Körperfett lokal (Schema 9, nicht im Server-Sync) | State-Test Workout-Import/Dedup; Migrationstest Schema 9; Geräte-Test |
+| Berechtigungsliste: Die in der App angefragten HC-Typen (healthConnectAlleTypen) gegen die READ_*-Deklarationen im Overlay-Manifest abgleichen | automatischer Test test/data/health_connect_manifest_test.dart muss grün sein; Geräte-Stichprobe: Dialog zeigt alle Typen (Distanz, Kalorien, SpO2, HRV, VO2max, Körperfett, Workouts …) |
 | Gewichtsverlauf, Schlafphasen, Readiness, Trainingslast, Muskelkarte, Statistiken | Widget-/Unit-Tests |
 
 ### App-Rahmen

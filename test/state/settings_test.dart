@@ -466,4 +466,51 @@ void main() {
     expect(e.onboardingAbgeschlossen, isFalse);
     expect(e.datenbankDatei, 'vrtx_local.sqlite');
   });
+
+  test('Abmeldung bleibt bei Secure-Storage-Fehler abgemeldet', () async {
+    SharedPreferences.setMockInitialValues({});
+    const secureChannel =
+        MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(secureChannel, (call) async {
+      final argumente = call.arguments as Map<Object?, Object?>;
+      final schluessel = argumente['key'] as String?;
+      switch (call.method) {
+        case 'read':
+          return schluessel == null ? null : sichererSpeicher[schluessel];
+        case 'write':
+          sichererSpeicher[schluessel!] = argumente['value'] as String;
+          return null;
+        case 'delete':
+          throw PlatformException(
+            code: 'secure_storage_fehler',
+            message: 'Secure Storage ist nicht verfuegbar',
+          );
+        case 'deleteAll':
+          sichererSpeicher.clear();
+          return null;
+        default:
+          return null;
+      }
+    });
+
+    final c = await laden();
+    final notifier = c.read(einstellungenProvider.notifier);
+    await notifier.authAntwortUebernehmen({
+      'token': 'jwt-neu',
+      'user': {
+        'id': 7,
+        'email': 'konto@example.invalid',
+        'displayName': 'Konto',
+        'onboardingCompleted': false,
+        'profile': <String, dynamic>{},
+      },
+    }, AuthModus.passwort);
+
+    await expectLater(notifier.abmelden(), completes);
+
+    final e = c.read(einstellungenProvider);
+    expect(e.authModus, AuthModus.unbestimmt);
+    expect(e.token, isEmpty);
+  });
 }
