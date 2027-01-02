@@ -5,6 +5,36 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
 
 ## [Unreleased]
 
+## [2.4.2] - 02.01.2027
+
+### Behoben
+- Garmin-Sync (Geräte-Test-Befund v2.4.1): Der Server holt jetzt
+  heute UND gestern bei jedem Sync immer final von Garmin — die
+  bisherige Freshness-Regel übersprang auch gestern bis zu 24 Stunden
+  und lieferte endgültige Schlaf-/Tageswerte zu spät. Die Regel steht
+  als testbarer Helper (garmin-sync-fenster.ts) im Server.
+- Sync-Meldung ehrlich: Statt „frische Tage übersprungen" nennt die
+  Kurzmeldung jetzt neu geholte Tage, bereits aktuelle Tage und den
+  Server-Bestand („Auf dem Server liegen N Tage vor."). Die
+  übersprungenen Tage waren serverseitig vollständig — es fehlte
+  keine Historie, die alte Meldung las sich nur wie Datenverlust.
+- Vital-Screen: Ein einmaliger transienter Fehler beim Laden des
+  heutigen Serverstands wurde zum Dauerbanner („Der heutige
+  Serverstand konnte nicht geladen werden"). Der Heute-Fehler steht
+  jetzt in einem eigenen State (heuteServerFehlerProvider, mit
+  Fehlergrund), wird bei Erfolg gelöscht, und der Vital-Screen lädt
+  den Heute-Stand bei jedem Öffnen neu — kein Dauerbanner mehr.
+
+### Hinweis
+- **Noch nicht auf einem echten Gerät getestet** — verifiziert über
+  die volle Test-Suite (Server 155/155, Flutter 463/463 grün),
+  Analyzer (0 Fehler / 0 Warnungen) sowie Main-CI und
+  Android-Smoketest auf GitHub zum Merge-Stand. Der Geräte-Test auf
+  dem Pixel (siehe Release-Notes zu v2.4.2) steht noch aus.
+- Server-Release: Der Server wird mit Version 2.4.2 auf dem NAS
+  deployed (vorher 2.3.2); Ping muss nach dem Deploy 2.4.2 zeigen.
+
+
 ## [2.4.1] - 02.01.2027
 
 ### Behoben
