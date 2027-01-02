@@ -297,8 +297,8 @@ export function erstelleApp(
     }
 
     const bestandRes = await db.query(
-      'SELECT count(*)::int AS n FROM garmin_tage WHERE user_id = $1 AND datum BETWEEN $2 AND $3',
-      [userId, ymdVorTagen(tage - 1), heute],
+      `SELECT count(*)::int AS n, to_char(min(datum), 'YYYY-MM-DD') AS von FROM garmin_tage WHERE user_id = $1`,
+      [userId],
     );
 
     const aktionsErgebnis = await garmin.aktivitaeten(tokens, tage, refreshSpeichern);
@@ -354,6 +354,7 @@ export function erstelleApp(
       ok: fehlerhafte.length === 0,
       tage: reihe.length,
       bestand: Number(bestandRes.rows[0]?.n ?? 0),
+      bestandVon: (bestandRes.rows[0]?.von ?? null),
       uebersprungen: Math.max(0, tage - angefragteTage),
       aktivitaeten: gespeicherteAktivitaeten,
       fehler: fehlerhafte.length,

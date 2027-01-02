@@ -74,6 +74,8 @@ und werden in den Release-Notes ausdrücklich als „nicht gerätegetestet" bena
 | Makro- + Mikronährstoff-Auswertung | Unit-/Widget-Tests |
 | kcal-Karte (Start + Ernährung): ausschließlich den aktuellen Gesamtverbrauch als kcal-Zahl anzeigen; keine Budget-Zahlen (Zielbudget, Basis, „übrig“) auf diesen Karten | Widget-Tests; Anzeige-Stichprobe auf Start und Ernährung |
 
+- [ ] Ernährung: Makros (Eiweiß/Kohlenhydrate/Fett) sind nur einmal sichtbar.
+
 ### Gesundheit
 | Funktion | Prüfmethode |
 |---|---|
@@ -88,6 +90,12 @@ und werden in den Release-Notes ausdrücklich als „nicht gerätegetestet" bena
 | Gewichtsverlauf, Schlafphasen, Readiness, Trainingslast, Muskelkarte, Statistiken | Widget-/Unit-Tests |
 | Vital: Der Fehler ‚heutiger Serverstand konnte nicht geladen werden' verschwindet nach erfolgreichem Laden von selbst (Vital-Screen erneut öffnen genügt) — kein Dauerbanner nach einem einmaligen Netzfehler. | State-/Widget-Tests (`heute_serverstand_test.dart`) |
 | Lade-Robustheit: Ein transienter Fehler beim Neuladen (z. B. Flugmodus kurz an/aus) erzeugt kein rotes Fehlerband; erst ein anhaltender Fehler zeigt einen dezenten Hinweis; nach erfolgreichem Laden verschwindet der Hinweis | State-/Widget-Tests; Gerätetest mit kurzzeitigem Netzverlust |
+
+- [ ] Ernährung: Im Kalorien-Ring gilt Aktiv + Passiv = Gesamt.
+- [ ] Datenstand am Kalorien-Ring liegt nie in der Zukunft.
+- [ ] Garmin-Sync-Meldung zeigt den gesamten Server-Bestand mit
+  ältestem Datum (nach dem ersten Sync mit 2.5.1: bis zu 365 Tage);
+  Verlauf ist in Vital/Statistik über diese Tage blätterbar.
 
 ### App-Rahmen
 | Funktion | Prüfmethode |

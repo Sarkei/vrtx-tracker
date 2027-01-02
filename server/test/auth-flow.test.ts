@@ -4,7 +4,27 @@ import { erstelleApp } from '../src/server.ts';
 import type { Konfig } from '../src/config.ts';
 import type { GarminDienste, LoginErgebnis, LoginTag, TokenSpeicher } from '../src/garmin.js';
 import { entschluesseln } from '../src/krypto.ts';
-import { FakeDb } from './fake-db.ts';
+import { FakeDb, type FakeZeile } from './fake-db.ts';
+
+class GarminSyncFakeDb extends FakeDb {
+  override async query(
+    text: string,
+    params: unknown[] = [],
+  ): Promise<{ rows: FakeZeile[]; rowCount: number }> {
+    const sql = text.trim().replace(/\s+/g, ' ');
+    if (sql === `SELECT count(*)::int AS n, to_char(min(datum), 'YYYY-MM-DD') AS von FROM garmin_tage WHERE user_id = $1`) {
+      this.queries.push({ text, params });
+      const daten = this.garminTage
+        .map((row) => String(row.datum ?? '').slice(0, 10))
+        .sort();
+      return {
+        rows: [{ n: this.garminTage.length, von: daten[0] ?? null }],
+        rowCount: 1,
+      };
+    }
+    return super.query(text, params);
+  }
+}
 
 const konfig: Konfig = {
   port: 0,
@@ -222,7 +242,7 @@ test('Profil und Passwort-Wiederherstellung funktionieren für ein Garmin-Konto'
 });
 
 test('Garmin-Sync persistiert erneuerte Tokens und legitime Nullwerte', async () => {
-  const db = new FakeDb();
+  const db = new GarminSyncFakeDb();
   const erneuert = JSON.stringify({
     access_token: 'erneuert',
     expires_at: 200,
@@ -258,7 +278,7 @@ test('Garmin-Sync persistiert erneuerte Tokens und legitime Nullwerte', async ()
 
 
 test('Garmin-Sync überspringt nur frische Historie ab vorgestern und holt gestern immer', async () => {
-  const db = new FakeDb();
+  const db = new GarminSyncFakeDb();
   const datum = (offsetTage: number): string => new Date(Date.now() + offsetTage * 86_400_000)
     .toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   const heute = datum(0);
@@ -296,8 +316,28 @@ test('Garmin-Sync überspringt nur frische Historie ab vorgestern und holt geste
   });
 });
 
+test('Garmin-Sync zählt den Bestand fensterlos und meldet den ältesten Tag', async () => {
+  const db = new GarminSyncFakeDb();
+  const datum = (offsetTage: number): string => new Date(Date.now() + offsetTage * 86_400_000)
+    .toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  const heute = datum(0);
+  const aeltester = datum(-400);
+  db.garminTage.push({ datum: heute, aktualisiert: new Date().toISOString() });
+  db.garminTage.push({ datum: aeltester, aktualisiert: new Date().toISOString() });
+
+  await mitServer(db, garminFake(), async (basis) => {
+    const login = await anfrage(basis, 'POST', '/api/auth/garmin', {
+      email: 'bestand@example.de', passwort: 'garmin-passwort',
+    });
+    const sync = await anfrage(basis, 'POST', '/api/garmin/sync', { tage: 1 }, login.daten.token);
+    assert.equal(sync.status, 200);
+    assert.equal(sync.daten.bestand, 2);
+    assert.equal(sync.daten.bestandVon, aeltester);
+  });
+});
+
 test('Garmin-Sync meldet Endpunkt-Teilausfälle und speichert erfolgreiche Tageswerte', async () => {
-  const db = new FakeDb();
+  const db = new GarminSyncFakeDb();
   const heute = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   const garmin = garminFake({
     historieVoll: async (): Promise<LoginTag[]> => [{

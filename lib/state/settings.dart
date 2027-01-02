@@ -63,6 +63,7 @@ class Einstellungen {
   final int hcLetzteDatensaetze;
   final String hcLetzterFehler;
   final bool hcBackfillErledigt;
+  final bool garminBackfillErledigt;
 
   /// Serverzeit (`serverZeit`) des letzten erfolgreichen Sync-Pulls (F4).
   /// Leer, solange noch kein Pull lief; dient als `seit`-Wert des nächsten
@@ -98,6 +99,7 @@ class Einstellungen {
     this.hcLetzteDatensaetze = 0,
     this.hcLetzterFehler = '',
     this.hcBackfillErledigt = false,
+    this.garminBackfillErledigt = false,
     this.letzterPullSeit = '',
   });
 
@@ -144,6 +146,7 @@ class Einstellungen {
     int? hcLetzteDatensaetze,
     String? hcLetzterFehler,
     bool? hcBackfillErledigt,
+    bool? garminBackfillErledigt,
     String? letzterPullSeit,
   }) {
     return Einstellungen(
@@ -184,6 +187,8 @@ class Einstellungen {
           hcLetzteDatensaetze ?? this.hcLetzteDatensaetze,
       hcLetzterFehler: hcLetzterFehler ?? this.hcLetzterFehler,
       hcBackfillErledigt: hcBackfillErledigt ?? this.hcBackfillErledigt,
+      garminBackfillErledigt:
+          garminBackfillErledigt ?? this.garminBackfillErledigt,
       letzterPullSeit: letzterPullSeit ?? this.letzterPullSeit,
     );
   }
@@ -326,6 +331,8 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
       hcLetzteDatensaetze: _prefs.getInt('hc_letzte_datensaetze') ?? 0,
       hcLetzterFehler: _prefs.getString('hc_letzter_fehler') ?? '',
       hcBackfillErledigt: _prefs.getBool('hc_backfill_erledigt') ?? false,
+      garminBackfillErledigt:
+          _prefs.getBool('garmin_backfill_erledigt') ?? false,
       letzterPullSeit: _prefs.getString('letzter_pull_seit') ?? '',
     );
 
@@ -429,6 +436,7 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
       _prefs.setInt('hc_letzte_datensaetze', neu.hcLetzteDatensaetze),
       _prefs.setString('hc_letzter_fehler', neu.hcLetzterFehler),
       _prefs.setBool('hc_backfill_erledigt', neu.hcBackfillErledigt),
+      _prefs.setBool('garmin_backfill_erledigt', neu.garminBackfillErledigt),
       _prefs.setString('letzter_pull_seit', neu.letzterPullSeit),
     ]);
     if (neu.authModus == AuthModus.lokal) {

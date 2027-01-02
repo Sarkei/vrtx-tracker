@@ -31,6 +31,7 @@ Future<GarminSyncErgebnis?> garminSynchronisieren(
   int tage = 14,
   Duration? zeitlimit,
   bool reiheLaden = true,
+  bool tiefenBackfillPruefen = true,
 }) async {
   final e = ref.read(einstellungenProvider);
   final api = ref.read(apiClientProvider);
@@ -75,6 +76,24 @@ Future<GarminSyncErgebnis?> garminSynchronisieren(
     }
     if (!ergebnis.ok) {
       ref.read(garminFehlerProvider.notifier).state = ergebnis.kurzmeldung;
+    }
+    if (ergebnis.ok &&
+        tiefenBackfillPruefen &&
+        !ref.read(einstellungenProvider).garminBackfillErledigt) {
+      // Fehler-Strings und Exceptions werden bewusst nicht als Sync-Fehler
+      // angezeigt: Der optionale Backfill soll keinen Banner auslösen. Das
+      // Flag bleibt dann falsch, damit ein späterer Sync es erneut versucht.
+      try {
+        final fehler = await garminHistorieLaden(ref);
+        if (fehler == null) {
+          final aktuell = ref.read(einstellungenProvider);
+          await ref
+              .read(einstellungenProvider.notifier)
+              .speichern(aktuell.kopie(garminBackfillErledigt: true));
+        }
+      } catch (_) {
+        // Wie bei einem Fehler-String: still bleiben und später erneut versuchen.
+      }
     }
     return ergebnis;
   } catch (fehler) {
@@ -166,6 +185,7 @@ Future<String?> garminHistorieLaden(
         ref,
         tage: tage,
         zeitlimit: const Duration(minutes: 10),
+        tiefenBackfillPruefen: false,
       );
       if (ergebnis == null) {
         return 'Historie konnte nicht geladen werden. Bitte später erneut versuchen.';

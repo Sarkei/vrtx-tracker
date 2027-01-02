@@ -56,41 +56,57 @@ KalorienBlock kalorienBlockAufloesen(HealthDay? tag) {
   }
 
   final gesamt = tag.kcalGesamt!;
+  final jetzt = DateTime.now();
   final json = tag.syncStatusJson;
   final quelleGesamt = quelleFuerFeld(json, 'kcalGesamt');
 
   if (quelleGesamt == quelleHealthConnect) {
-    var aktiv = quelleFuerFeld(json, 'kcalAktiv') == quelleHealthConnect
+    final aktiv = quelleFuerFeld(json, 'kcalAktiv') == quelleHealthConnect
         ? tag.kcalAktiv
         : null;
-    var passiv = quelleFuerFeld(json, 'kcalRuhe') == quelleHealthConnect
-        ? tag.kcalRuhe
-        : null;
-
-    if (aktiv != null && passiv == null) {
+    var passiv = gesamt;
+    if (aktiv != null) {
       final abgeleitet = gesamt - aktiv;
-      if (abgeleitet >= 0) passiv = abgeleitet;
-    } else if (passiv != null && aktiv == null) {
-      final abgeleitet = gesamt - passiv;
-      if (abgeleitet >= 0) aktiv = abgeleitet;
+      passiv = abgeleitet > 0 ? abgeleitet : 0;
     }
 
     final kcalBlock = _kcalBlockAusJson(json);
+    final stand = kcalBlock?.stand ?? tag.aktualisiert;
     return KalorienBlock(
       gesamt: gesamt,
       aktiv: aktiv,
       passiv: passiv,
       quelle: quelleHealthConnect,
       quelleName: kcalBlock?.quelleName,
-      stand: kcalBlock?.stand ?? tag.aktualisiert,
+      stand: stand.isAfter(jetzt) ? jetzt : stand,
     );
   }
 
+  var aktiv = tag.kcalAktiv;
+  var passiv = tag.kcalRuhe;
+  if (aktiv != null && passiv != null) {
+    if (aktiv + passiv != gesamt) {
+      final abgeleitet = gesamt - aktiv;
+      passiv = abgeleitet > 0 ? abgeleitet : 0;
+    }
+  } else if (passiv != null) {
+    final abgeleitet = gesamt - passiv;
+    if (abgeleitet >= 0) {
+      aktiv = abgeleitet;
+    } else {
+      passiv = gesamt;
+    }
+  } else if (aktiv != null) {
+    final abgeleitet = gesamt - aktiv;
+    passiv = abgeleitet > 0 ? abgeleitet : 0;
+  }
+
+  final stand = DateTime.tryParse(tag.datenBis ?? '') ?? tag.aktualisiert;
   return KalorienBlock(
     gesamt: gesamt,
-    aktiv: tag.kcalAktiv,
-    passiv: tag.kcalRuhe,
+    aktiv: aktiv,
+    passiv: passiv,
     quelle: quelleGarmin,
-    stand: DateTime.tryParse(tag.datenBis ?? '') ?? tag.aktualisiert,
+    stand: stand.isAfter(jetzt) ? jetzt : stand,
   );
 }

@@ -63,12 +63,15 @@ void main() {
         'uebersprungen': 13,
         'aktivitaeten': 1,
         'bestand': 370,
+        'bestandVon': '2025-12-29',
         'berichte': [],
       });
 
       expect(ergebnis.kurzmeldung, contains('neu geholt'));
       expect(ergebnis.kurzmeldung, contains('bereits aktuell'));
       expect(ergebnis.kurzmeldung, contains('370'));
+      expect(ergebnis.bestandVon, '2025-12-29');
+      expect(ergebnis.kurzmeldung, contains('Ältester Tag: 29.12.2025.'));
     });
 
     test('Serverbestand ohne übersprungene Tage wird gemeldet', () {

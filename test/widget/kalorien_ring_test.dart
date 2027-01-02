@@ -42,6 +42,9 @@ void main() {
     expect(find.byKey(const Key('kalorien_ring_karte')), findsOneWidget);
     expect(find.byKey(const Key('kalorien_ring_gesamt')), findsOneWidget);
     expect(find.text('1.800'), findsOneWidget);
+    expect(find.text('Eiweiß'), findsOneWidget);
+    expect(find.text('Kohlenhydrate'), findsOneWidget);
+    expect(find.text('Fett'), findsOneWidget);
 
     final text = _renderedText(tester);
     expect(text, contains('Aktiv 300 kcal'));
@@ -54,6 +57,40 @@ void main() {
     expect(text, isNot(contains('3.220')));
     expect(text, isNot(contains('übrig')));
     expect(text, isNot(contains('Zielbudget')));
+  });
+
+  testWidgets('blendet Makrobalken bei makrosAnzeigen false aus', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: KalorienRingKarte(
+            block: KalorienBlock(gesamt: 1800),
+            eiweissG: 10,
+            kohlenhydrateG: 50,
+            fettG: 20,
+            ziele: _ziele(),
+            makrosAnzeigen: false,
+          ),
+        ),
+      ),
+    );
+
+    final karte = find.byKey(const Key('kalorien_ring_karte'));
+    expect(
+      find.descendant(
+        of: karte,
+        matching: find.byKey(const Key('kalorien_ring_gesamt')),
+      ),
+      findsOneWidget,
+    );
+    for (final label in ['Eiweiß', 'Kohlenhydrate', 'Fett']) {
+      expect(
+        find.descendant(of: karte, matching: find.text(label)),
+        findsNothing,
+      );
+    }
   });
 
   testWidgets('leerer Block zeigt Gedankenstrich ohne Crash', (tester) async {
