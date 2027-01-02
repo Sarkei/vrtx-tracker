@@ -647,23 +647,34 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
     if (state.authModus == AuthModus.lokal) {
       await _lokalProfilSichern(state);
     }
-    await speichern(
-      state.kopie(
-        authModus: AuthModus.unbestimmt,
-        token: '',
-        email: '',
-        userId: null,
-        garminVerbunden: false,
-        garminEmail: '',
-        hatPasswort: false,
-        garminProfilVorschlag: null,
-        garminProfilVorschauFehler: false,
-        profilSyncAusstehend: false,
-        // Der Pull-Stand gehört zum alten Konto/Server; ein neues Konto
-        // startet mit einem vollständigen Pull.
-        letzterPullSeit: '',
-      ),
+    final neu = state.kopie(
+      authModus: AuthModus.unbestimmt,
+      token: '',
+      email: '',
+      userId: null,
+      garminVerbunden: false,
+      garminEmail: '',
+      hatPasswort: false,
+      garminProfilVorschlag: null,
+      garminProfilVorschauFehler: false,
+      profilSyncAusstehend: false,
+      // Der Pull-Stand gehört zum alten Konto/Server; ein neues Konto
+      // startet mit einem vollständigen Pull.
+      letzterPullSeit: '',
     );
+    // State zuerst setzen: Das Auth-Gate (main.dart/bestimmeStartZiel)
+    // muss sofort auf den Anmeldescreen wechseln. Ein Persistenzfehler
+    // (z. B. Secure-Storage auf dem Gerät) darf die Abmeldung nicht
+    // mehr still blockieren — bisher hing die App dann im eingeloggten
+    // Zustand, obwohl auth_mode schon als abgemeldet gespeichert war.
+    state = neu;
+    try {
+      await _persistieren(neu);
+    } catch (_) {
+      // Best effort: auth_mode wird in _persistieren vor dem
+      // Secure-Storage-Schritt geschrieben; ein Fehler dort wird beim
+      // nächsten Speichern/Start erneut versucht.
+    }
   }
 }
 

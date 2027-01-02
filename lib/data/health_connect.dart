@@ -139,6 +139,32 @@ HealthWertArt? _artFuer(HealthDataType typ) => switch (typ) {
   _ => null,
 };
 
+/// Liest die Typen einzeln und überspringt Typen, deren Lesen wirft
+/// (z. B. im Berechtigungs-Dialog abgewählt oder geräteseitig nicht
+/// vorhanden). Erst wenn gar keine Werte gelesen werden konnten und
+/// mindestens ein Typ fehlschlug, gilt der Lauf als Fehler — ein
+/// einzelner fehlender Typ darf den Sync nicht mehr killen.
+Future<HealthConnectLeseergebnis<HealthRohWert>> healthWerteSammeln(
+  List<HealthDataType> typen,
+  Future<List<HealthRohWert>> Function(HealthDataType typ) lesen,
+) async {
+  final werte = <HealthRohWert>[];
+  var fehlschlaege = 0;
+  for (final typ in typen) {
+    try {
+      werte.addAll(await lesen(typ));
+    } catch (_) {
+      fehlschlaege++;
+    }
+  }
+  if (werte.isEmpty && fehlschlaege > 0) {
+    return const HealthConnectLeseergebnis<HealthRohWert>(
+      fehler: 'Health-Connect-Daten konnten nicht gelesen werden.',
+    );
+  }
+  return HealthConnectLeseergebnis<HealthRohWert>(werte: werte);
+}
+
 /// Echte Quelle über das `health`-Plugin (Health Connect auf Android).
 class PluginHealthConnectQuelle implements HealthConnectQuelle {
   final Health _health = Health();
@@ -216,14 +242,14 @@ class PluginHealthConnectQuelle implements HealthConnectQuelle {
     DateTime von,
     DateTime bis,
   ) async {
-    try {
-      if (!await berechtigungVorhanden()) {
-        return const HealthConnectLeseergebnis<HealthRohWert>(
-          fehler: 'keine-berechtigung',
-        );
-      }
+    if (!await berechtigungVorhanden()) {
+      return const HealthConnectLeseergebnis<HealthRohWert>(
+        fehler: 'keine-berechtigung',
+      );
+    }
+    return healthWerteSammeln(healthConnectTypen, (typ) async {
       final punkte = await _health.getHealthDataFromTypes(
-        types: healthConnectTypen,
+        types: [typ],
         startTime: von,
         endTime: bis,
       );
@@ -235,20 +261,14 @@ class PluginHealthConnectQuelle implements HealthConnectQuelle {
         werte.add(
           HealthRohWert(
             art: art,
-            wert: wert is NumericHealthValue
-                ? wert.numericValue.toDouble()
-                : 0,
+            wert: wert is NumericHealthValue ? wert.numericValue.toDouble() : 0,
             von: punkt.dateFrom,
             bis: punkt.dateTo,
           ),
         );
       }
-      return HealthConnectLeseergebnis(werte: werte);
-    } catch (_) {
-      return const HealthConnectLeseergebnis<HealthRohWert>(
-        fehler: 'Health-Connect-Daten konnten nicht gelesen werden.',
-      );
-    }
+      return werte;
+    });
   }
 
   @override
