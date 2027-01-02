@@ -25,6 +25,7 @@ import {
   tokensLaden,
   tokensSpeichern,
 } from './garmin-store.js';
+import { tagWirdUebersprungen } from './garmin-sync-fenster.js';
 import { registriereAuthUndProfil, asyncRoute } from './auth.js';
 import { offSuche, offBarcode } from './off.js';
 import {
@@ -280,7 +281,7 @@ export function erstelleApp(
     for (const zeile of bestand.rows) {
       const datum = String(zeile.datum ?? '').slice(0, 10);
       const zeit = Date.parse(String(zeile.aktualisiert ?? ''));
-      if (datum !== heute && Number.isFinite(zeit) && Date.now() - zeit < 24 * 60 * 60_000) {
+      if (tagWirdUebersprungen(datum, zeit, Date.now(), heute, ymdVorTagen(1))) {
         aufgrund.delete(datum);
       }
     }
@@ -294,6 +295,11 @@ export function erstelleApp(
         berichte.push({ ...bericht, datum: bericht.datum ?? tag.date });
       }
     }
+
+    const bestandRes = await db.query(
+      'SELECT count(*)::int AS n FROM garmin_tage WHERE user_id = $1 AND datum BETWEEN $2 AND $3',
+      [userId, ymdVorTagen(tage - 1), heute],
+    );
 
     const aktionsErgebnis = await garmin.aktivitaeten(tokens, tage, refreshSpeichern);
     berichte.push(...aktionsErgebnis.berichte);
@@ -347,6 +353,7 @@ export function erstelleApp(
     senden(res, 200, {
       ok: fehlerhafte.length === 0,
       tage: reihe.length,
+      bestand: Number(bestandRes.rows[0]?.n ?? 0),
       uebersprungen: Math.max(0, tage - angefragteTage),
       aktivitaeten: gespeicherteAktivitaeten,
       fehler: fehlerhafte.length,

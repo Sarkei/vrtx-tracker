@@ -58,6 +58,11 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
     super.initState();
     final e = ref.read(einstellungenProvider);
     _gewicht.text = e.gewichtKg.toStringAsFixed(1);
+    // Heute-Serverstand bei jedem Öffnen neu laden, damit ein
+    // transienter Fehler von selbst heilt statt als Banner zu kleben.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.invalidate(gesundheitHeuteProvider);
+    });
   }
 
   @override
@@ -281,6 +286,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
     final e = ref.watch(einstellungenProvider);
     final api = ref.watch(apiClientProvider);
     final garminFehler = ref.watch(garminFehlerProvider);
+    final heuteFehler = ref.watch(heuteServerFehlerProvider);
     final koerperAsync = ref.watch(koerperProvider);
     final koerper = koerperAsync.valueOrNull;
     final gesundheit = ref.watch(gesundheitHeuteProvider);
@@ -321,12 +327,13 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: VrtxStatusBand(art: _statusArt!, text: _status!),
                 )
-              else if (e.garminVerbunden && garminFehler != null)
+              else if (e.garminVerbunden &&
+                  (heuteFehler ?? garminFehler) != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: VrtxStatusBand(
                     art: VrtxStatusArt.info,
-                    text: garminFehler,
+                    text: (heuteFehler ?? garminFehler)!,
                   ),
                 ),
               VrtxAbschnitt(

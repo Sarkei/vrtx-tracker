@@ -85,6 +85,7 @@ class GarminSyncErgebnis {
   final int tage;
   final int uebersprungen;
   final int aktivitaeten;
+  final int? bestand;
   final List<GarminEndpunktBericht> berichte;
 
   const GarminSyncErgebnis({
@@ -92,6 +93,7 @@ class GarminSyncErgebnis {
     required this.tage,
     required this.uebersprungen,
     required this.aktivitaeten,
+    this.bestand,
     required this.berichte,
   });
 
@@ -101,6 +103,7 @@ class GarminSyncErgebnis {
       tage: _int(json['tage']) ?? 0,
       uebersprungen: _int(json['uebersprungen']) ?? 0,
       aktivitaeten: _int(json['aktivitaeten']) ?? 0,
+      bestand: _int(json['bestand']),
       berichte: _mapListe(json['berichte'])
           .map(GarminEndpunktBericht.fromJson)
           .toList(growable: false),
@@ -112,13 +115,23 @@ class GarminSyncErgebnis {
 
   String get kurzmeldung {
     if (ok) {
-      final skip = uebersprungen == 0
+      if (bestand == null) {
+        final skip = uebersprungen == 0
+            ? ''
+            : uebersprungen == 1
+            ? ' 1 frischer Tag übersprungen.'
+            : ' $uebersprungen frische Tage übersprungen.';
+        return 'Garmin synchronisiert: $tage ${tage == 1 ? 'Tag' : 'Tage'}, '
+            '$aktivitaeten ${aktivitaeten == 1 ? 'Aktivität' : 'Aktivitäten'}.$skip';
+      }
+      final aktuell = uebersprungen == 0
           ? ''
           : uebersprungen == 1
-          ? ' 1 frischer Tag übersprungen.'
-          : ' $uebersprungen frische Tage übersprungen.';
-      return 'Garmin synchronisiert: $tage ${tage == 1 ? 'Tag' : 'Tage'}, '
-          '$aktivitaeten ${aktivitaeten == 1 ? 'Aktivität' : 'Aktivitäten'}.$skip';
+          ? ' 1 frischer Tag war bereits aktuell und wurde nicht erneut geholt.'
+          : ' $uebersprungen frische Tage waren bereits aktuell und wurden nicht erneut geholt.';
+      return 'Garmin synchronisiert: $tage ${tage == 1 ? 'Tag' : 'Tage'} neu geholt, '
+          '$aktivitaeten ${aktivitaeten == 1 ? 'Aktivität' : 'Aktivitäten'}.$aktuell'
+          ' Auf dem Server liegen $bestand ${bestand == 1 ? 'Tag' : 'Tage'} vor.';
     }
     final fehlerhafte = fehlerhafteBerichte;
     if (fehlerhafte.isEmpty) {

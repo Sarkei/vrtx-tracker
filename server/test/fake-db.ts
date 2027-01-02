@@ -270,6 +270,15 @@ export class FakeDb implements DbClient {
     if (sql.startsWith('INSERT INTO tages_vorlagen (')) {
       return { rows: [{ id: 13 }], rowCount: 1 };
     }
+    if (sql.startsWith('SELECT count(*)::int AS n FROM garmin_tage')) {
+      const von = String(params[1]);
+      const bis = String(params[2]);
+      const n = this.garminTage.filter((row) => {
+        const d = String(row.datum ?? '').slice(0, 10);
+        return d >= von && d <= bis;
+      }).length;
+      return { rows: [{ n }], rowCount: 1 };
+    }
     if (sql.startsWith('SELECT to_char(datum') && sql.includes('FROM garmin_tage')) {
       const rows = this.garminTage.map((row) => ({ ...row }));
       return { rows, rowCount: rows.length };

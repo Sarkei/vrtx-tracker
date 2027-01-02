@@ -77,12 +77,14 @@ und werden in den Release-Notes ausdrücklich als „nicht gerätegetestet" bena
 | Funktion | Prüfmethode |
 |---|---|
 | Garmin-Sync (inkrementell, sichtbarer Status statt stiller Fehler) | Server-Tests, Live-Smoke (Status 200, Sync 409 unverbunden) |
+| Garmin-Sync: Gestern wird trotz frischer (<24 h) Server-Zeile immer final nachgeholt; die Sync-Meldung zeigt den Server-Bestand (Tage auf dem Server) und benennt übersprungene Tage als ‚bereits aktuell'. | Server-Tests (`garmin-sync-fenster.test.ts`), Unit-Tests (`garmin_test.dart`) |
 | Garmin-Historie-Backfill (automatisch einmalig beim Start, bis 365 Tage per Knopf) | State-Tests; Live-Daten nur Geräte-Test mit echtem Konto |
 | Garmin-Detailansichten (Diagramme, Historie) | Widget-Tests |
 | Health Connect Hybrid: HC führt Basisdaten (Schritte, Distanz, Kalorien, Etagen, SpO₂, Atem, HRV, VO₂max, Schlafphasen), Garmin-Exklusivwerte (Stress, Body Battery, Readiness u. a.) bleiben Garmin; Merge-Matrix + Provenienz `quellen` in syncStatusJson | Core-Tests (`gesundheit_merge_test`, `health_connect_test`), State-Tests (Matrix, Lesefehler, Backfill), Widget-Tests (Karte: letzter Sync/Fehler; Screen: Quellen-Label); echte Berechtigungen/Daten nur Geräte-Test |
 | Health Connect Aktivitäten-Import (clientId `hc-`, Dedup ±10 Min. lokal + gegen Garmin-Liste) + Körperfett lokal (Schema 9, nicht im Server-Sync) | State-Test Workout-Import/Dedup; Migrationstest Schema 9; Geräte-Test |
 | Berechtigungsliste: Die in der App angefragten HC-Typen (healthConnectAlleTypen) gegen die READ_*-Deklarationen im Overlay-Manifest abgleichen | automatischer Test test/data/health_connect_manifest_test.dart muss grün sein; Geräte-Stichprobe: Dialog zeigt alle Typen (Distanz, Kalorien, SpO2, HRV, VO2max, Körperfett, Workouts …) |
 | Gewichtsverlauf, Schlafphasen, Readiness, Trainingslast, Muskelkarte, Statistiken | Widget-/Unit-Tests |
+| Vital: Der Fehler ‚heutiger Serverstand konnte nicht geladen werden' verschwindet nach erfolgreichem Laden von selbst (Vital-Screen erneut öffnen genügt) — kein Dauerbanner nach einem einmaligen Netzfehler. | State-/Widget-Tests (`heute_serverstand_test.dart`) |
 
 ### App-Rahmen
 | Funktion | Prüfmethode |
