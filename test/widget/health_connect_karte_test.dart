@@ -39,8 +39,16 @@ class _FakeQuelle implements HealthConnectQuelle {
   }
 
   @override
-  Future<List<HealthRohWert>> werteLesen(DateTime von, DateTime bis) async =>
-      const [];
+  Future<HealthConnectLeseergebnis<HealthRohWert>> werteLesen(
+    DateTime von,
+    DateTime bis,
+  ) async => const HealthConnectLeseergebnis<HealthRohWert>();
+
+  @override
+  Future<HealthConnectLeseergebnis<HealthAktivitaet>> aktivitaetenLesen(
+    DateTime von,
+    DateTime bis,
+  ) async => const HealthConnectLeseergebnis<HealthAktivitaet>();
 }
 
 void main() {
@@ -50,16 +58,17 @@ void main() {
     await pumpMitEinstellungen(
       tester,
       const Scaffold(body: HealthConnectKarte()),
-      overrides: [
-        healthConnectQuelleProvider.overrideWithValue(_FakeQuelle()),
-      ],
+      overrides: [healthConnectQuelleProvider.overrideWithValue(_FakeQuelle())],
     );
     await tester.pumpAndSettle();
     expect(
       find.byKey(const Key('settings_health_connect_karte')),
       findsOneWidget,
     );
-    expect(find.byKey(const Key('settings_health_connect_sync')), findsOneWidget);
+    expect(
+      find.byKey(const Key('settings_health_connect_sync')),
+      findsOneWidget,
+    );
     expect(find.textContaining('Verbunden'), findsOneWidget);
   });
 
@@ -113,5 +122,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('braucht ein Update'), findsOneWidget);
     expect(find.byKey(const Key('settings_health_connect_sync')), findsNothing);
+  });
+
+  testWidgets('letzter Sync und Fehler werden aus den Einstellungen gezeigt', (
+    tester,
+  ) async {
+    await pumpMitEinstellungen(
+      tester,
+      const Scaffold(body: HealthConnectKarte()),
+      einstellungen: const {
+        'hc_letzter_sync': '2026-01-02T03:04:00',
+        'hc_letzte_datensaetze': 42,
+        'hc_letzter_fehler': 'Timeout',
+      },
+      overrides: [healthConnectQuelleProvider.overrideWithValue(_FakeQuelle())],
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const Key('settings_health_connect_letzter_sync')),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Letzter Abruf: 02.01.2026 03:04 · 42 Datensätze'),
+      findsOneWidget,
+    );
+    expect(find.text('Letzter Fehler: Timeout'), findsOneWidget);
   });
 }

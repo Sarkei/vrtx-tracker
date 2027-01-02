@@ -239,6 +239,7 @@ Future<void> _pullGarmin(
           schlaf,
           eingehend ?? clock.now(),
         ),
+        quelle: quelleGarmin,
       );
       k.uebernommen++;
     } catch (_) {

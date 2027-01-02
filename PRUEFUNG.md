@@ -78,7 +78,8 @@ und werden in den Release-Notes ausdrücklich als „nicht gerätegetestet" bena
 | Garmin-Sync (inkrementell, sichtbarer Status statt stiller Fehler) | Server-Tests, Live-Smoke (Status 200, Sync 409 unverbunden) |
 | Garmin-Historie-Backfill (automatisch einmalig beim Start, bis 365 Tage per Knopf) | State-Tests; Live-Daten nur Geräte-Test mit echtem Konto |
 | Garmin-Detailansichten (Diagramme, Historie) | Widget-Tests |
-| Health Connect (Schritte, Schlaf, Herzfrequenz, Gewicht; Garmin bleibt führende Quelle, HC füllt Lücken; Berechtigungs-Dialog braucht FlutterFragmentActivity) | State-/Widget-Tests (`health_connect_test`, Karten-Tests inkl. SDK-Status verfügbar / App fehlt / Update nötig); echter Dialog nur Geräte-Test |
+| Health Connect Hybrid: HC führt Basisdaten (Schritte, Distanz, Kalorien, Etagen, SpO₂, Atem, HRV, VO₂max, Schlafphasen), Garmin-Exklusivwerte (Stress, Body Battery, Readiness u. a.) bleiben Garmin; Merge-Matrix + Provenienz `quellen` in syncStatusJson | Core-Tests (`gesundheit_merge_test`, `health_connect_test`), State-Tests (Matrix, Lesefehler, Backfill), Widget-Tests (Karte: letzter Sync/Fehler; Screen: Quellen-Label); echte Berechtigungen/Daten nur Geräte-Test |
+| Health Connect Aktivitäten-Import (clientId `hc-`, Dedup ±10 Min. lokal + gegen Garmin-Liste) + Körperfett lokal (Schema 9, nicht im Server-Sync) | State-Test Workout-Import/Dedup; Migrationstest Schema 9; Geräte-Test |
 | Gewichtsverlauf, Schlafphasen, Readiness, Trainingslast, Muskelkarte, Statistiken | Widget-/Unit-Tests |
 
 ### App-Rahmen

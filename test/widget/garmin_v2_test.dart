@@ -162,7 +162,7 @@ class _Backend {
   }
 }
 
-Future<AppDb> _dbMitBestandswert() async {
+Future<AppDb> _dbMitBestandswert({String? syncStatusJson}) async {
   final db = AppDb(
     DatabaseConnection(
       NativeDatabase.memory(),
@@ -175,6 +175,9 @@ Future<AppDb> _dbMitBestandswert() async {
         HealthDaysCompanion.insert(
           tagYmd: ymd(DateTime.now()),
           schritte: const Value(4321),
+          syncStatusJson: syncStatusJson == null
+              ? const Value.absent()
+              : Value(syncStatusJson),
           distanzM: const Value(3200),
           kcalAktiv: const Value(500),
           aktualisiert: DateTime.now(),
@@ -457,6 +460,37 @@ void main() {
       backend.anfragen.where((request) => request.method == 'POST'),
       isEmpty,
     );
+    expect(tester.takeException(), isNull);
+    await _aufraeumen(tester);
+  });
+
+  testWidgets('Health-Connect-Provenienz zeigt das Quellen-Label', (
+    tester,
+  ) async {
+    final db = await _dbMitBestandswert(
+      syncStatusJson: '{"quellen":{"schritte":"healthConnect"}}',
+    );
+    addTearDown(db.close);
+    final backend = _Backend();
+    addTearDown(backend.api.dispose);
+    await _pumpen(tester, db, backend.api);
+
+    expect(find.text('Quelle: Health Connect'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _aufraeumen(tester);
+  });
+
+  testWidgets('Ohne Provenienz wird kein Quellen-Label gezeigt', (
+    tester,
+  ) async {
+    final db = await _dbMitBestandswert();
+    addTearDown(db.close);
+    final backend = _Backend();
+    addTearDown(backend.api.dispose);
+    await _pumpen(tester, db, backend.api);
+
+    expect(find.text('Quelle: Health Connect'), findsNothing);
+    expect(find.text('Quelle: Garmin'), findsNothing);
     expect(tester.takeException(), isNull);
     await _aufraeumen(tester);
   });

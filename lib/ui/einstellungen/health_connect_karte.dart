@@ -1,20 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../state/health_connect.dart';
+import '../../state/settings.dart';
 
 /// Einstellungen-Eintrag für Health Connect (Paket 2.2, C9): Status,
-/// Berechtigungs-Anfrage und manueller Sync. Health Connect ergänzt nur
-/// fehlende Werte; Garmin bleibt führend. Nicht gerätegetestet — ohne
+/// Berechtigungs-Anfrage und manueller Sync. Health Connect liefert die
+/// Basisdaten, Garmin seine Exklusivwerte. Nicht gerätegetestet — ohne
 /// Health Connect auf dem Gerät zeigt die Karte nur den
 /// Nicht-verfügbar-Status und der Sync ist ein stiller No-op.
 class HealthConnectKarte extends ConsumerStatefulWidget {
   const HealthConnectKarte({super.key});
 
   @override
-  ConsumerState<HealthConnectKarte> createState() =>
-      _HealthConnectKarteState();
+  ConsumerState<HealthConnectKarte> createState() => _HealthConnectKarteState();
 }
 
 class _HealthConnectKarteState extends ConsumerState<HealthConnectKarte> {
@@ -37,15 +38,20 @@ class _HealthConnectKarteState extends ConsumerState<HealthConnectKarte> {
       _ergebnis = null;
     });
     try {
-      final ergebnis = await healthConnectSynchronisieren(ref);
+      final ergebnis = await healthConnectSynchronisierenMitBackfill(ref);
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
+      final ergebnisText = !ergebnis.aktiv
+          ? l10n.healthConnectSyncKeine
+          : ergebnis.tageAktualisiert > 0
+          ? l10n.healthConnectSyncFertig(ergebnis.tageAktualisiert)
+          : l10n.healthConnectSyncKeine;
       setState(() {
-        _ergebnis = !ergebnis.aktiv
-            ? l10n.healthConnectSyncKeine
-            : ergebnis.tageAktualisiert > 0
-            ? l10n.healthConnectSyncFertig(ergebnis.tageAktualisiert)
-            : l10n.healthConnectSyncKeine;
+        _ergebnis = [
+          ergebnisText,
+          if (ergebnis.aktivitaetenImportiert > 0)
+            l10n.healthConnectAktivitaeten(ergebnis.aktivitaetenImportiert),
+        ].join('\n');
       });
       ref.invalidate(healthConnectStatusProvider);
     } finally {
@@ -56,6 +62,7 @@ class _HealthConnectKarteState extends ConsumerState<HealthConnectKarte> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final e = ref.watch(einstellungenProvider);
     final status = ref.watch(healthConnectStatusProvider);
     final statusText = status.when(
       data: (wert) => switch (wert) {
@@ -84,6 +91,19 @@ class _HealthConnectKarteState extends ConsumerState<HealthConnectKarte> {
               subtitle: Text(statusText),
             ),
             Text(l10n.healthConnectBeschreibung),
+            if (e.hcLetzterSync != null)
+              Text(
+                l10n.healthConnectLetzterSync(
+                  DateFormat('dd.MM.yyyy HH:mm').format(e.hcLetzterSync!),
+                  e.hcLetzteDatensaetze,
+                ),
+                key: const Key('settings_health_connect_letzter_sync'),
+              ),
+            if (e.hcLetzterFehler.isNotEmpty)
+              Text(
+                l10n.healthConnectFehler(e.hcLetzterFehler),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,

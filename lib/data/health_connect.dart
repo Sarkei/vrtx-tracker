@@ -22,6 +22,16 @@ enum HealthConnectSdkZustand {
   unbekannt,
 }
 
+/// Ergebnis eines Lesevorgangs: Werte plus optionaler, anzeigbarer
+/// Fehlertext. Damit unterscheidet der Sync „keine Daten" ([fehler]
+/// null, leere Liste) von „Lesefehler" ([fehler] gesetzt).
+class HealthConnectLeseergebnis<T> {
+  final List<T> werte;
+  final String? fehler;
+  const HealthConnectLeseergebnis({this.werte = const [], this.fehler});
+  bool get hatFehler => fehler != null;
+}
+
 abstract class HealthConnectQuelle {
   /// Health Connect ist auf diesem Gerät grundsätzlich nutzbar
   /// (Android + SDK verfügbar).
@@ -38,7 +48,16 @@ abstract class HealthConnectQuelle {
 
   /// Rohe Werte im Zeitraum [von]–[bis] (beide Grenzen inklusive gedacht;
   /// die Aggregation ordnet sie den Tagen zu).
-  Future<List<HealthRohWert>> werteLesen(DateTime von, DateTime bis);
+  Future<HealthConnectLeseergebnis<HealthRohWert>> werteLesen(
+    DateTime von,
+    DateTime bis,
+  );
+
+  /// Aktivitäten im Zeitraum [von]–[bis].
+  Future<HealthConnectLeseergebnis<HealthAktivitaet>> aktivitaetenLesen(
+    DateTime von,
+    DateTime bis,
+  );
 }
 
 /// Die von VRTX gelesenen Health-Connect-Datentypen (nur Lesen).
@@ -52,12 +71,46 @@ const List<HealthDataType> healthConnectTypen = [
   HealthDataType.HEART_RATE,
   HealthDataType.RESTING_HEART_RATE,
   HealthDataType.WEIGHT,
+  HealthDataType.DISTANCE_WALKING_RUNNING,
+  HealthDataType.DISTANCE_CYCLING,
+  HealthDataType.TOTAL_CALORIES_BURNED,
+  HealthDataType.ACTIVE_ENERGY_BURNED,
+  HealthDataType.BASAL_ENERGY_BURNED,
+  HealthDataType.FLIGHTS_CLIMBED,
+  HealthDataType.BLOOD_OXYGEN,
+  HealthDataType.RESPIRATORY_RATE,
+  HealthDataType.HEART_RATE_VARIABILITY_RMSSD,
+  HealthDataType.VO2_MAX,
+  HealthDataType.BODY_FAT_PERCENTAGE,
 ];
 
-/// Lese-Zugriff für jeden gelesenen Typ (gleiche Reihenfolge wie
-/// [healthConnectTypen]).
-List<HealthDataAccess> get _leseZugriffe => [
-  for (var i = 0; i < healthConnectTypen.length; i++) HealthDataAccess.READ,
+const List<HealthDataType> healthConnectAktivitaetsTypen = [
+  HealthDataType.WORKOUT,
+];
+
+/// Kernmenge: entscheidet, ob die Berechtigung als vorhanden gilt —
+/// ein geräteseitig fehlender exotischer Typ darf den Sync nicht
+/// blockieren. Angefragt/gelesen wird die volle Liste.
+const List<HealthDataType> healthConnectKernTypen = [
+  HealthDataType.STEPS,
+  HealthDataType.SLEEP_SESSION,
+  HealthDataType.SLEEP_DEEP,
+  HealthDataType.SLEEP_LIGHT,
+  HealthDataType.SLEEP_REM,
+  HealthDataType.SLEEP_AWAKE,
+  HealthDataType.HEART_RATE,
+  HealthDataType.RESTING_HEART_RATE,
+  HealthDataType.WEIGHT,
+];
+
+List<HealthDataType> get healthConnectAlleTypen => [
+  ...healthConnectTypen,
+  ...healthConnectAktivitaetsTypen,
+];
+
+/// Lese-Zugriff für jeden gelesenen Typ.
+List<HealthDataAccess> _leseZugriffe(int anzahl) => [
+  for (var i = 0; i < anzahl; i++) HealthDataAccess.READ,
 ];
 
 HealthWertArt? _artFuer(HealthDataType typ) => switch (typ) {
@@ -70,6 +123,19 @@ HealthWertArt? _artFuer(HealthDataType typ) => switch (typ) {
   HealthDataType.HEART_RATE => HealthWertArt.herzfrequenz,
   HealthDataType.RESTING_HEART_RATE => HealthWertArt.ruhepuls,
   HealthDataType.WEIGHT => HealthWertArt.gewicht,
+  HealthDataType.DISTANCE_WALKING_RUNNING => HealthWertArt.distanz,
+  HealthDataType.DISTANCE_CYCLING => HealthWertArt.distanz,
+  HealthDataType.TOTAL_CALORIES_BURNED => HealthWertArt.kcalGesamt,
+  HealthDataType.ACTIVE_ENERGY_BURNED => HealthWertArt.kcalAktiv,
+  HealthDataType.BASAL_ENERGY_BURNED => HealthWertArt.kcalRuhe,
+  HealthDataType.FLIGHTS_CLIMBED => HealthWertArt.etagen,
+  HealthDataType.BLOOD_OXYGEN => HealthWertArt.spo2,
+  HealthDataType.RESPIRATORY_RATE => HealthWertArt.atem,
+  HealthDataType.HEART_RATE_VARIABILITY_RMSSD => HealthWertArt.hrv,
+  HealthDataType.VO2_MAX => HealthWertArt.vo2max,
+  HealthDataType.BODY_FAT_PERCENTAGE => HealthWertArt.koerperFett,
+  // WORKOUT läuft über aktivitaetenLesen.
+  HealthDataType.WORKOUT => null,
   _ => null,
 };
 
@@ -123,8 +189,8 @@ class PluginHealthConnectQuelle implements HealthConnectQuelle {
     try {
       if (!await verfuegbar()) return false;
       final erlaubt = await _health.hasPermissions(
-        healthConnectTypen,
-        permissions: _leseZugriffe,
+        healthConnectKernTypen,
+        permissions: _leseZugriffe(healthConnectKernTypen.length),
       );
       return erlaubt ?? false;
     } catch (_) {
@@ -137,8 +203,8 @@ class PluginHealthConnectQuelle implements HealthConnectQuelle {
     try {
       if (!await verfuegbar()) return false;
       return await _health.requestAuthorization(
-        healthConnectTypen,
-        permissions: _leseZugriffe,
+        healthConnectAlleTypen,
+        permissions: _leseZugriffe(healthConnectAlleTypen.length),
       );
     } catch (_) {
       return false;
@@ -146,9 +212,16 @@ class PluginHealthConnectQuelle implements HealthConnectQuelle {
   }
 
   @override
-  Future<List<HealthRohWert>> werteLesen(DateTime von, DateTime bis) async {
+  Future<HealthConnectLeseergebnis<HealthRohWert>> werteLesen(
+    DateTime von,
+    DateTime bis,
+  ) async {
     try {
-      if (!await berechtigungVorhanden()) return const [];
+      if (!await berechtigungVorhanden()) {
+        return const HealthConnectLeseergebnis<HealthRohWert>(
+          fehler: 'keine-berechtigung',
+        );
+      }
       final punkte = await _health.getHealthDataFromTypes(
         types: healthConnectTypen,
         startTime: von,
@@ -170,9 +243,52 @@ class PluginHealthConnectQuelle implements HealthConnectQuelle {
           ),
         );
       }
-      return werte;
+      return HealthConnectLeseergebnis(werte: werte);
     } catch (_) {
-      return const [];
+      return const HealthConnectLeseergebnis<HealthRohWert>(
+        fehler: 'Health-Connect-Daten konnten nicht gelesen werden.',
+      );
+    }
+  }
+
+  @override
+  Future<HealthConnectLeseergebnis<HealthAktivitaet>> aktivitaetenLesen(
+    DateTime von,
+    DateTime bis,
+  ) async {
+    try {
+      if (!await berechtigungVorhanden()) {
+        return const HealthConnectLeseergebnis<HealthAktivitaet>(
+          fehler: 'keine-berechtigung',
+        );
+      }
+      final punkte = await _health.getHealthDataFromTypes(
+        types: healthConnectAktivitaetsTypen,
+        startTime: von,
+        endTime: bis,
+      );
+      final aktivitaeten = <HealthAktivitaet>[];
+      for (final punkt in punkte) {
+        final wert = punkt.value;
+        if (wert is! WorkoutHealthValue) continue;
+        aktivitaeten.add(
+          HealthAktivitaet(
+            start: punkt.dateFrom,
+            ende: punkt.dateTo,
+            typ: healthAktivitaetsTyp(wert.workoutActivityType.name),
+            distanzM: wert.totalDistance?.toDouble(),
+            kcal: wert.totalEnergyBurned?.round(),
+            // Herzfrequenz liefert der Workout-Datensatz nicht.
+            hfAvg: null,
+            hfMax: null,
+          ),
+        );
+      }
+      return HealthConnectLeseergebnis(werte: aktivitaeten);
+    } catch (_) {
+      return const HealthConnectLeseergebnis<HealthAktivitaet>(
+        fehler: 'Health-Connect-Aktivitäten konnten nicht gelesen werden.',
+      );
     }
   }
 }

@@ -59,6 +59,10 @@ class Einstellungen {
   final bool erinnereWasser;
   final bool urlaubsModus;
   final bool garminHistorieGeladen;
+  final DateTime? hcLetzterSync;
+  final int hcLetzteDatensaetze;
+  final String hcLetzterFehler;
+  final bool hcBackfillErledigt;
 
   /// Serverzeit (`serverZeit`) des letzten erfolgreichen Sync-Pulls (F4).
   /// Leer, solange noch kein Pull lief; dient als `seit`-Wert des nächsten
@@ -90,6 +94,10 @@ class Einstellungen {
     this.erinnereWasser = false,
     this.urlaubsModus = false,
     this.garminHistorieGeladen = false,
+    this.hcLetzterSync,
+    this.hcLetzteDatensaetze = 0,
+    this.hcLetzterFehler = '',
+    this.hcBackfillErledigt = false,
     this.letzterPullSeit = '',
   });
 
@@ -132,6 +140,10 @@ class Einstellungen {
     bool? erinnereWasser,
     bool? urlaubsModus,
     bool? garminHistorieGeladen,
+    Object? hcLetzterSync = _unveraendert,
+    int? hcLetzteDatensaetze,
+    String? hcLetzterFehler,
+    bool? hcBackfillErledigt,
     String? letzterPullSeit,
   }) {
     return Einstellungen(
@@ -165,6 +177,13 @@ class Einstellungen {
       urlaubsModus: urlaubsModus ?? this.urlaubsModus,
       garminHistorieGeladen:
           garminHistorieGeladen ?? this.garminHistorieGeladen,
+      hcLetzterSync: identical(hcLetzterSync, _unveraendert)
+          ? this.hcLetzterSync
+          : hcLetzterSync as DateTime?,
+      hcLetzteDatensaetze:
+          hcLetzteDatensaetze ?? this.hcLetzteDatensaetze,
+      hcLetzterFehler: hcLetzterFehler ?? this.hcLetzterFehler,
+      hcBackfillErledigt: hcBackfillErledigt ?? this.hcBackfillErledigt,
       letzterPullSeit: letzterPullSeit ?? this.letzterPullSeit,
     );
   }
@@ -301,6 +320,12 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
       erinnereWasser: _prefs.getBool('erinnere_wasser') ?? false,
       urlaubsModus: _prefs.getBool('urlaubs_modus') ?? false,
       garminHistorieGeladen: _prefs.getBool('garmin_historie_geladen') ?? false,
+      hcLetzterSync: DateTime.tryParse(
+        _prefs.getString('hc_letzter_sync') ?? '',
+      ),
+      hcLetzteDatensaetze: _prefs.getInt('hc_letzte_datensaetze') ?? 0,
+      hcLetzterFehler: _prefs.getString('hc_letzter_fehler') ?? '',
+      hcBackfillErledigt: _prefs.getBool('hc_backfill_erledigt') ?? false,
       letzterPullSeit: _prefs.getString('letzter_pull_seit') ?? '',
     );
 
@@ -395,6 +420,15 @@ class EinstellungenNotifier extends Notifier<Einstellungen> {
       _prefs.setBool('urlaubs_modus', neu.urlaubsModus),
       _prefs.setString('makro_style', neu.profil.makroStyle),
       _prefs.setBool('garmin_historie_geladen', neu.garminHistorieGeladen),
+      neu.hcLetzterSync == null
+          ? _prefs.remove('hc_letzter_sync')
+          : _prefs.setString(
+              'hc_letzter_sync',
+              neu.hcLetzterSync!.toIso8601String(),
+            ),
+      _prefs.setInt('hc_letzte_datensaetze', neu.hcLetzteDatensaetze),
+      _prefs.setString('hc_letzter_fehler', neu.hcLetzterFehler),
+      _prefs.setBool('hc_backfill_erledigt', neu.hcBackfillErledigt),
       _prefs.setString('letzter_pull_seit', neu.letzterPullSeit),
     ]);
     if (neu.authModus == AuthModus.lokal) {
