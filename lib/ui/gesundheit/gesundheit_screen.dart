@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:clock/clock.dart';
 
+import '../../core/gesundheit_merge.dart';
 import '../../core/util.dart';
 import '../../data/api.dart';
 import '../../data/db.dart';
@@ -21,6 +22,15 @@ import 'gewichtsverlauf_karte.dart';
 import 'schlaf_uebersicht.dart';
 import 'umfaenge_karte.dart';
 import 'writeback_panel.dart';
+
+String? _quellenLabel(BuildContext context, HealthDay tag, String feld) {
+  final l10n = AppLocalizations.of(context);
+  return switch (quelleFuerFeld(tag.syncStatusJson, feld)) {
+    quelleHealthConnect => l10n.quelleHealthConnect,
+    quelleGarmin => l10n.quelleGarmin,
+    _ => null,
+  };
+}
 
 /// Vital-Seite mit Garmin-Tageswerten, Historien und eigenen Messungen.
 /// Serverbestand und externer Garmin-Abruf bleiben klar getrennt.
@@ -338,7 +348,10 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                   onPressed: serverVerfuegbar ? _serverVerlauf : null,
                 )
               else ...[
-                _SchlafKarte(tag: tag),
+                _SchlafKarte(
+                  tag: tag,
+                  quelleLabel: _quellenLabel(context, tag, 'schlafDauerS'),
+                ),
                 const SizedBox(height: 12),
                 LayoutBuilder(
                   builder: (context, constraints) => GridView.count(
@@ -361,6 +374,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                         beschreibung:
                             l10n.gesundheitGesamtverbrauchBeschreibung,
                         tag: tag,
+                        quelleLabel: _quellenLabel(context, tag, 'kcalGesamt'),
                       ),
                       _WertKarte(
                         icon: Icons.local_fire_department_outlined,
@@ -403,6 +417,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                             : _distanz(tag.distanzM!.toDouble()),
                         beschreibung: l10n.gesundheitDistanzBeschreibung,
                         tag: tag,
+                        quelleLabel: _quellenLabel(context, tag, 'distanzM'),
                       ),
                       _WertKarte(
                         icon: Icons.favorite_outline,
@@ -413,6 +428,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                             : l10n.gesundheitBpmWert('${tag.hfRuhe}'),
                         beschreibung: l10n.gesundheitRuhepulsBeschreibung,
                         tag: tag,
+                        quelleLabel: _quellenLabel(context, tag, 'hfMax'),
                         zusatz: [
                           if (tag.hfMin != null)
                             VrtxDetailEintrag(
@@ -437,6 +453,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                               ),
                         beschreibung: l10n.gesundheitHrvBeschreibung,
                         tag: tag,
+                        quelleLabel: _quellenLabel(context, tag, 'hrv'),
                         zusatz: [
                           if (tag.hrvStatus != null)
                             VrtxDetailEintrag(
@@ -486,11 +503,15 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                             : ganzzahlText(tag.schritte!),
                         beschreibung: l10n.gesundheitSchritteBeschreibung,
                         tag: tag,
+                        quelleLabel: _quellenLabel(context, tag, 'schritte'),
                         zusatz: [
                           if (tag.distanzM != null)
                             VrtxDetailEintrag(
                               l10n.gesundheitDistanz,
-                              _distanz(tag.distanzM!.toDouble()),
+                              [
+                                _distanz(tag.distanzM!.toDouble()),
+                                _quellenLabel(context, tag, 'distanzM'),
+                              ].whereType<String>().join('\n'),
                             ),
                           if (tag.kcalAktiv != null)
                             VrtxDetailEintrag(
@@ -525,6 +546,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                               ),
                         beschreibung: l10n.gesundheitSpo2Beschreibung,
                         tag: tag,
+                        quelleLabel: _quellenLabel(context, tag, 'spo2'),
                         zusatz: [
                           if (tag.spo2Nacht != null)
                             VrtxDetailEintrag(
@@ -1016,8 +1038,9 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
 
 class _SchlafKarte extends StatelessWidget {
   final HealthDay tag;
+  final String? quelleLabel;
 
-  const _SchlafKarte({required this.tag});
+  const _SchlafKarte({required this.tag, this.quelleLabel});
 
   @override
   Widget build(BuildContext context) {
@@ -1044,6 +1067,13 @@ class _SchlafKarte extends StatelessWidget {
                   Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
                 ],
               ),
+              if (quelleLabel != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  quelleLabel!,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ],
               const SizedBox(height: 20),
               SchlafUebersicht(tag: tag, kompakt: true),
               const SizedBox(height: 12),
@@ -1072,6 +1102,7 @@ class _WertKarte extends StatelessWidget {
   final HealthDay tag;
   final GarminMessart messart;
   final List<VrtxDetailEintrag> zusatz;
+  final String? quelleLabel;
 
   const _WertKarte({
     required this.icon,
@@ -1081,6 +1112,7 @@ class _WertKarte extends StatelessWidget {
     required this.tag,
     required this.messart,
     this.zusatz = const [],
+    this.quelleLabel,
   });
 
   @override
@@ -1089,6 +1121,7 @@ class _WertKarte extends StatelessWidget {
       icon: icon,
       label: titel,
       wert: wert,
+      hint: quelleLabel,
       onTap: () => garminMesswertOeffnen(
         context,
         messart,

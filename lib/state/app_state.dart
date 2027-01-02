@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:clock/clock.dart';
 
+import '../core/gesundheit_merge.dart';
 import '../core/util.dart';
 import '../data/db.dart';
 import 'settings.dart';
 
+export '../core/gesundheit_merge.dart' show quelleGarmin;
 export 'koerper_state.dart';
 export 'push_sync.dart';
 export 'training_state.dart';
@@ -102,6 +104,7 @@ final gesundheitHeuteProvider = FutureProvider<HealthDay?>((ref) async {
       if (tag != null) {
         await db.gesundheitTagSpeichern(
           healthTagAusServer(tag, schlaf, clock.now()),
+          quelle: quelleGarmin,
         );
       }
     } catch (e) {

@@ -60,6 +60,39 @@
       }
     }
   },
+  "healthConnectLetzterSync": "Last sync: {zeit} · {anzahl} records",
+  "@healthConnectLetzterSync": {
+    "description": "Time and volume of the last Health Connect sync",
+    "placeholders": {
+      "zeit": {
+        "type": "String"
+      },
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "healthConnectFehler": "Last error: {fehler}",
+  "@healthConnectFehler": {
+    "description": "Error message from the last Health Connect sync",
+    "placeholders": {
+      "fehler": {
+        "type": "String"
+      }
+    }
+  },
+  "healthConnectAktivitaeten": "Imported {anzahl} activities from Health Connect.",
+  "@healthConnectAktivitaeten": {
+    "description": "Number of imported Health Connect activities",
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "quelleHealthConnect": "Source: Health Connect",
+  "quelleGarmin": "Source: Garmin",
+  "gesundheitKoerperfett": "Body fat",
   "gewichtsverlaufTitel": "Weight history",
   "gewichtsverlaufBeschreibung": "Only your own body data from body logs. Missing measurement days are not interpolated and no Garmin values are assumed.",
   "gewichtsverlaufMonate": "12 months",

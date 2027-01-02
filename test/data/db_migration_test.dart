@@ -230,7 +230,7 @@ void main() {
     expect(await db.select(db.verletzungen).get(), hasLength(0));
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data.values.first, 8);
+    expect(version.data.values.first, 9);
   });
 
   test('Schema-4-Migration ergaenzt Tagesvorlagen additiv und erhaelt Bestandsdaten', () async {
@@ -283,11 +283,11 @@ void main() {
     expect(await db.select(db.dayTemplates).get(), isEmpty);
     expect(await db.select(db.dayTemplateItems).get(), isEmpty);
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data.values.first, 8);
+    expect(version.data.values.first, 9);
   });
 
   test(
-    'Schema-5-Bestand erhält bei Migration auf 8 alle neuen Defaults',
+    'Schema-5-Bestand erhält bei Migration auf 9 alle neuen Defaults',
     () async {
       final verzeichnis = await Directory.systemTemp.createTemp(
         'vrtx-schema-5-migration-',
@@ -497,7 +497,7 @@ void main() {
       expect(await db.select(db.cardioRoutes).get(), isEmpty);
       expect(await db.select(db.readinessChecks).get(), isEmpty);
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.data.values.first, 8);
+      expect(version.data.values.first, 9);
     },
   );
 
@@ -563,7 +563,7 @@ void main() {
         neu.microsecondsSinceEpoch,
       );
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.data.values.first, 8);
+      expect(version.data.values.first, 9);
     },
   );
 
@@ -624,15 +624,12 @@ void main() {
             "'idx_workout_sessions_deleted_started')",
           )
           .get();
-      expect(
-        indizes.map((zeile) => zeile.data['name']).toSet(),
-        {
-          'idx_session_sets_session_done',
-          'idx_workout_sessions_deleted_started',
-        },
-      );
+      expect(indizes.map((zeile) => zeile.data['name']).toSet(), {
+        'idx_session_sets_session_done',
+        'idx_workout_sessions_deleted_started',
+      });
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.data.values.first, 8);
+      expect(version.data.values.first, 9);
     },
   );
 
@@ -672,7 +669,60 @@ void main() {
       expect(session.clientId, 'session-alt');
       expect(await db.select(db.trackingDrafts).get(), isEmpty);
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.data.values.first, 8);
+      expect(version.data.values.first, 9);
+    },
+  );
+
+  test(
+    'Schema-8-Upgrade auf 9 ergänzt Körperfett additiv und erhält Daten',
+    () async {
+      final verzeichnis = await Directory.systemTemp.createTemp(
+        'vrtx-schema-8-migration-',
+      );
+      addTearDown(() => verzeichnis.delete(recursive: true));
+      final datei = File('${verzeichnis.path}/vrtx-schema-8.sqlite');
+      const altTabellen = [
+        '''CREATE TABLE workout_plans (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        notizen TEXT
+      )''',
+        '''CREATE TABLE koerper_logs (
+        tag_ymd TEXT NOT NULL PRIMARY KEY,
+        gewicht_kg REAL,
+        wasser_ml INTEGER,
+        updated_at INTEGER NOT NULL
+      )''',
+      ];
+      final altExecutor = NativeDatabase(datei);
+      await altExecutor.ensureOpen(_AltSchemaUser(altTabellen, 8));
+      await altExecutor.runCustom(
+        "INSERT INTO koerper_logs (tag_ymd, gewicht_kg, wasser_ml, updated_at) VALUES ('2027-01-02', 82.5, 1500, 1767225600)",
+      );
+      await altExecutor.close();
+
+      final db = AppDb(
+        DatabaseConnection(
+          NativeDatabase(datei),
+          closeStreamsSynchronously: true,
+        ),
+      );
+      addTearDown(db.close);
+
+      final eintrag = await db.select(db.koerperLogs).getSingle();
+      expect(eintrag.tagYmd, '2027-01-02');
+      expect(eintrag.gewichtKg, 82.5);
+      expect(eintrag.wasserMl, 1500);
+      expect(eintrag.koerperFettProzent, equals(null));
+
+      await (db.update(db.koerperLogs)
+            ..where((t) => t.tagYmd.equals('2027-01-02')))
+          .write(const KoerperLogsCompanion(koerperFettProzent: Value(19.5)));
+      final aktualisiert = await db.select(db.koerperLogs).getSingle();
+      expect(aktualisiert.gewichtKg, 82.5);
+      expect(aktualisiert.koerperFettProzent, 19.5);
+      final version = await db.customSelect('PRAGMA user_version').getSingle();
+      expect(version.data.values.first, 9);
     },
   );
 }

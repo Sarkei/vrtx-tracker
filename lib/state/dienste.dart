@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/gesundheit_merge.dart';
 import '../core/util.dart';
 import '../data/api.dart';
 import '../data/garmin.dart';
@@ -65,7 +66,7 @@ Future<GarminSyncErgebnis?> garminSynchronisieren(
     // Lücken (Garmin bleibt führend). Ohne Berechtigung/Gerät stiller
     // No-op; Fehler hier dürfen den Garmin-Sync nicht kippen.
     try {
-      await healthConnectSynchronisieren(ref);
+      await healthConnectSynchronisierenMitBackfill(ref);
     } catch (_) {
       // Health Connect ist eine optionale Zusatzquelle.
     }
@@ -131,6 +132,7 @@ Future<GarminReiheErgebnis> garminReiheUebernehmen(WidgetRef ref) async {
         schlaf,
         clock.now(),
       ),
+      quelle: quelleGarmin,
     );
     if (schlaf != null) schlafTage += 1;
   }
@@ -202,7 +204,7 @@ Future<void> appDiensteStarten(WidgetRef ref) async {
   // Health Connect auch ohne Garmin-Verbindung mitlaufen lassen (füllt
   // nur Lücken, stiller No-op ohne Berechtigung).
   try {
-    await healthConnectSynchronisieren(ref);
+    await healthConnectSynchronisierenMitBackfill(ref);
   } catch (_) {
     // Optionale Zusatzquelle; lokale Daten bleiben in jedem Fall nutzbar.
   }

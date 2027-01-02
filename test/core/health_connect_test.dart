@@ -86,6 +86,87 @@ void main() {
     test('leere Eingabe ergibt keine Tage', () {
       expect(healthTageAggregieren(const []), isEmpty);
     });
+    test('summiert Distanz mit Rundung der Einzelwerte', () {
+      final tage = healthTageAggregieren([
+        _wert(HealthWertArt.distanz, 1000.4, DateTime(2026, 12, 30, 9)),
+        _wert(HealthWertArt.distanz, 1000.4, DateTime(2026, 12, 30, 18)),
+      ]);
+      expect(tage.single.distanzM, 2000);
+    });
+
+    test('summiert Gesamt-, Aktiv- und Ruhekalorien mit Rundung', () {
+      final tage = healthTageAggregieren([
+        _wert(HealthWertArt.kcalGesamt, 100.4, DateTime(2026, 12, 30, 9)),
+        _wert(HealthWertArt.kcalGesamt, 200.4, DateTime(2026, 12, 30, 18)),
+        _wert(HealthWertArt.kcalAktiv, 50.4, DateTime(2026, 12, 30, 9)),
+        _wert(HealthWertArt.kcalAktiv, 60.4, DateTime(2026, 12, 30, 18)),
+        _wert(HealthWertArt.kcalRuhe, 1000.4, DateTime(2026, 12, 30, 9)),
+        _wert(HealthWertArt.kcalRuhe, 1100.4, DateTime(2026, 12, 30, 18)),
+      ]);
+      expect(tage.single.kcalGesamt, 300);
+      expect(tage.single.kcalAktiv, 110);
+      expect(tage.single.kcalRuhe, 2100);
+    });
+
+    test('summiert Etagen mit Rundung der Einzelwerte', () {
+      final tage = healthTageAggregieren([
+        _wert(HealthWertArt.etagen, 2.4, DateTime(2026, 12, 30, 9)),
+        _wert(HealthWertArt.etagen, 3.4, DateTime(2026, 12, 30, 18)),
+      ]);
+      expect(tage.single.etagen, 5);
+    });
+
+    test('bildet den ungerundeten Tagesmittelwert der SpO2', () {
+      final tage = healthTageAggregieren([
+        _wert(HealthWertArt.spo2, 95.25, DateTime(2026, 12, 30, 9)),
+        _wert(HealthWertArt.spo2, 97.75, DateTime(2026, 12, 30, 18)),
+      ]);
+      expect(tage.single.spo2, 96.5);
+    });
+
+    test('bildet den ungerundeten Tagesmittelwert der Atmung', () {
+      final tage = healthTageAggregieren([
+        _wert(HealthWertArt.atem, 14.25, DateTime(2026, 12, 30, 9)),
+        _wert(HealthWertArt.atem, 16.75, DateTime(2026, 12, 30, 18)),
+      ]);
+      expect(tage.single.atem, 15.5);
+    });
+
+    test('bildet den ungerundeten Tagesmittelwert der HRV', () {
+      final tage = healthTageAggregieren([
+        _wert(HealthWertArt.hrv, 40.25, DateTime(2026, 12, 30, 9)),
+        _wert(HealthWertArt.hrv, 50.75, DateTime(2026, 12, 30, 18)),
+      ]);
+      expect(tage.single.hrv, 45.5);
+    });
+
+    test('VO2max nimmt den zeitlich letzten Wert des Tages', () {
+      final tage = healthTageAggregieren([
+        _wert(HealthWertArt.vo2max, 47.5, DateTime(2026, 12, 30, 21)),
+        _wert(HealthWertArt.vo2max, 42.25, DateTime(2026, 12, 30, 7)),
+        _wert(HealthWertArt.vo2max, 45.75, DateTime(2026, 12, 30, 12)),
+      ]);
+      expect(tage.single.vo2max, 47.5);
+    });
+
+    test('Körperfett nimmt den zeitlich letzten Wert des Tages', () {
+      final tage = healthTageAggregieren([
+        _wert(HealthWertArt.koerperFett, 24.75, DateTime(2026, 12, 30, 21)),
+        _wert(HealthWertArt.koerperFett, 22.25, DateTime(2026, 12, 30, 7)),
+        _wert(HealthWertArt.koerperFett, 23.5, DateTime(2026, 12, 30, 12)),
+      ]);
+      expect(tage.single.koerperFettProzent, 24.75);
+    });
+  });
+
+  group('healthAktivitaetsTyp', () {
+    test('mappt Plugin-Namen auf die Cardio-Typen', () {
+      expect(healthAktivitaetsTyp('running'), 'laufen');
+      expect(healthAktivitaetsTyp('biking'), 'radfahren');
+      expect(healthAktivitaetsTyp('swimming'), 'schwimmen');
+      expect(healthAktivitaetsTyp('walking'), 'gehen');
+      expect(healthAktivitaetsTyp('yoga'), 'sonstiges');
+    });
   });
 
   group('healthFuellFelder (Garmin führend)', () {

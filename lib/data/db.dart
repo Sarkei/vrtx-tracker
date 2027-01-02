@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:clock/clock.dart';
 
+import '../core/gesundheit_merge.dart';
 import '../core/training_engine.dart';
 import '../core/util.dart';
 
@@ -396,6 +397,10 @@ class KoerperLogs extends Table {
   TextColumn get tagYmd => text()();
   RealColumn get gewichtKg => real().nullable()();
   IntColumn get wasserMl => integer().nullable()();
+  // Lokal aus Health Connect (Hybrid 2.4). Wird NICHT per Server-Sync
+  // übertragen — das Server-Schema kennt das Feld nicht (Payload in
+  // push_sync.dart bleibt unverändert).
+  RealColumn get koerperFettProzent => real().nullable()();
   DateTimeColumn get updatedAt => dateTime()();
   @override
   Set<Column> get primaryKey => {tagYmd};
@@ -529,7 +534,7 @@ class AppDb extends _$AppDb {
   }
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   /// F10: Leistungs-Indizes ausschließlich per SQL, ohne
   /// Drift-Annotationen, damit kein Generator-Lauf (db.g.dart) nötig
@@ -735,6 +740,22 @@ class AppDb extends _$AppDb {
         // F8a (Paket 2.4): GPS-Draft-Tabelle, rein additiv.
         await m.createTable(trackingDrafts);
       }
+      if (from < 9) {
+        // Hybrid 2.4: Körperfett-Spalte in koerper_logs, rein additiv.
+        // Guard über sqlite_master: Altbestände ohne koerper_logs
+        // (z. B. alte Test-Fixtures) dürfen die Migration nicht kippen.
+        final tabellen = await customSelect(
+          "SELECT name FROM sqlite_master WHERE type = 'table' "
+          "AND name = 'koerper_logs'",
+        ).get();
+        if (tabellen.isNotEmpty) {
+          await _addColumnWennFehlt(
+            m,
+            koerperLogs,
+            koerperLogs.koerperFettProzent,
+          );
+        }
+      }
     },
     beforeOpen: (details) async => customStatement('PRAGMA foreign_keys = ON'),
   );
@@ -839,7 +860,96 @@ class AppDb extends _$AppDb {
     );
   }
 
-  Future<void> gesundheitTagSpeichern(HealthDaysCompanion eintrag) async {
+  /// Feldname → Wert eines Bestandstags (alle Matrix-Felder).
+  Map<String, Object?> _healthDayWerteMap(HealthDay tag) => {
+    'datenBis': tag.datenBis,
+    'schritte': tag.schritte,
+    'distanzM': tag.distanzM,
+    'etagen': tag.etagen,
+    'kcalAktiv': tag.kcalAktiv,
+    'kcalGesamt': tag.kcalGesamt,
+    'kcalRuhe': tag.kcalRuhe,
+    'hfRuhe': tag.hfRuhe,
+    'hfMin': tag.hfMin,
+    'hfMax': tag.hfMax,
+    'stressAvg': tag.stressAvg,
+    'stressMax': tag.stressMax,
+    'bbMax': tag.bbMax,
+    'bbMin': tag.bbMin,
+    'spo2': tag.spo2,
+    'atem': tag.atem,
+    'hrv': tag.hrv,
+    'hrvStatus': tag.hrvStatus,
+    'vo2max': tag.vo2max,
+    'fitnessAlter': tag.fitnessAlter,
+    'readiness': tag.readiness,
+    'readinessLevel': tag.readinessLevel,
+    'trainingsStatus': tag.trainingsStatus,
+    'fitnessTrend': tag.fitnessTrend,
+    'schlafDauerS': tag.schlafDauerS,
+    'schlafScore': tag.schlafScore,
+    'schlafQualitaet': tag.schlafQualitaet,
+    'tiefS': tag.tiefS,
+    'leichtS': tag.leichtS,
+    'remS': tag.remS,
+    'wachS': tag.wachS,
+    'schlafStress': tag.schlafStress,
+    'schlafHf': tag.schlafHf,
+    'spo2Nacht': tag.spo2Nacht,
+    'atemNacht': tag.atemNacht,
+  };
+
+  HealthDaysCompanion _healthDayCompanionAusMap(
+    String datum,
+    Map<String, Object?> werte, {
+    required String? syncStatusJson,
+    required DateTime aktualisiert,
+  }) => HealthDaysCompanion.insert(
+    tagYmd: datum,
+    datenBis: Value(werte['datenBis'] as String?),
+    schritte: Value(werte['schritte'] as int?),
+    distanzM: Value(werte['distanzM'] as int?),
+    etagen: Value(werte['etagen'] as int?),
+    kcalAktiv: Value(werte['kcalAktiv'] as int?),
+    kcalGesamt: Value(werte['kcalGesamt'] as int?),
+    kcalRuhe: Value(werte['kcalRuhe'] as int?),
+    hfRuhe: Value(werte['hfRuhe'] as int?),
+    hfMin: Value(werte['hfMin'] as int?),
+    hfMax: Value(werte['hfMax'] as int?),
+    stressAvg: Value(werte['stressAvg'] as int?),
+    stressMax: Value(werte['stressMax'] as int?),
+    bbMax: Value(werte['bbMax'] as int?),
+    bbMin: Value(werte['bbMin'] as int?),
+    spo2: Value(werte['spo2'] as double?),
+    atem: Value(werte['atem'] as double?),
+    hrv: Value(werte['hrv'] as double?),
+    hrvStatus: Value(werte['hrvStatus'] as String?),
+    vo2max: Value(werte['vo2max'] as double?),
+    fitnessAlter: Value(werte['fitnessAlter'] as int?),
+    readiness: Value(werte['readiness'] as int?),
+    readinessLevel: Value(werte['readinessLevel'] as String?),
+    trainingsStatus: Value(werte['trainingsStatus'] as String?),
+    fitnessTrend: Value(werte['fitnessTrend'] as double?),
+    schlafDauerS: Value(werte['schlafDauerS'] as int?),
+    schlafScore: Value(werte['schlafScore'] as int?),
+    schlafQualitaet: Value(werte['schlafQualitaet'] as String?),
+    tiefS: Value(werte['tiefS'] as int?),
+    leichtS: Value(werte['leichtS'] as int?),
+    remS: Value(werte['remS'] as int?),
+    wachS: Value(werte['wachS'] as int?),
+    schlafStress: Value(werte['schlafStress'] as double?),
+    schlafHf: Value(werte['schlafHf'] as double?),
+    spo2Nacht: Value(werte['spo2Nacht'] as double?),
+    atemNacht: Value(werte['atemNacht'] as double?),
+    syncStatusJson: Value(syncStatusJson),
+    aktualisiert: aktualisiert,
+  );
+
+  Future<void> gesundheitTagSpeichern(
+    HealthDaysCompanion eintrag, {
+    String? quelle,
+    Map<String, dynamic>? syncStatusZusatz,
+  }) async {
     final datum = datumKurz(eintrag.tagYmd.value);
     if (datum == null) {
       throw FormatException(
@@ -853,14 +963,53 @@ class AppDb extends _$AppDb {
         healthDays,
       )..where((t) => t.tagYmd.equals(datum))).getSingleOrNull();
       await into(healthDays).insertOnConflictUpdate(normalisiert);
-      if (vorher == null) return;
+      if (quelle == null) {
+        if (vorher == null) return;
+        final nachher = await (select(
+          healthDays,
+        )..where((t) => t.tagYmd.equals(datum))).getSingle();
+        final vereinigt = _vereinigeGesundheitstage(
+          [vorher, nachher],
+          datum,
+          reihungBeibehalten: true,
+        );
+        await (update(
+          healthDays,
+        )..where((t) => t.tagYmd.equals(datum))).write(vereinigt);
+        return;
+      }
       final nachher = await (select(
         healthDays,
       )..where((t) => t.tagYmd.equals(datum))).getSingle();
-      final vereinigt = _vereinigeGesundheitstage(
-        [vorher, nachher],
+      final bestandMap = vorher == null
+          ? <String, Object?>{}
+          : _healthDayWerteMap(vorher);
+      final ergebnis = gesundheitAufloesen(
+        bestand: bestandMap,
+        bestandsQuellen: quellenAusJson(vorher?.syncStatusJson),
+        quelle: quelle,
+        eingehend: _healthDayWerteMap(nachher),
+      );
+      // Ziel-Bestand = Bestand, überlagert mit den Zielwerten.
+      final zielMap = <String, Object?>{...bestandMap, ...ergebnis.zielWerte};
+      // Alt-Schlüssel und zusätzliche Statusangaben bleiben erhalten.
+      var status = <String, dynamic>{};
+      final altJson = vorher?.syncStatusJson;
+      if (altJson != null && altJson.trim().isNotEmpty) {
+        try {
+          final decoded = jsonDecode(altJson);
+          if (decoded is Map<String, dynamic>) status = decoded;
+        } catch (_) {
+          status = <String, dynamic>{};
+        }
+      }
+      if (syncStatusZusatz != null) status.addAll(syncStatusZusatz);
+      status['quellen'] = ergebnis.quellen;
+      final vereinigt = _healthDayCompanionAusMap(
         datum,
-        reihungBeibehalten: true,
+        zielMap,
+        syncStatusJson: jsonEncode(status),
+        aktualisiert: nachher.aktualisiert,
       );
       await (update(
         healthDays,

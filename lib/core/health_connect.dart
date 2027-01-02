@@ -20,6 +20,16 @@ enum HealthWertArt {
   herzfrequenz,
   ruhepuls,
   gewicht,
+  distanz,
+  kcalGesamt,
+  kcalAktiv,
+  kcalRuhe,
+  etagen,
+  spo2,
+  atem,
+  hrv,
+  vo2max,
+  koerperFett,
 }
 
 /// Ein roher Einzelwert. [wert] ist die numerische Größe in der
@@ -53,6 +63,16 @@ class HealthTagWerte {
   int? hfMin;
   int? hfMax;
   double? gewichtKg;
+  int? distanzM;
+  int? kcalGesamt;
+  int? kcalAktiv;
+  int? kcalRuhe;
+  int? etagen;
+  double? spo2;
+  double? atem;
+  double? hrv;
+  double? vo2max;
+  double? koerperFettProzent;
 
   HealthTagWerte(this.tagYmd);
 
@@ -62,7 +82,17 @@ class HealthTagWerte {
       hfRuhe != null ||
       hfMin != null ||
       hfMax != null ||
-      gewichtKg != null;
+      gewichtKg != null ||
+      distanzM != null ||
+      kcalGesamt != null ||
+      kcalAktiv != null ||
+      kcalRuhe != null ||
+      etagen != null ||
+      spo2 != null ||
+      atem != null ||
+      hrv != null ||
+      vo2max != null ||
+      koerperFettProzent != null;
 }
 
 String _ymd(DateTime d) =>
@@ -83,6 +113,14 @@ List<HealthTagWerte> healthTageAggregieren(List<HealthRohWert> werte) {
   final ruhepulsSumme = <String, double>{};
   final ruhepulsAnzahl = <String, int>{};
   final gewichtStand = <String, DateTime>{};
+  final spo2Summe = <String, double>{};
+  final spo2Anzahl = <String, int>{};
+  final atemSumme = <String, double>{};
+  final atemAnzahl = <String, int>{};
+  final hrvSumme = <String, double>{};
+  final hrvAnzahl = <String, int>{};
+  final vo2maxStand = <String, DateTime>{};
+  final koerperFettStand = <String, DateTime>{};
 
   HealthTagWerte tag(String schluessel) =>
       tage.putIfAbsent(schluessel, () => HealthTagWerte(schluessel));
@@ -114,6 +152,52 @@ List<HealthTagWerte> healthTageAggregieren(List<HealthRohWert> werte) {
         if (bisher == null || !w.von.isBefore(bisher)) {
           gewichtStand[schluessel] = w.von;
           t.gewichtKg = w.wert;
+        }
+      case HealthWertArt.distanz:
+        final t = tag(_ymd(w.von));
+        t.distanzM = (t.distanzM ?? 0) + w.wert.round();
+      case HealthWertArt.kcalGesamt:
+        final t = tag(_ymd(w.von));
+        t.kcalGesamt = (t.kcalGesamt ?? 0) + w.wert.round();
+      case HealthWertArt.kcalAktiv:
+        final t = tag(_ymd(w.von));
+        t.kcalAktiv = (t.kcalAktiv ?? 0) + w.wert.round();
+      case HealthWertArt.kcalRuhe:
+        final t = tag(_ymd(w.von));
+        t.kcalRuhe = (t.kcalRuhe ?? 0) + w.wert.round();
+      case HealthWertArt.etagen:
+        final t = tag(_ymd(w.von));
+        t.etagen = (t.etagen ?? 0) + w.wert.round();
+      case HealthWertArt.spo2:
+        final schluessel = _ymd(w.von);
+        tag(schluessel);
+        spo2Summe[schluessel] = (spo2Summe[schluessel] ?? 0) + w.wert;
+        spo2Anzahl[schluessel] = (spo2Anzahl[schluessel] ?? 0) + 1;
+      case HealthWertArt.atem:
+        final schluessel = _ymd(w.von);
+        tag(schluessel);
+        atemSumme[schluessel] = (atemSumme[schluessel] ?? 0) + w.wert;
+        atemAnzahl[schluessel] = (atemAnzahl[schluessel] ?? 0) + 1;
+      case HealthWertArt.hrv:
+        final schluessel = _ymd(w.von);
+        tag(schluessel);
+        hrvSumme[schluessel] = (hrvSumme[schluessel] ?? 0) + w.wert;
+        hrvAnzahl[schluessel] = (hrvAnzahl[schluessel] ?? 0) + 1;
+      case HealthWertArt.vo2max:
+        final schluessel = _ymd(w.von);
+        final t = tag(schluessel);
+        final bisher = vo2maxStand[schluessel];
+        if (bisher == null || !w.von.isBefore(bisher)) {
+          vo2maxStand[schluessel] = w.von;
+          t.vo2max = w.wert;
+        }
+      case HealthWertArt.koerperFett:
+        final schluessel = _ymd(w.von);
+        final t = tag(schluessel);
+        final bisher = koerperFettStand[schluessel];
+        if (bisher == null || !w.von.isBefore(bisher)) {
+          koerperFettStand[schluessel] = w.von;
+          t.koerperFettProzent = w.wert;
         }
       case HealthWertArt.schlafSitzung:
         final schluessel = _ymd(w.bis);
@@ -150,6 +234,18 @@ List<HealthTagWerte> healthTageAggregieren(List<HealthRohWert> werte) {
     final anzahl = ruhepulsAnzahl[t.tagYmd] ?? 0;
     if (anzahl > 0) {
       t.hfRuhe = (ruhepulsSumme[t.tagYmd]! / anzahl).round();
+    }
+    final anzahlSpo2 = spo2Anzahl[t.tagYmd] ?? 0;
+    if (anzahlSpo2 > 0) {
+      t.spo2 = spo2Summe[t.tagYmd]! / anzahlSpo2;
+    }
+    final anzahlAtem = atemAnzahl[t.tagYmd] ?? 0;
+    if (anzahlAtem > 0) {
+      t.atem = atemSumme[t.tagYmd]! / anzahlAtem;
+    }
+    final anzahlHrv = hrvAnzahl[t.tagYmd] ?? 0;
+    if (anzahlHrv > 0) {
+      t.hrv = hrvSumme[t.tagYmd]! / anzahlHrv;
     }
     final phasen = phasenS[t.tagYmd] ?? 0;
     final sitzung = sitzungS[t.tagYmd] ?? 0;
@@ -191,4 +287,40 @@ List<String> healthFuellFelder({
     for (final feld in healthConnectFelder)
       if (bestand[feld] == null && healthWerte[feld] != null) feld,
   ];
+}
+
+/// Eine Aktivität (Workout) aus Health Connect, bereits auf die
+/// App-Typen gemappt. Herzfrequenz liefert der Workout-Datensatz des
+/// Plugins nicht — die Felder bleiben dann null.
+class HealthAktivitaet {
+  final DateTime start;
+  final DateTime ende;
+  final String typ;
+  final double? distanzM;
+  final int? kcal;
+  final int? hfAvg;
+  final int? hfMax;
+
+  const HealthAktivitaet({
+    required this.start,
+    required this.ende,
+    required this.typ,
+    this.distanzM,
+    this.kcal,
+    this.hfAvg,
+    this.hfMax,
+  });
+
+  int get dauerS => ende.difference(start).inSeconds;
+}
+
+/// Mappt den Workout-Typ-Namen des health-Plugins (Enum-Name, z. B.
+/// 'running') auf die in CardioActivities verwendeten typ-Strings.
+String healthAktivitaetsTyp(String pluginName) {
+  final name = pluginName.toLowerCase();
+  if (name.contains('swim')) return 'schwimmen';
+  if (name.contains('cycling') || name.contains('biking')) return 'radfahren';
+  if (name.contains('running') || name.contains('jogging')) return 'laufen';
+  if (name.contains('walking') || name.contains('walk')) return 'gehen';
+  return 'sonstiges';
 }

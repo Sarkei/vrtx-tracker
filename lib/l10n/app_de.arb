@@ -66,6 +66,39 @@
       }
     }
   },
+  "healthConnectLetzterSync": "Letzter Abruf: {zeit} · {anzahl} Datensätze",
+  "@healthConnectLetzterSync": {
+    "description": "Zeitpunkt und Umfang des letzten Health-Connect-Abrufs",
+    "placeholders": {
+      "zeit": {
+        "type": "String"
+      },
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "healthConnectFehler": "Letzter Fehler: {fehler}",
+  "@healthConnectFehler": {
+    "description": "Fehlermeldung des letzten Health-Connect-Abrufs",
+    "placeholders": {
+      "fehler": {
+        "type": "String"
+      }
+    }
+  },
+  "healthConnectAktivitaeten": "{anzahl} Aktivitäten aus Health Connect übernommen.",
+  "@healthConnectAktivitaeten": {
+    "description": "Anzahl importierter Health-Connect-Aktivitäten",
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "quelleHealthConnect": "Quelle: Health Connect",
+  "quelleGarmin": "Quelle: Garmin",
+  "gesundheitKoerperfett": "Körperfett",
   "gewichtsverlaufTitel": "Gewichtsverlauf",
   "gewichtsverlaufBeschreibung": "Ausschließlich eigene Körperdaten aus KoerperLogs. Fehlende Messtage werden nicht interpoliert und keine Garmin-Werte angenommen.",
   "gewichtsverlaufMonate": "12 Monate",
