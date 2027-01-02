@@ -72,6 +72,7 @@ und werden in den Release-Notes ausdrücklich als „nicht gerätegetestet" bena
 | Mahlzeiten-/Tagesvorlagen | Widget-Tests |
 | Wasser-Tracker, Fasten-Timer (16:8 / 18:6 / 20:4) | Widget-Tests |
 | Makro- + Mikronährstoff-Auswertung | Unit-/Widget-Tests |
+| kcal-Karte (Start + Ernährung): ausschließlich den aktuellen Gesamtverbrauch als kcal-Zahl anzeigen; keine Budget-Zahlen (Zielbudget, Basis, „übrig“) auf diesen Karten | Widget-Tests; Anzeige-Stichprobe auf Start und Ernährung |
 
 ### Gesundheit
 | Funktion | Prüfmethode |
@@ -81,15 +82,18 @@ und werden in den Release-Notes ausdrücklich als „nicht gerätegetestet" bena
 | Garmin-Historie-Backfill (automatisch einmalig beim Start, bis 365 Tage per Knopf) | State-Tests; Live-Daten nur Geräte-Test mit echtem Konto |
 | Garmin-Detailansichten (Diagramme, Historie) | Widget-Tests |
 | Health Connect Hybrid: HC führt Basisdaten (Schritte, Distanz, Kalorien, Etagen, SpO₂, Atem, HRV, VO₂max, Schlafphasen), Garmin-Exklusivwerte (Stress, Body Battery, Readiness u. a.) bleiben Garmin; Merge-Matrix + Provenienz `quellen` in syncStatusJson | Core-Tests (`gesundheit_merge_test`, `health_connect_test`), State-Tests (Matrix, Lesefehler, Backfill), Widget-Tests (Karte: letzter Sync/Fehler; Screen: Quellen-Label); echte Berechtigungen/Daten nur Geräte-Test |
+| kcal-Konsistenz: dieselbe Gesamt-kcal-Zahl auf Start, Ernährung und Vital; Aktiv + Passiv = Gesamt (Split-Summen-Check); das angezeigte Quellen-Label entspricht der Block-Quelle (Health Connect oder Garmin) | State-/Widget-Tests; Summen- und Quellen-Stichprobe auf dem Gerät |
 | Health Connect Aktivitäten-Import (clientId `hc-`, Dedup ±10 Min. lokal + gegen Garmin-Liste) + Körperfett lokal (Schema 9, nicht im Server-Sync) | State-Test Workout-Import/Dedup; Migrationstest Schema 9; Geräte-Test |
 | Berechtigungsliste: Die in der App angefragten HC-Typen (healthConnectAlleTypen) gegen die READ_*-Deklarationen im Overlay-Manifest abgleichen | automatischer Test test/data/health_connect_manifest_test.dart muss grün sein; Geräte-Stichprobe: Dialog zeigt alle Typen (Distanz, Kalorien, SpO2, HRV, VO2max, Körperfett, Workouts …) |
 | Gewichtsverlauf, Schlafphasen, Readiness, Trainingslast, Muskelkarte, Statistiken | Widget-/Unit-Tests |
 | Vital: Der Fehler ‚heutiger Serverstand konnte nicht geladen werden' verschwindet nach erfolgreichem Laden von selbst (Vital-Screen erneut öffnen genügt) — kein Dauerbanner nach einem einmaligen Netzfehler. | State-/Widget-Tests (`heute_serverstand_test.dart`) |
+| Lade-Robustheit: Ein transienter Fehler beim Neuladen (z. B. Flugmodus kurz an/aus) erzeugt kein rotes Fehlerband; erst ein anhaltender Fehler zeigt einen dezenten Hinweis; nach erfolgreichem Laden verschwindet der Hinweis | State-/Widget-Tests; Gerätetest mit kurzzeitigem Netzverlust |
 
 ### App-Rahmen
 | Funktion | Prüfmethode |
 |---|---|
 | Startseite (Tagesbudget, Kacheln, Fehlerzustand) | Widget-Tests, Smoketest-Station |
+| Start-Readiness: Die Start-Karte zeigt die Garmin-Readiness automatisch (Wert + Komponenten); ein manuelles Erfassen ist nicht mehr nötig | Widget-Tests; Geräte-Stichprobe mit Garmin-Readiness |
 | Android-Home-Screen-Widgets | Build in CI; Anzeige nur Geräte-Test |
 | Einstellungen (alle Gruppen, Konto-/Wiederherstellen-Bereich) | Widget-Tests, Smoketest-Station |
 | i18n Deutsch/Englisch (ARB, aktuell 954 Keys; Rest-Hartkodierungen dokumentiert) | analyze + Tests in beiden Locales (Smoketest erzwingt Deutsch) |

@@ -12,8 +12,11 @@ import '../../data/db.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/dienste.dart';
+import '../../state/kalorien.dart';
+import '../../state/lade_robustheit.dart';
 import '../../state/settings.dart';
 import '../common.dart';
+import '../common/stille_aktualisierung.dart';
 import '../einstellungen/einstellungen_action.dart';
 import 'garmin_detail.dart';
 import 'garmin_panel.dart';
@@ -259,9 +262,15 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
     final api = ref.read(apiClientProvider);
     if (!e.authModus.istKonto || !api.bereit) return;
     try {
-      final reihe = await garminReiheUebernehmen(ref);
+      final reihe = await mitWiederholung(
+        () => garminReiheUebernehmen(ref),
+        maxVersuche: 3,
+      );
       if (e.garminVerbunden) {
-        final ergebnis = await garminSynchronisieren(ref, reiheLaden: false);
+        final ergebnis = await mitWiederholung(
+          () => garminSynchronisieren(ref, reiheLaden: false),
+          maxVersuche: 3,
+        );
         if (ergebnis != null) {
           _zeigeStatus(
             ergebnis.ok ? VrtxStatusArt.erfolg : VrtxStatusArt.info,
@@ -274,10 +283,11 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
         VrtxStatusArt.erfolg,
         l10n.gesundheitServerTageUebernommen(reihe.tage),
       );
-    } on ApiException catch (fehler) {
-      _zeigeStatus(VrtxStatusArt.fehler, fehler.meldung);
     } catch (_) {
-      _zeigeStatus(VrtxStatusArt.fehler, l10n.gesundheitAktualisierungFehler);
+      _zeigeStatus(
+        VrtxStatusArt.info,
+        'Aktualisierung fehlgeschlagen – gespeicherte Werte werden angezeigt.',
+      );
     }
   }
 
@@ -292,10 +302,16 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
     final gesundheit = ref.watch(gesundheitHeuteProvider);
     final reihe = ref.watch(gesundheitReiheProvider);
     final tag = gesundheit.valueOrNull;
+    final block = ref.watch(kalorienHeuteProvider);
     final tage = reihe.valueOrNull ?? const <HealthDay>[];
     final gespeicherteGarminDaten = tag != null || tage.isNotEmpty;
     final serverVerfuegbar = e.authModus.istKonto && api.bereit;
     final l10n = AppLocalizations.of(context);
+    final kalorienQuelle = switch (block.quelle) {
+      quelleHealthConnect => l10n.quelleHealthConnect,
+      quelleGarmin => l10n.quelleGarmin,
+      _ => null,
+    };
     final garminBereich =
         e.garminVerbunden || gespeicherteGarminDaten || serverVerfuegbar;
 
@@ -317,6 +333,7 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
           onRefresh: _aktualisieren,
           child: VrtxPage(
             children: [
+              const StilleAktualisierungTrigger(),
               VrtxSeitenKopf(
                 titel: AppLocalizations.of(context).navVital,
                 beschreibung: l10n.gesundheitSeitenBeschreibung,
@@ -373,27 +390,28 @@ class _GesundheitScreenState extends ConsumerState<GesundheitScreen> {
                         icon: Icons.local_fire_department_outlined,
                         titel: l10n.gesundheitGesamtverbrauch,
                         messart: GarminMessart.kalorienGesamt,
-                        wert: tag.kcalGesamt == null
+                        wert: block.gesamt == null
                             ? '-'
                             : l10n.gesundheitKcalWert(
-                                ganzzahlText(tag.kcalGesamt!),
+                                ganzzahlText(block.gesamt!),
                               ),
                         beschreibung:
                             l10n.gesundheitGesamtverbrauchBeschreibung,
                         tag: tag,
-                        quelleLabel: _quellenLabel(context, tag, 'kcalGesamt'),
+                        quelleLabel: kalorienQuelle,
                       ),
                       _WertKarte(
                         icon: Icons.local_fire_department_outlined,
                         titel: l10n.gesundheitAktivkalorien,
                         messart: GarminMessart.kalorienAktiv,
-                        wert: tag.kcalAktiv == null
+                        wert: block.aktiv == null
                             ? '-'
                             : l10n.gesundheitKcalWert(
-                                ganzzahlText(tag.kcalAktiv!),
+                                ganzzahlText(block.aktiv!),
                               ),
                         beschreibung: l10n.gesundheitAktivkalorienBeschreibung,
                         tag: tag,
+                        quelleLabel: kalorienQuelle,
                       ),
                       _WertKarte(
                         icon: Icons.bedtime_outlined,

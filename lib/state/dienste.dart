@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/gesundheit_merge.dart';
 import '../core/util.dart';
 import '../data/api.dart';
 import '../data/garmin.dart';
 import 'app_state.dart';
 import 'garmin.dart';
 import 'health_connect.dart';
+import 'lade_robustheit.dart';
 import 'settings.dart';
 
 /// Überträgt ein lokal abgeschlossenes Profil, ohne die lokale Nutzung bei
@@ -38,7 +38,10 @@ Future<GarminSyncErgebnis?> garminSynchronisieren(
   ref.read(garminLetzterSyncProvider.notifier).state = null;
   try {
     final ergebnis = GarminSyncErgebnis.fromJson(
-      await api.garminSync(tage: tage, zeitlimit: zeitlimit),
+      await mitWiederholung(
+        () => api.garminSync(tage: tage, zeitlimit: zeitlimit),
+        maxVersuche: 3,
+      ),
     );
     ref.read(garminLetzterSyncProvider.notifier).state = ergebnis;
     ref.read(garminFehlerProvider.notifier).state = ergebnis.ok
@@ -269,5 +272,32 @@ void diensteBeiBedarfStarten(
       neu.profilSyncAusstehend && !(alt?.profilSyncAusstehend ?? false);
   if (neuBetreten || syncAngefordert) {
     unawaited(appDiensteStarten(ref));
+  }
+}
+
+final letzteStilleAktualisierungProvider = StateProvider<DateTime?>(
+  (_) => null,
+);
+
+Future<void> stilleAktualisierung(WidgetRef ref) async {
+  final letzte = ref.read(letzteStilleAktualisierungProvider);
+  final jetzt = clock.now();
+  if (letzte != null && jetzt.difference(letzte) < const Duration(minutes: 2)) {
+    return;
+  }
+  ref.read(letzteStilleAktualisierungProvider.notifier).state = jetzt;
+  try {
+    await healthConnectSynchronisierenMitBackfill(ref);
+  } catch (_) {
+    // Gespeicherte Werte bleiben sichtbar; der naechste Trigger versucht es erneut.
+  }
+  try {
+    final e = ref.read(einstellungenProvider);
+    final api = ref.read(apiClientProvider);
+    if (e.authModus.istKonto && api.bereit) {
+      await garminReiheUebernehmen(ref);
+    }
+  } catch (_) {
+    // Die stille Server-Aktualisierung meldet keine transienten Ladefehler.
   }
 }

@@ -41,12 +41,14 @@ class HealthRohWert {
   final double wert;
   final DateTime von;
   final DateTime bis;
+  final String quelle;
 
   const HealthRohWert({
     required this.art,
     required this.wert,
     required this.von,
     required this.bis,
+    this.quelle = 'unbekannt',
   });
 }
 
@@ -67,6 +69,8 @@ class HealthTagWerte {
   int? kcalGesamt;
   int? kcalAktiv;
   int? kcalRuhe;
+  String? kcalQuelleName;
+  DateTime? kcalStand;
   int? etagen;
   double? spo2;
   double? atem;
@@ -98,6 +102,52 @@ class HealthTagWerte {
 String _ymd(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+class _KcalGruppe {
+  final String quelle;
+  int? gesamt;
+  int? aktiv;
+  int? ruhe;
+  DateTime? stand;
+
+  _KcalGruppe(this.quelle);
+
+  bool get vollstaendig =>
+      gesamt != null && aktiv != null && ruhe != null;
+
+  void hinzufuegen(HealthRohWert w) {
+    switch (w.art) {
+      case HealthWertArt.kcalGesamt:
+        gesamt = (gesamt ?? 0) + w.wert.round();
+      case HealthWertArt.kcalAktiv:
+        aktiv = (aktiv ?? 0) + w.wert.round();
+      case HealthWertArt.kcalRuhe:
+        ruhe = (ruhe ?? 0) + w.wert.round();
+      default:
+        return;
+    }
+    final bisher = stand;
+    if (bisher == null || !w.bis.isBefore(bisher)) {
+      stand = w.bis;
+    }
+  }
+
+  void ableiten() {
+    if (gesamt == null && aktiv != null && ruhe != null) {
+      gesamt = aktiv! + ruhe!;
+    } else if (ruhe == null &&
+        gesamt != null &&
+        aktiv != null &&
+        gesamt! >= aktiv!) {
+      ruhe = gesamt! - aktiv!;
+    } else if (aktiv == null &&
+        gesamt != null &&
+        ruhe != null &&
+        gesamt! >= ruhe!) {
+      aktiv = gesamt! - ruhe!;
+    }
+  }
+}
+
 /// Gruppiert rohe Werte zu Tageswerten, aufsteigend nach Tag sortiert.
 ///
 /// Zuordnung zum Tag:
@@ -121,9 +171,22 @@ List<HealthTagWerte> healthTageAggregieren(List<HealthRohWert> werte) {
   final hrvAnzahl = <String, int>{};
   final vo2maxStand = <String, DateTime>{};
   final koerperFettStand = <String, DateTime>{};
+  final kcalGruppen = <String, Map<String, _KcalGruppe>>{};
 
   HealthTagWerte tag(String schluessel) =>
       tage.putIfAbsent(schluessel, () => HealthTagWerte(schluessel));
+
+  void kcalHinzufuegen(HealthRohWert w) {
+    final schluessel = _ymd(w.von);
+    tag(schluessel);
+    final gruppen = kcalGruppen.putIfAbsent(
+      schluessel,
+      () => <String, _KcalGruppe>{},
+    );
+    gruppen
+        .putIfAbsent(w.quelle, () => _KcalGruppe(w.quelle))
+        .hinzufuegen(w);
+  }
 
   int dauerS(HealthRohWert w) {
     final s = w.bis.difference(w.von).inSeconds;
@@ -157,14 +220,9 @@ List<HealthTagWerte> healthTageAggregieren(List<HealthRohWert> werte) {
         final t = tag(_ymd(w.von));
         t.distanzM = (t.distanzM ?? 0) + w.wert.round();
       case HealthWertArt.kcalGesamt:
-        final t = tag(_ymd(w.von));
-        t.kcalGesamt = (t.kcalGesamt ?? 0) + w.wert.round();
       case HealthWertArt.kcalAktiv:
-        final t = tag(_ymd(w.von));
-        t.kcalAktiv = (t.kcalAktiv ?? 0) + w.wert.round();
       case HealthWertArt.kcalRuhe:
-        final t = tag(_ymd(w.von));
-        t.kcalRuhe = (t.kcalRuhe ?? 0) + w.wert.round();
+        kcalHinzufuegen(w);
       case HealthWertArt.etagen:
         final t = tag(_ymd(w.von));
         t.etagen = (t.etagen ?? 0) + w.wert.round();
@@ -231,6 +289,30 @@ List<HealthTagWerte> healthTageAggregieren(List<HealthRohWert> werte) {
   }
 
   for (final t in tage.values) {
+    final gruppen = kcalGruppen[t.tagYmd];
+    if (gruppen != null) {
+      for (final g in gruppen.values) {
+        g.ableiten();
+      }
+      _KcalGruppe? ausgewaehlt;
+      for (final g in gruppen.values) {
+        if (g.gesamt == null) continue;
+        final bisher = ausgewaehlt;
+        if (bisher == null ||
+            (g.vollstaendig && !bisher.vollstaendig) ||
+            (g.vollstaendig == bisher.vollstaendig &&
+                g.gesamt! > bisher.gesamt!)) {
+          ausgewaehlt = g;
+        }
+      }
+      if (ausgewaehlt != null) {
+        t.kcalGesamt = ausgewaehlt.gesamt;
+        t.kcalAktiv = ausgewaehlt.aktiv;
+        t.kcalRuhe = ausgewaehlt.ruhe;
+        t.kcalQuelleName = ausgewaehlt.quelle;
+        t.kcalStand = ausgewaehlt.stand;
+      }
+    }
     final anzahl = ruhepulsAnzahl[t.tagYmd] ?? 0;
     if (anzahl > 0) {
       t.hfRuhe = (ruhepulsSumme[t.tagYmd]! / anzahl).round();

@@ -101,7 +101,7 @@ Future<void> _aufraeumen(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('Dashboard und Ernährung teilen Garmin-Verbrauch und Budget', (
+  testWidgets('Dashboard und Ernährung teilen denselben Kalorienwert', (
     tester,
   ) async {
     await withClock(Clock.fixed(DateTime.utc(2026, 12, 28, 9)), () async {
@@ -120,19 +120,13 @@ void main() {
       );
       expect(find.text('Garmin Tagesdaten'), findsOneWidget);
       expect(find.text('Garmin-Gesamtverbrauch'), findsNothing);
-      expect(find.text('2.450 kcal'), findsNWidgets(2));
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('dashboard_garmin_gesamt_oben')),
-          matching: find.text('2.450 kcal'),
-        ),
-        findsOneWidget,
+      final startRing = find.byKey(const Key('kalorien_ring_karte'));
+      final startGesamt = find.descendant(
+        of: startRing,
+        matching: find.byKey(const Key('kalorien_ring_gesamt')),
       );
-      expect(find.text('Garmin gesamt'), findsOneWidget);
-      expect(
-        find.text('500 von 2400 kcal erfasst  |  1900 kcal übrig'),
-        findsOneWidget,
-      );
+      expect(startGesamt, findsOneWidget);
+      expect(tester.widget<Text>(startGesamt).data, '2.450');
 
       await tester.ensureVisible(
         find.byKey(const Key('dashboard_garmin_kalorien')),
@@ -158,10 +152,13 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Garmin-Gesamtverbrauch'), findsOneWidget);
-      expect(find.text('2.450 kcal'), findsOneWidget);
-      expect(find.text('500 / 2400 kcal'), findsOneWidget);
-      expect(find.text('Essensbudget: 1900 kcal übrig'), findsOneWidget);
+      final ernaehrungRing = find.byKey(const Key('kalorien_ring_karte'));
+      final ernaehrungGesamt = find.descendant(
+        of: ernaehrungRing,
+        matching: find.byKey(const Key('kalorien_ring_gesamt')),
+      );
+      expect(ernaehrungGesamt, findsOneWidget);
+      expect(tester.widget<Text>(ernaehrungGesamt).data, '2.450');
       final supplemente = find.text('Supplemente');
       await tester.scrollUntilVisible(
         supplemente,
@@ -195,16 +192,17 @@ void main() {
         addTearDown(api.dispose);
         await _pumpen(tester, const AppShell(), db, api);
 
-        final oben = find.byKey(const Key('dashboard_garmin_gesamt_oben'));
-        expect(
-          find.descendant(of: oben, matching: find.text('0 kcal')),
-          findsOneWidget,
+        final ring = find.byKey(const Key('kalorien_ring_karte'));
+        final gesamt = find.descendant(
+          of: ring,
+          matching: find.byKey(const Key('kalorien_ring_gesamt')),
         );
+        expect(gesamt, findsOneWidget);
+        expect(tester.widget<Text>(gesamt).data, '0');
         expect(
-          find.descendant(of: oben, matching: find.text('Garmin gesamt')),
-          findsOneWidget,
+          find.descendant(of: ring, matching: find.text('–')),
+          findsNothing,
         );
-        expect(find.text('Keine Angabe'), findsNothing);
         expect(find.text('Garmin-Wert fehlt'), findsNothing);
         expect(tester.takeException(), isNull);
         await _aufraeumen(tester);

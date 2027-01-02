@@ -1,14 +1,12 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:clock/clock.dart';
 
-import '../../core/calc.dart';
 import '../../core/ernaehrung_entwurf.dart';
-import '../../core/calorie_budget.dart';
+import '../../core/kalorien_block.dart';
 import '../../core/makro.dart';
 import '../../core/util.dart';
 import '../../data/db.dart';
@@ -17,9 +15,9 @@ import '../../state/app_state.dart';
 import '../../state/schema21_providers.dart';
 import '../../state/settings.dart';
 import '../common.dart';
-import '../common/daten_frische.dart';
+import '../common/stille_aktualisierung.dart';
 import '../einstellungen/einstellungen_action.dart';
-import '../widgets/garmin_verbrauch_info.dart';
+import '../widgets/kalorien_ring.dart';
 import 'ernaehrung_editor.dart';
 import 'fasten_karte.dart';
 import 'hinzufuegen_screen.dart';
@@ -64,7 +62,6 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
     );
 
     final eintraege = tage.valueOrNull ?? const <DiaryEntry>[];
-    final gegessen = eintraege.fold<double>(0, (s, e) => s + e.kcal);
     final eiweiss = eintraege.fold<double>(0, (s, e) => s + (e.eiweiss ?? 0));
     final kh = eintraege.fold<double>(0, (s, e) => s + (e.kohlenhydrate ?? 0));
     final fett = eintraege.fold<double>(0, (s, e) => s + (e.fett ?? 0));
@@ -77,25 +74,11 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
     final garminTag = istHeute
         ? gesundheit.valueOrNull
         : ref.watch(gesundheitTagProvider(ymd(_datum))).valueOrNull;
-    final kalorienModell = calculateCalorieBudgetFromTarget(
-      profilZielKcal: einst.kalorienZiel.toDouble(),
-      trainingsZiel: einst.ziel,
-      nutzerOffset: einst.kalorienOffset,
-      istGesamtverbrauchKcal: garminTag?.kcalGesamt?.toDouble(),
-      istAktivverbrauchKcal: garminTag?.kcalAktiv?.toDouble(),
-      istRuheverbrauchKcal: garminTag?.kcalRuhe?.toDouble(),
-      gegessenKcal: gegessen,
-      datenStand: garminTag?.aktualisiert,
-      jetzt: clock.now(),
-    );
-    final ziel = kalorienModell.zielBudgetKcal;
-    final kalorienBudget = KalorienBudget(ziel: ziel, gegessen: gegessen);
-    final budget = kalorienModell.restKcal;
-    final hatGarminGesamt = garminTag?.kcalGesamt != null;
+    final block = kalorienBlockAufloesen(garminTag);
     final ziele = makroZiele(
       style: einst.makroStyle,
       gewichtKg: einst.gewichtKg,
-      kcalZiel: ziel.round(),
+      kcalZiel: einst.kalorienZiel,
       trainingstag: trainingstag,
     );
 
@@ -104,6 +87,7 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
         child: VrtxPage(
           maxBreite: 980,
           children: [
+            const StilleAktualisierungTrigger(),
             VrtxSeitenKopf(
               titel: AppLocalizations.of(context).navErnaehrung,
               beschreibung: l10n.ernaehrungTagebuchBeschreibung,
@@ -182,73 +166,16 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                             style: Theme.of(context).textTheme.labelLarge,
                           ),
                         ),
-                        Text(
-                          l10n.ernaehrungKcalIstZiel(gegessen.round(), ziel.round()),
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
                       ],
                     ),
                     const SizedBox(height: 16),
-                    if (hatGarminGesamt) ...[
-                      GarminVerbrauchInfo(
-                        key: const Key('tageskalorien_garmin_info'),
-                        tag: garminTag,
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        budget >= 0
-                              ? l10n.ernaehrungEssensbudgetUebrig(
-                                  budget.abs().round(),
-                                )
-                              : l10n.ernaehrungEssensbudgetUeberZiel(
-                                  budget.abs().round(),
-                                ),
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      const SizedBox(height: 8),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: LinearProgressIndicator(
-                          value: kalorienBudget.anteil,
-                          minHeight: 10,
-                          backgroundColor: Theme.of(context)
-                              .colorScheme
-                              .surfaceContainerHighest,
-                          color: budget >= 0
-                              ? Theme.of(context).colorScheme.primary
-                              : Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        l10n.ernaehrungKcalErfasst(gegessen.round(), ziel.round()),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ] else
-                      Center(
-                        child: _KalorienRing(
-                          gegessen: gegessen,
-                          ziel: ziel,
-                          budget: budget,
-                        ),
-                      ),
-                    const SizedBox(height: 12),
-                    Text(
-                      l10n.ernaehrungBudgetErklaerung(
-                        kalorienModell.zielBudgetKcal.round(),
-                        kalorienModell.basisBudgetKcal.round(),
-                        '${kalorienModell.zielOffsetKcal >= 0 ? '+' : ''}${kalorienModell.zielOffsetKcal}',
-                        kalorienModell.quelle,
-                      ),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 8),
-                    DatenFrische(
-                      datenStand: kalorienModell.datenStand,
-                      jetzt: clock.now(),
-                      quelle: kalorienModell.quelle,
-                      fehlendText: l10n.ernaehrungKeinGarminTageswert,
+                    KalorienRingKarte(
+                      block: block,
+                      eiweissG: eiweiss,
+                      kohlenhydrateG: kh,
+                      fettG: fett,
+                      ziele: ziele,
+                      onMahlzeit: _erfassenZentral,
                     ),
                     const SizedBox(height: 16),
                     _MakroZeile(
@@ -341,7 +268,7 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
       showDragHandle: true,
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) => VrtxBottomSheet(
+        builder: (context, setSheet) => VrtxBottomSheet(
           key: const Key('erfassen_zentral_sheet'),
           titel: AppLocalizations.of(context).ernaehrungEssenErfassen,
           kopfExtra: Wrap(
@@ -351,7 +278,7 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
               for (final m in mahlzeiten)
                 ChoiceChip(
                   label: Text(mahlzeitNamen[m] ?? m),
-                  selected: mahlzeit == m,
+                  selected: m == mahlzeit,
                   onSelected: (_) => setSheet(() => mahlzeit = m),
                 ),
             ],
@@ -361,43 +288,43 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
               ListTile(
                 leading: Icon(
                   Icons.text_fields,
-                  color: Theme.of(ctx).colorScheme.primary,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
-                title: Text(AppLocalizations.of(ctx).ernaehrungMahlzeitAlsTextBeschreiben),
-                subtitle: Text(AppLocalizations.of(ctx).ernaehrungKiSchaetzungPruefenHinweis),
-                onTap: () => Navigator.pop(ctx, 'text'),
+                title: Text(AppLocalizations.of(context).ernaehrungMahlzeitAlsTextBeschreiben),
+                subtitle: Text(AppLocalizations.of(context).ernaehrungKiSchaetzungPruefenHinweis),
+                onTap: () => Navigator.pop(context, 'text'),
               ),
               ListTile(
                 leading: Icon(
                   Icons.qr_code_scanner,
-                  color: Theme.of(ctx).colorScheme.primary,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
-                title: Text(AppLocalizations.of(ctx).ernaehrungBarcodeScannen),
-                subtitle: Text(AppLocalizations.of(ctx).ernaehrungBarcodeServerHinweis),
-                onTap: () => Navigator.pop(ctx, 'scan'),
+                title: Text(AppLocalizations.of(context).ernaehrungBarcodeScannen),
+                subtitle: Text(AppLocalizations.of(context).ernaehrungBarcodeServerHinweis),
+                onTap: () => Navigator.pop(context, 'scan'),
               ),
               ListTile(
                 leading: Icon(
                   Icons.photo_camera,
-                  color: Theme.of(ctx).colorScheme.primary,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
-                title: Text(AppLocalizations.of(ctx).ernaehrungFotoVomGericht),
-                subtitle: Text(AppLocalizations.of(ctx).ernaehrungKiSchaetzungServerHinweis),
-                onTap: () => Navigator.pop(ctx, 'foto'),
+                title: Text(AppLocalizations.of(context).ernaehrungFotoVomGericht),
+                subtitle: Text(AppLocalizations.of(context).ernaehrungKiSchaetzungServerHinweis),
+                onTap: () => Navigator.pop(context, 'foto'),
               ),
             ],
             ListTile(
               leading: Icon(
                 Icons.search,
-                color: Theme.of(ctx).colorScheme.primary,
+                color: Theme.of(context).colorScheme.primary,
               ),
-              title: Text(AppLocalizations.of(ctx).ernaehrungSuchenOderManuell),
+              title: Text(AppLocalizations.of(context).ernaehrungSuchenOderManuell),
               subtitle: Text(
                 ref.read(einstellungenProvider).authModus.istKonto
-                    ? AppLocalizations.of(ctx).ernaehrungSucheOnlineHinweis
-                    : AppLocalizations.of(ctx).ernaehrungSucheOfflineHinweis,
+                    ? AppLocalizations.of(context).ernaehrungSucheOnlineHinweis
+                    : AppLocalizations.of(context).ernaehrungSucheOfflineHinweis,
               ),
-              onTap: () => Navigator.pop(ctx, 'suche'),
+              onTap: () => Navigator.pop(context, 'suche'),
             ),
           ],
         ),
@@ -419,54 +346,56 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
     final weg = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
-      builder: (ctx) => VrtxBottomSheet(
-        key: const Key('erfassen_mahlzeit_sheet'),
-        titel: mahlzeitNamen[mahlzeit] ?? mahlzeit,
-        untertitel: ymd(_datum),
-        children: [
-          if (mitServer) ...[
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setSheet) => VrtxBottomSheet(
+          key: const Key('erfassen_mahlzeit_sheet'),
+          titel: AppLocalizations.of(context).ernaehrungMahlzeitHinzufuegen(mahlzeit),
+          children: [
+            if (mitServer) ...[
+              ListTile(
+                leading: Icon(
+                  Icons.text_fields,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                title: Text(AppLocalizations.of(context).ernaehrungMahlzeitAlsTextBeschreiben),
+                subtitle: Text(AppLocalizations.of(context).ernaehrungKiSchaetzungPruefenHinweis),
+                onTap: () => Navigator.pop(context, 'text'),
+              ),
+              ListTile(
+                leading: Icon(
+                  Icons.qr_code_scanner,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                title: Text(AppLocalizations.of(context).ernaehrungBarcodeScannen),
+                subtitle: Text(AppLocalizations.of(context).ernaehrungBarcodeServerHinweis),
+                onTap: () => Navigator.pop(context, 'scan'),
+              ),
+              ListTile(
+                leading: Icon(
+                  Icons.photo_camera,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                title: Text(AppLocalizations.of(context).ernaehrungFotoVomGericht),
+                subtitle: Text(AppLocalizations.of(context).ernaehrungKiSchaetzungServerHinweis),
+                onTap: () => Navigator.pop(context, 'foto'),
+              ),
+            ],
             ListTile(
               leading: Icon(
-                Icons.text_fields,
-                color: Theme.of(ctx).colorScheme.primary,
+                Icons.search,
+                color: Theme.of(context).colorScheme.primary,
               ),
-              title: Text(AppLocalizations.of(ctx).ernaehrungMahlzeitAlsTextBeschreiben),
-              subtitle: Text(AppLocalizations.of(ctx).ernaehrungKiSchaetzungPruefenHinweis),
-              onTap: () => Navigator.pop(ctx, 'text'),
-            ),
-            ListTile(
-              leading: Icon(
-                Icons.qr_code_scanner,
-                color: Theme.of(ctx).colorScheme.primary,
+              title: Text(AppLocalizations.of(context).ernaehrungSuchenOderManuell),
+              subtitle: Text(
+                mitServer
+                    ? AppLocalizations.of(context).ernaehrungSucheOnlineHinweis
+                    : AppLocalizations.of(context).ernaehrungSucheOfflineHinweis,
               ),
-              title: Text(AppLocalizations.of(ctx).ernaehrungBarcodeScannen),
-              subtitle: Text(AppLocalizations.of(ctx).ernaehrungBarcodeServerHinweis),
-              onTap: () => Navigator.pop(ctx, 'scan'),
-            ),
-            ListTile(
-              leading: Icon(
-                Icons.photo_camera,
-                color: Theme.of(ctx).colorScheme.primary,
-              ),
-              title: Text(AppLocalizations.of(ctx).ernaehrungFotoVomGericht),
-              subtitle: Text(AppLocalizations.of(ctx).ernaehrungKiSchaetzungServerHinweis),
-              onTap: () => Navigator.pop(ctx, 'foto'),
+              onTap: () => Navigator.pop(context, 'suche'),
             ),
           ],
-          ListTile(
-            leading: Icon(
-              Icons.search,
-              color: Theme.of(ctx).colorScheme.primary,
-            ),
-            title: Text(AppLocalizations.of(ctx).ernaehrungSuchenOderManuell),
-            subtitle: Text(
-              mitServer
-                  ? AppLocalizations.of(ctx).ernaehrungSucheOnlineHinweis
-                  : AppLocalizations.of(ctx).ernaehrungSucheOfflineHinweis,
-            ),
-            onTap: () => Navigator.pop(ctx, 'suche'),
-          ),
-        ],
+        ),
       ),
     );
     if (weg == null || !mounted) return;
@@ -499,7 +428,7 @@ class _MahlzeitSektion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final kcal = eintraege.fold<double>(0, (s, e) => s + e.kcal);
+    final kcal = eintraege.fold<double>(0, (summe, e) => summe + e.kcal);
     final name = mahlzeitNamen[mahlzeit] ?? mahlzeit;
     return Card(
       child: Padding(
@@ -562,7 +491,9 @@ class _MahlzeitSektion extends StatelessWidget {
                             (e.kiKonfidenz! * 100).round(),
                           )
                         : '',
-                    e.rezeptClientId != null ? l10n.ernaehrungRezeptAnhang : '',
+                    e.rezeptClientId != null
+                        ? l10n.ernaehrungRezeptAnhang
+                        : '',
                   ),
                 ),
                 isThreeLine: true,
@@ -571,13 +502,13 @@ class _MahlzeitSektion extends StatelessWidget {
                   children: [
                     IconButton(
                       tooltip: l10n.ernaehrungEintragBearbeitenVerschieben(e.name),
-                      icon: const Icon(Icons.edit_outlined, size: 20),
                       onPressed: () => onEdit(e),
+                      icon: const Icon(Icons.edit_outlined, size: 20),
                     ),
                     IconButton(
                       tooltip: l10n.ernaehrungEintragLoeschenTooltip(e.name),
-                      icon: const Icon(Icons.delete_outline, size: 20),
                       onPressed: () => onDelete(e),
+                      icon: const Icon(Icons.delete_outline, size: 20),
                     ),
                   ],
                 ),
@@ -617,8 +548,9 @@ class _MakroZeile extends StatelessWidget {
               Expanded(child: Text(label)),
               Text(
                 AppLocalizations.of(context).ernaehrungGrammIstZiel(ist.round(), ziel.round()),
-                style: Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(fontWeight: FontWeight.w600),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
           ),
@@ -640,104 +572,3 @@ class _MakroZeile extends StatelessWidget {
   }
 }
 
-class _KalorienRing extends StatelessWidget {
-  final double gegessen;
-  final double ziel;
-  final double budget;
-
-  const _KalorienRing({
-    required this.gegessen,
-    required this.ziel,
-    required this.budget,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final fortschritt = KalorienBudget(ziel: ziel, gegessen: gegessen).anteil;
-    final ueber = budget < 0;
-    return SizedBox(
-      width: 168,
-      height: 168,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          CustomPaint(
-            size: const Size(168, 168),
-            painter: _RingPainter(
-              fortschritt: fortschritt,
-              farbe: ueber ? scheme.error : scheme.primary,
-              track: scheme.surfaceContainerHighest,
-            ),
-          ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '${budget.abs().round()}',
-                style: Theme.of(context).textTheme.displaySmall
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              Text(
-                ueber ? l10n.ernaehrungKcalUeberZiel : l10n.ernaehrungKcalUebrig,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: ueber ? scheme.error : scheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                l10n.ernaehrungVonZielKcal(ziel.round()),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RingPainter extends CustomPainter {
-  final double fortschritt;
-  final Color farbe;
-  final Color track;
-
-  _RingPainter({
-    required this.fortschritt,
-    required this.farbe,
-    required this.track,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const stroke = 13.0;
-    final radius = (size.shortestSide - stroke) / 2;
-    final mitte = Offset(size.width / 2, size.height / 2);
-    final trackPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..color = track;
-    final progressPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round
-      ..color = farbe;
-    canvas.drawCircle(mitte, radius, trackPaint);
-    if (fortschritt > 0) {
-      canvas.drawArc(
-        Rect.fromCircle(center: mitte, radius: radius),
-        -math.pi / 2,
-        2 * math.pi * fortschritt,
-        false,
-        progressPaint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RingPainter alt) =>
-      alt.fortschritt != fortschritt ||
-      alt.farbe != farbe ||
-      alt.track != track;
-}

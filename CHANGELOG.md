@@ -5,6 +5,53 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
 
 ## [Unreleased]
 
+## [2.5.0] - 02.01.2027
+
+### Behoben
+- Kalorien-Chaos (Geräte-Test-Befund v2.4.2): Die App zeigte fünf
+  verschiedene kcal-Zahlen, keine stimmte (Start/Ernährung „2.343 kcal
+  Garmin", Vital „2.343 kcal Health Connect", Split 42 + 1.043 ≠ 2.343).
+  Ursache: Die Health-Connect-Aggregation summierte alle
+  TOTAL_CALORIES_BURNED-Sätze quellenübergreifend — Garmin Connect und
+  Google Fit schreiben denselben Tag beide in Health Connect
+  (1.069 + ~1.274 = 2.343) — und der Split wurde feldweise aus zwei
+  Quellen gemischt. Neu: Aggregation je Schreiber, Gesamt/Aktiv/Passiv
+  kommen als Block aus EINER Quelle (fehlende Werte arithmetisch
+  abgeleitet), Block-Provenienz (Schreiber + Datenstand) wird
+  gespeichert, und ein Resolver zeigt auf Start, Ernährung und Vital
+  dieselbe Zahl — auch für gemischt gespeicherte Altbestände. Der
+  angezeigte Datenstand ist jetzt der echte Zeitpunkt der kcal-Quelle
+  (vorher wurde ein Garmin-Feld angezeigt, das HC-Schreibvorgänge nie
+  aktualisieren).
+- Roter Fehlerbalken beim Neuladen: Transiente Ladefehler lösen kein
+  Banner mehr aus — Retry mit Backoff in den sichtbaren Lade-Pfaden,
+  Vital-Reload zeigt einen Endfehler nur noch als dezente
+  Hinweis-Karte (statt rotem Band), die bei Erfolg verschwindet.
+
+### Geändert
+- kcal-Anzeige neu: Ring-Karte auf Start und Ernährung mit der
+  Gesamtzahl, Aktiv/Passiv-Split, Quellen- und Datenstand-Zeile sowie
+  drei Makro-Balken (Eiweiß/Kohlenhydrate/Fett). Auf den kcal-Karten
+  stehen keine Budget-Zahlen mehr (kein Zielbudget, keine Basis, kein
+  „noch übrig") — das Budget bleibt Berechnungsgrundlage im
+  Hintergrund, die Makro-Balken zeigen das Ziel nur als Balken-Skala.
+- Startseite: Die manuelle „Tagesform erfassen"-Karte ist durch die
+  automatische Garmin-Readiness-Karte ersetzt (Readiness-Wert mit
+  Schlafscore, Schlafdauer, HRV, Body Battery und Stress). Der
+  manuelle Tagesform-Check bleibt im Hintergrund bestehen und fließt
+  unverändert in den Cardio-Plan-Editor ein.
+- Aktualität: Beim Öffnen von Start, Ernährung und Vital lädt die App
+  jetzt still frische Daten (Health Connect lokal + Server,
+  2-Minuten-Taktung) statt nur beim App-Start.
+
+### Hinweis
+- **Noch nicht auf einem echten Gerät getestet** — verifiziert über
+  die volle Test-Suite (Flutter 482/482 grün, analyze ohne Fehler und
+  Warnungen). Geräte-Test: eine kcal-Zahl auf allen drei Screens +
+  Vergleich mit Uhr/Google Fit, Ring + Makros ansehen,
+  Readiness-Karte prüfen, Neuladen ohne roten Balken.
+- App-only-Release, kein Server-Change (Server bleibt 2.4.2).
+
 ## [2.4.2] - 02.01.2027
 
 ### Behoben

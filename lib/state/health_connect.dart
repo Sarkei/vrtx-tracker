@@ -260,6 +260,11 @@ Future<bool> _tagSchreiben(
         'stand': jetzt.toUtc().toIso8601String(),
         'felder': felder,
       },
+      if (werte.kcalGesamt != null)
+        'kcalBlock': {
+          'quelleName': werte.kcalQuelleName,
+          'stand': werte.kcalStand?.toUtc().toIso8601String(),
+        },
     },
   );
   return true;

@@ -101,13 +101,21 @@ void main() {
 
     expect(find.textContaining('Tim Test'), findsOneWidget);
     expect(find.text('Push/Pull/Beine'), findsOneWidget);
-    expect(find.text('Kalorien heute'), findsOneWidget);
-    expect(find.text('Keine Angabe'), findsOneWidget);
-    expect(find.text('Garmin-Wert fehlt'), findsOneWidget);
+    expect(find.byKey(const Key('kalorien_ring_karte')), findsOneWidget);
     expect(
-      find.text('500 von 2400 kcal erfasst  |  1900 kcal übrig'),
+      find.descendant(
+        of: find.byKey(const Key('kalorien_ring_karte')),
+        matching: find.text('–'),
+      ),
       findsOneWidget,
     );
+    expect(
+      find.text('500 von 2400 kcal erfasst  |  1900 kcal übrig'),
+      findsNothing,
+    );
+    expect(find.textContaining('kcal übrig'), findsNothing);
+    expect(find.text('Keine Angabe'), findsNothing);
+    expect(find.text('Garmin-Wert fehlt'), findsNothing);
     expect(find.text('Körper und Wasser'), findsOneWidget);
     expect(find.text('1500 ml'), findsOneWidget);
     expect(find.text('Garmin Tagesdaten'), findsNothing);
