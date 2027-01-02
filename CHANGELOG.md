@@ -5,6 +5,35 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
 
 ## [Unreleased]
 
+## [2.4.1] - 02.01.2027
+
+### Behoben
+- Health Connect (Geräte-Test-Befunde v2.4.0): Das Overlay-Manifest
+  deklariert jetzt alle angefragten READ_*-Berechtigungen (11 neue:
+  Distanz, Kalorien gesamt/aktiv/basal, Etagen, SpO2, Atemfrequenz,
+  HRV, VO2max, Körperfett, Workouts). Der Berechtigungs-Dialog zeigt
+  damit alle Typen an und das Lesen wird nicht mehr per
+  SecurityException verweigert; ein automatischer Manifest-Test
+  sichert die Liste gegen die angefragten Typen ab.
+- Health Connect: Das Lesen erfolgt jetzt typweise und tolerant —
+  ein im Dialog abgewählter oder geräteseitig fehlender Typ lässt
+  nicht mehr den gesamten Sync fehlschlagen; ein Fehler wird nur
+  noch gemeldet, wenn gar keine Werte gelesen werden konnten.
+- Abmelden: Der App-State wird jetzt zuerst auf „abgemeldet“ gesetzt
+  und die Persistenz danach best effort ausgeführt. Ein
+  Secure-Storage-Fehler auf dem Gerät blockiert die Abmeldung nicht
+  mehr; die App landet sofort auf dem Anmeldescreen
+  (Regressionstest mit werfendem Secure-Storage-Mock).
+
+### Hinweis
+- **Noch nicht auf einem echten Gerät getestet** — verifiziert über
+  die volle Test-Suite (459/459 grün), Analyzer (0 Fehler /
+  0 Warnungen) sowie Main-CI und Android-Smoketest auf GitHub zum
+  Merge-Stand. Der erneute Geräte-Test auf dem Pixel (siehe
+  Release-Notes zu v2.4.1) steht noch aus.
+- Nur App-Release: Der Server bleibt unverändert auf Version 2.3.2,
+  kein NAS-Deploy.
+
 ## [2.4.0] - 02.01.2027
 
 ### Geändert
