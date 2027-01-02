@@ -5,6 +5,22 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
 
 ## [Unreleased]
 
+## 2.5.1 - 2027-01-02
+
+### Behoben
+- Kalorien-Split rechnet sich jetzt immer: Aktiv und Passiv kommen aus
+  einem Quellen-Block, Passiv = Gesamt − Aktiv (vorher standen auf
+  Ernährung 42 + 1.043 neben einer Gesamtzahl von 1.924).
+- Datenstand der Kalorienanzeige wird nie mehr in der Zukunft angezeigt
+  (vorher z. B. 22:59 am Nachmittag).
+- Ernährung: Makro-Werte erscheinen nur noch einmal.
+- Garmin-Verlauf: Die Sync-Meldung zeigt jetzt den echten Server-Bestand
+  (alle Tage mit ältestem Datum); die App lädt einmalig automatisch bis zu
+  365 Tage Verlauf nach.
+
+### Hinweis
+- **Noch nicht gerätegetestet**; Server wird mit dieser Version aktualisiert.
+
 ## [2.5.0] - 02.01.2027
 
 ### Behoben

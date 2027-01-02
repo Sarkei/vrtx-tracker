@@ -12,6 +12,7 @@ class KalorienRingKarte extends StatelessWidget {
   final double fettG;
   final MakroZiele ziele;
   final VoidCallback? onMahlzeit;
+  final bool makrosAnzeigen;
 
   const KalorienRingKarte({
     super.key,
@@ -21,6 +22,7 @@ class KalorienRingKarte extends StatelessWidget {
     required this.fettG,
     required this.ziele,
     this.onMahlzeit,
+    this.makrosAnzeigen = true,
   });
 
   @override
@@ -57,16 +59,22 @@ class KalorienRingKarte extends StatelessWidget {
                 );
               },
             ),
-            const SizedBox(height: 16),
-            _MakroBalken(label: 'Eiweiß', ist: eiweissG, ziel: ziele.eiweissG),
-            const SizedBox(height: 12),
-            _MakroBalken(
-              label: 'Kohlenhydrate',
-              ist: kohlenhydrateG,
-              ziel: ziele.kohlenhydrateG,
-            ),
-            const SizedBox(height: 12),
-            _MakroBalken(label: 'Fett', ist: fettG, ziel: ziele.fettG),
+            if (makrosAnzeigen) ...[
+              const SizedBox(height: 16),
+              _MakroBalken(
+                label: 'Eiweiß',
+                ist: eiweissG,
+                ziel: ziele.eiweissG,
+              ),
+              const SizedBox(height: 12),
+              _MakroBalken(
+                label: 'Kohlenhydrate',
+                ist: kohlenhydrateG,
+                ziel: ziele.kohlenhydrateG,
+              ),
+              const SizedBox(height: 12),
+              _MakroBalken(label: 'Fett', ist: fettG, ziel: ziele.fettG),
+            ],
             if (onMahlzeit != null) ...[
               const SizedBox(height: 16),
               Align(

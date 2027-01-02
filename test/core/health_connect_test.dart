@@ -14,13 +14,7 @@ HealthRohWert _kcalWert(
   DateTime von,
   DateTime bis,
   String quelle,
-) => HealthRohWert(
-  art: art,
-  wert: wert,
-  von: von,
-  bis: bis,
-  quelle: quelle,
-);
+) => HealthRohWert(art: art, wert: wert, von: von, bis: bis, quelle: quelle);
 
 void main() {
   group('healthTageAggregieren', () {
@@ -110,14 +104,14 @@ void main() {
 
     test('summiert Gesamt-, Aktiv- und Ruhekalorien mit Rundung', () {
       final tage = healthTageAggregieren([
-        _wert(HealthWertArt.kcalGesamt, 100.4, DateTime(2026, 12, 30, 9)),
-        _wert(HealthWertArt.kcalGesamt, 200.4, DateTime(2026, 12, 30, 18)),
+        _wert(HealthWertArt.kcalGesamt, 1000.4, DateTime(2026, 12, 30, 9)),
+        _wert(HealthWertArt.kcalGesamt, 1210.4, DateTime(2026, 12, 30, 18)),
         _wert(HealthWertArt.kcalAktiv, 50.4, DateTime(2026, 12, 30, 9)),
         _wert(HealthWertArt.kcalAktiv, 60.4, DateTime(2026, 12, 30, 18)),
         _wert(HealthWertArt.kcalRuhe, 1000.4, DateTime(2026, 12, 30, 9)),
         _wert(HealthWertArt.kcalRuhe, 1100.4, DateTime(2026, 12, 30, 18)),
       ]);
-      expect(tage.single.kcalGesamt, 300);
+      expect(tage.single.kcalGesamt, 2210);
       expect(tage.single.kcalAktiv, 110);
       expect(tage.single.kcalRuhe, 2100);
     });
@@ -188,7 +182,7 @@ void main() {
       expect(tage.single.kcalRuhe, 1200);
     });
 
-    test('ergänzt Aktiv-kcal aus Gesamt und Ruhe desselben Schreibers', () {
+    test('setzt Ruhe-kcal auf Gesamt, wenn Aktiv-kcal fehlt', () {
       final tage = healthTageAggregieren([
         _kcalWert(
           HealthWertArt.kcalGesamt,
@@ -206,8 +200,74 @@ void main() {
         ),
       ]);
       expect(tage.single.kcalGesamt, 1000);
-      expect(tage.single.kcalAktiv, 300);
-      expect(tage.single.kcalRuhe, 700);
+      expect(tage.single.kcalAktiv, isNull);
+      expect(tage.single.kcalRuhe, 1000);
+    });
+
+    test('korrigiert ein widersprüchliches kcal-Tripel per Summen-Zwang', () {
+      final tage = healthTageAggregieren([
+        _kcalWert(
+          HealthWertArt.kcalGesamt,
+          1924,
+          DateTime(2026, 12, 30, 8),
+          DateTime(2026, 12, 30, 9),
+          'garmin',
+        ),
+        _kcalWert(
+          HealthWertArt.kcalAktiv,
+          42,
+          DateTime(2026, 12, 30, 9),
+          DateTime(2026, 12, 30, 10),
+          'garmin',
+        ),
+        _kcalWert(
+          HealthWertArt.kcalRuhe,
+          1043,
+          DateTime(2026, 12, 30, 10),
+          DateTime(2026, 12, 30, 11),
+          'garmin',
+        ),
+      ]);
+      expect(tage.single.kcalGesamt, 1924);
+      expect(tage.single.kcalAktiv, 42);
+      expect(tage.single.kcalRuhe, 1882);
+    });
+
+    test('überspringt den Ruhe-Split ohne Aktiv-Satz', () {
+      final tage = healthTageAggregieren([
+        _kcalWert(
+          HealthWertArt.kcalGesamt,
+          1924,
+          DateTime(2026, 12, 30, 8),
+          DateTime(2026, 12, 30, 9),
+          'garmin',
+        ),
+        _kcalWert(
+          HealthWertArt.kcalRuhe,
+          1043,
+          DateTime(2026, 12, 30, 9),
+          DateTime(2026, 12, 30, 10),
+          'garmin',
+        ),
+      ]);
+      expect(tage.single.kcalGesamt, 1924);
+      expect(tage.single.kcalAktiv, isNull);
+      expect(tage.single.kcalRuhe, 1924);
+    });
+
+    test('kappt kcalStand auf den optionalen Jetzt-Parameter', () {
+      final jetzt = DateTime(2026, 12, 30, 16, 30);
+      final tage = healthTageAggregieren([
+        _kcalWert(
+          HealthWertArt.kcalGesamt,
+          1924,
+          DateTime(2026, 12, 30, 22),
+          DateTime(2026, 12, 30, 22, 59),
+          'garmin',
+        ),
+      ], jetzt: jetzt);
+
+      expect(tage.single.kcalStand, jetzt);
     });
 
     test('vollständiges kcal-Tripel schlägt einen höheren Einzelwert', () {

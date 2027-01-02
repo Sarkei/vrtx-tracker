@@ -86,6 +86,7 @@ class GarminSyncErgebnis {
   final int uebersprungen;
   final int aktivitaeten;
   final int? bestand;
+  final String? bestandVon;
   final List<GarminEndpunktBericht> berichte;
 
   const GarminSyncErgebnis({
@@ -94,6 +95,7 @@ class GarminSyncErgebnis {
     required this.uebersprungen,
     required this.aktivitaeten,
     this.bestand,
+    this.bestandVon,
     required this.berichte,
   });
 
@@ -104,6 +106,7 @@ class GarminSyncErgebnis {
       uebersprungen: _int(json['uebersprungen']) ?? 0,
       aktivitaeten: _int(json['aktivitaeten']) ?? 0,
       bestand: _int(json['bestand']),
+      bestandVon: _text(json['bestandVon']),
       berichte: _mapListe(json['berichte'])
           .map(GarminEndpunktBericht.fromJson)
           .toList(growable: false),
@@ -112,6 +115,21 @@ class GarminSyncErgebnis {
 
   List<GarminEndpunktBericht> get fehlerhafteBerichte =>
       berichte.where((bericht) => !bericht.ok).toList(growable: false);
+
+  String? get _bestandVonFormatiert {
+    final wert = bestandVon;
+    if (wert == null) return null;
+    final treffer = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(wert);
+    if (treffer == null) return null;
+    final jahr = int.parse(treffer.group(1)!);
+    final monat = int.parse(treffer.group(2)!);
+    final tag = int.parse(treffer.group(3)!);
+    final datum = DateTime.utc(jahr, monat, tag);
+    if (datum.year != jahr || datum.month != monat || datum.day != tag) {
+      return null;
+    }
+    return '${treffer.group(3)}.${treffer.group(2)}.${treffer.group(1)}';
+  }
 
   String get kurzmeldung {
     if (ok) {
@@ -129,9 +147,14 @@ class GarminSyncErgebnis {
           : uebersprungen == 1
           ? ' 1 frischer Tag war bereits aktuell und wurde nicht erneut geholt.'
           : ' $uebersprungen frische Tage waren bereits aktuell und wurden nicht erneut geholt.';
-      return 'Garmin synchronisiert: $tage ${tage == 1 ? 'Tag' : 'Tage'} neu geholt, '
+      final meldung =
+          'Garmin synchronisiert: $tage ${tage == 1 ? 'Tag' : 'Tage'} neu geholt, '
           '$aktivitaeten ${aktivitaeten == 1 ? 'Aktivität' : 'Aktivitäten'}.$aktuell'
           ' Auf dem Server liegen $bestand ${bestand == 1 ? 'Tag' : 'Tage'} vor.';
+      final aeltesterTag = _bestandVonFormatiert;
+      return aeltesterTag == null
+          ? meldung
+          : '$meldung Ältester Tag: $aeltesterTag.';
     }
     final fehlerhafte = fehlerhafteBerichte;
     if (fehlerhafte.isEmpty) {

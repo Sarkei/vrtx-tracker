@@ -175,6 +175,7 @@ class _ErnaehrungScreenState extends ConsumerState<ErnaehrungScreen> {
                       kohlenhydrateG: kh,
                       fettG: fett,
                       ziele: ziele,
+                      makrosAnzeigen: false,
                       onMahlzeit: _erfassenZentral,
                     ),
                     const SizedBox(height: 16),

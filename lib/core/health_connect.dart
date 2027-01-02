@@ -111,8 +111,7 @@ class _KcalGruppe {
 
   _KcalGruppe(this.quelle);
 
-  bool get vollstaendig =>
-      gesamt != null && aktiv != null && ruhe != null;
+  bool get vollstaendig => gesamt != null && aktiv != null && ruhe != null;
 
   void hinzufuegen(HealthRohWert w) {
     switch (w.art) {
@@ -134,16 +133,11 @@ class _KcalGruppe {
   void ableiten() {
     if (gesamt == null && aktiv != null && ruhe != null) {
       gesamt = aktiv! + ruhe!;
-    } else if (ruhe == null &&
-        gesamt != null &&
-        aktiv != null &&
-        gesamt! >= aktiv!) {
-      ruhe = gesamt! - aktiv!;
-    } else if (aktiv == null &&
-        gesamt != null &&
-        ruhe != null &&
-        gesamt! >= ruhe!) {
-      aktiv = gesamt! - ruhe!;
+    } else if (gesamt != null && aktiv != null) {
+      final abgeleitet = gesamt! - aktiv!;
+      ruhe = abgeleitet > 0 ? abgeleitet : 0;
+    } else if (gesamt != null && aktiv == null) {
+      ruhe = gesamt;
     }
   }
 }
@@ -156,7 +150,11 @@ class _KcalGruppe {
 /// Schlaf-Dauer: Summe der Phasen, wenn Phasen vorliegen, sonst die
 /// Sitzungsdauer. Ruhepuls: gerundeter Mittelwert des Tages. Gewicht:
 /// der zeitlich letzte Wert des Tages.
-List<HealthTagWerte> healthTageAggregieren(List<HealthRohWert> werte) {
+List<HealthTagWerte> healthTageAggregieren(
+  List<HealthRohWert> werte, {
+  DateTime? jetzt,
+}) {
+  final referenzzeit = jetzt ?? DateTime.now();
   final tage = <String, HealthTagWerte>{};
   final sitzungS = <String, int>{};
   final phasenS = <String, int>{};
@@ -183,9 +181,7 @@ List<HealthTagWerte> healthTageAggregieren(List<HealthRohWert> werte) {
       schluessel,
       () => <String, _KcalGruppe>{},
     );
-    gruppen
-        .putIfAbsent(w.quelle, () => _KcalGruppe(w.quelle))
-        .hinzufuegen(w);
+    gruppen.putIfAbsent(w.quelle, () => _KcalGruppe(w.quelle)).hinzufuegen(w);
   }
 
   int dauerS(HealthRohWert w) {
@@ -310,7 +306,10 @@ List<HealthTagWerte> healthTageAggregieren(List<HealthRohWert> werte) {
         t.kcalAktiv = ausgewaehlt.aktiv;
         t.kcalRuhe = ausgewaehlt.ruhe;
         t.kcalQuelleName = ausgewaehlt.quelle;
-        t.kcalStand = ausgewaehlt.stand;
+        final stand = ausgewaehlt.stand;
+        t.kcalStand = stand != null && stand.isAfter(referenzzeit)
+            ? referenzzeit
+            : stand;
       }
     }
     final anzahl = ruhepulsAnzahl[t.tagYmd] ?? 0;
