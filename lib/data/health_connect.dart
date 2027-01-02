@@ -264,6 +264,11 @@ class PluginHealthConnectQuelle implements HealthConnectQuelle {
             wert: wert is NumericHealthValue ? wert.numericValue.toDouble() : 0,
             von: punkt.dateFrom,
             bis: punkt.dateTo,
+            quelle: punkt.sourceName.isNotEmpty
+                ? punkt.sourceName
+                : (punkt.sourceId.isNotEmpty
+                      ? punkt.sourceId
+                      : 'unbekannt'),
           ),
         );
       }
