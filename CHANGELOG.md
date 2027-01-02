@@ -5,6 +5,36 @@ Format nach Keep a Changelog, Versionierung nach SemVer.
 
 ## [Unreleased]
 
+## [2.4.0] - 02.01.2027
+
+### Geändert
+- Health-Connect-Hybrid: Health Connect wird Primärquelle für die
+  Basisdaten, Garmin bleibt für Exklusivwerte (Stress, Body Battery,
+  Readiness u. a.) und füllt Lücken in den Basisdaten. Die Herkunft
+  jedes Tageswerts steht als Provenienz im Sync-Status
+  (quellen in syncStatusJson).
+
+### Hinzugefügt
+- Neue Health-Connect-Datentypen (Distanz, Kalorien, Etagen, SpO2,
+  Atemfrequenz, HRV, VO2max, Körperfett, Workouts) inkl. Aggregation.
+- Merge-Matrix mit Provenienz: Health Connect führt die Basisdaten,
+  Garmin liefert Exklusivwerte und Lückenfüller.
+- Health-Connect-Sync: Lesefehler werden sichtbar angezeigt, der
+  letzte Sync wird persistiert, einmaliger 90-Tage-Backfill,
+  Workout-Import mit Deduplizierung.
+- Körperfett lokal in der App (Drift-Schema 9), nicht im Server-Sync.
+- UI: Sync-Status in der Health-Connect-Karte, Quellen-Labels im
+  Gesundheits-Screen, Körperfett-Anzeige im Gewichtsverlauf.
+
+### Hinweis
+- **Nicht auf einem echten Gerät getestet** — verifiziert über die
+  volle Test-Suite (453/453 grün), Analyzer (0 Fehler / 0 Warnungen)
+  sowie Main-CI und Android-Smoketest auf GitHub. Der Geräte-Test
+  (Health-Connect-Berechtigungen, realer Sync, 90-Tage-Backfill,
+  Garmin-Abgleich) steht noch aus, siehe Release-Notes zu v2.4.0.
+- Nur App-Release: Der Server bleibt unverändert auf Version 2.3.2,
+  kein NAS-Deploy.
+
 ## [2.3.2] - 01.01.2027
 
 ### Behoben
