@@ -5,6 +5,7 @@ import 'package:clock/clock.dart';
 
 import '../core/gesundheit_merge.dart';
 import '../core/util.dart';
+import '../data/api.dart';
 import '../data/db.dart';
 import 'settings.dart';
 
@@ -33,6 +34,10 @@ double? _d(Object? v) => v == null
 String? _t(Object? v) => v?.toString();
 
 final garminFehlerProvider = StateProvider<String?>((ref) => null);
+/// Fehler des reinen Heute-Serverabrufs (Vital-Screen). Getrennt vom
+/// garminFehlerProvider, damit ein transienter Abruffehler nicht als
+/// Sync-Fehler kleben bleibt; wird bei Erfolg wieder gelöscht.
+final heuteServerFehlerProvider = StateProvider<String?>((ref) => null);
 final syncStatusProvider = StateProvider<String>((ref) => '');
 
 /// Übernimmt einen Garmin-Tag aus der Server-API in die lokale Datenbank.
@@ -107,8 +112,12 @@ final gesundheitHeuteProvider = FutureProvider<HealthDay?>((ref) async {
           quelle: quelleGarmin,
         );
       }
-    } catch (e) {
-      ref.read(garminFehlerProvider.notifier).state = 'Der heutige Serverstand konnte nicht geladen werden. Gespeicherte lokale Werte bleiben sichtbar.';
+      ref.read(heuteServerFehlerProvider.notifier).state = null;
+    } catch (fehler) {
+      ref.read(heuteServerFehlerProvider.notifier).state =
+          fehler is ApiException && fehler.meldung.isNotEmpty
+          ? 'Der heutige Serverstand konnte nicht geladen werden (${fehler.meldung}). Gespeicherte lokale Werte bleiben sichtbar.'
+          : 'Der heutige Serverstand konnte nicht geladen werden. Gespeicherte lokale Werte bleiben sichtbar.';
     }
   }
   final reihe = await (db.select(

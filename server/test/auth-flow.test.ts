@@ -257,13 +257,15 @@ test('Garmin-Sync persistiert erneuerte Tokens und legitime Nullwerte', async ()
 });
 
 
-test('Garmin-Sync überspringt nur frische Historie und zählt keine fehlenden Tage als Skip', async () => {
+test('Garmin-Sync überspringt nur frische Historie ab vorgestern und holt gestern immer', async () => {
   const db = new FakeDb();
   const datum = (offsetTage: number): string => new Date(Date.now() + offsetTage * 86_400_000)
     .toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   const heute = datum(0);
   const gestern = datum(-1);
+  const vorgestern = datum(-2);
   db.garminTage.push({ datum: gestern, aktualisiert: new Date().toISOString() });
+  db.garminTage.push({ datum: vorgestern, aktualisiert: new Date().toISOString() });
   let angefragt: ReadonlySet<string> | undefined;
   const garmin = garminFake({
     historieVoll: async (
@@ -281,14 +283,16 @@ test('Garmin-Sync überspringt nur frische Historie und zählt keine fehlenden T
     const login = await anfrage(basis, 'POST', '/api/auth/garmin', {
       email: 'skip@example.de', passwort: 'garmin-passwort',
     });
-    const sync = await anfrage(basis, 'POST', '/api/garmin/sync', { tage: 2 }, login.daten.token);
+    const sync = await anfrage(basis, 'POST', '/api/garmin/sync', { tage: 3 }, login.daten.token);
     assert.equal(sync.status, 200);
     assert.equal(sync.daten.ok, true);
     assert.equal(sync.daten.tage, 0);
     assert.equal(sync.daten.uebersprungen, 1);
+    assert.equal(sync.daten.bestand, 2);
     assert.ok(angefragt);
-    assert.equal(angefragt.has(gestern), false);
     assert.equal(angefragt.has(heute), true);
+    assert.equal(angefragt.has(gestern), true);
+    assert.equal(angefragt.has(vorgestern), false);
   });
 });
 

@@ -55,6 +55,36 @@ void main() {
       });
       expect(mehrere.kurzmeldung, contains('2 frische Tage übersprungen'));
     });
+
+    test('Serverbestand und bereits aktuelle Tage werden gemeldet', () {
+      final ergebnis = GarminSyncErgebnis.fromJson({
+        'ok': true,
+        'tage': 1,
+        'uebersprungen': 13,
+        'aktivitaeten': 1,
+        'bestand': 370,
+        'berichte': [],
+      });
+
+      expect(ergebnis.kurzmeldung, contains('neu geholt'));
+      expect(ergebnis.kurzmeldung, contains('bereits aktuell'));
+      expect(ergebnis.kurzmeldung, contains('370'));
+    });
+
+    test('Serverbestand ohne übersprungene Tage wird gemeldet', () {
+      final ergebnis = GarminSyncErgebnis.fromJson({
+        'ok': true,
+        'tage': 3,
+        'uebersprungen': 0,
+        'aktivitaeten': 2,
+        'bestand': 3,
+        'berichte': [],
+      });
+
+      expect(
+          ergebnis.kurzmeldung, contains('Auf dem Server liegen 3 Tage vor'));
+      expect(ergebnis.kurzmeldung, isNot(contains('bereits aktuell')));
+    });
   });
 
   test('Status parsed Berichtsfehler ohne technische Exception', () {
